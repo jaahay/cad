@@ -100,10 +100,6 @@ def apply_edge_channels(body: cq.Shape) -> cq.Shape:
     return body
 
 
-def edge_channel_cube() -> cq.Shape:
-    return apply_edge_channels(rounded_cube(3.0))
-
-
 def apply_corner_pockets(body: cq.Shape) -> cq.Shape:
     radius = 3.1
     center = HALF + 1.15
@@ -117,10 +113,6 @@ def apply_corner_pockets(body: cq.Shape) -> cq.Shape:
                 )
                 body = body.cut(sphere)
     return body
-
-
-def corner_pocket_cube() -> cq.Shape:
-    return apply_corner_pockets(rounded_cube(3.2))
 
 
 def face_panel_cutter(face: str, size: float, depth: float) -> cq.Shape:
@@ -144,10 +136,6 @@ def apply_nested_steps(body: cq.Shape) -> cq.Shape:
         body = body.cut(face_panel_cutter(face, NESTED_OUTER_PANEL, NESTED_OUTER_DEPTH))
         body = body.cut(face_panel_cutter(face, NESTED_INNER_PANEL, NESTED_INNER_DEPTH))
     return body
-
-
-def nested_steps_cube() -> cq.Shape:
-    return apply_nested_steps(rounded_cube(3.0))
 
 
 def pip_sphere(
