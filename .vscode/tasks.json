@@ -1,0 +1,53 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "CAD: Start Viewer Backend",
+            "type": "process",
+            "command": "uv",
+            "args": [
+                "run",
+                "python",
+                "-m",
+                "ocp_vscode",
+                "--backend",
+                "--port",
+                "3939"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated"
+            },
+            "runOptions": {
+                "instanceLimit": 1
+            }
+        },
+        {
+            "label": "CAD: Live Preview",
+            "type": "process",
+            "command": "uv",
+            "args": [
+                "run",
+                "python",
+                "tools/preview_project.py",
+                "--watch"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "focus": true
+            },
+            "runOptions": {
+                "instanceLimit": 1
+            }
+        }
+    ]
+}

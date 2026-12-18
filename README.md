@@ -37,6 +37,7 @@ projects/<project>/
 tools/
   project_registry.py
   export_project.py
+  preview_project.py
   validate_mesh.py
 
 build/<project>/<blueprint>/
@@ -50,7 +51,7 @@ Text-based parametric source is canonical. Generated manufacturing/interchange f
 
 ## Environment
 
-The workspace uses Python 3.12+ and declares repository tooling dependencies once in the root `pyproject.toml`.
+The workspace uses Python 3.12 or 3.13 and declares repository tooling dependencies once in the root `pyproject.toml`.
 
 With `uv`:
 
@@ -75,3 +76,35 @@ make clean
 ```
 
 Adding a future project should normally require only a new `projects/<project>/` tree and its `cad.toml`; CI and build tooling discover projects rather than maintaining a hard-coded project list.
+
+## Live CAD preview in VS Code
+
+Install the [OCP CAD Viewer extension](https://github.com/bernhard-42/vscode-ocp-cad-viewer)
+matching the workspace's `ocp-vscode` 4.4.x dependency, run `uv sync`, and select the
+workspace `.venv` Python interpreter. Start the viewer from its Viewer Manager (port 3939).
+If the extension starts a PowerShell terminal but its quoted Python command fails with
+`Unexpected token '-m'`, keep the viewer open and run **Tasks: Run Task → CAD: Start Viewer Backend**
+instead. This process task bypasses shell quoting. Do not start a second backend if one
+is already running. If needed, retry the Viewer Manager action to establish the extension
+listener first. The backend flag is for the VS Code extension, not a standalone viewer.
+
+Run **Tasks: Run Task → CAD: Live Preview** and choose the project/blueprint by number
+in the terminal. Or run a specific blueprint directly:
+
+```sh
+uv run python tools/preview_project.py --list
+uv run python tools/preview_project.py tactile-dice --blueprint corner-pocket --watch
+```
+
+Omit `--watch` for a single preview; use `--port` if the extension uses a different port.
+Save changes to the selected project's Python sources or `cad.toml` to refresh its named
+parts in the viewport. Enable VS Code Auto Save (After Delay, e.g. 1500 ms) if desired;
+no global settings changes are required. Rebuilds are serialized and coalesced; a failed
+geometry build leaves the previous successful preview in place. Fix and save again to retry.
+Stop the preview with Ctrl+C in its terminal (or terminate the task) and select a different
+blueprint by restarting it. Stop the backend separately when done.
+
+Preview uses the same canonical blueprint builders as export; it writes no STEP/STL
+files and does not include manufacturing-only supports. Multi-part blueprints are shown
+with their part names and original coordinates. The viewer normally retains its camera
+orientation between updates. Export and mesh validation remain separate, explicit steps.
