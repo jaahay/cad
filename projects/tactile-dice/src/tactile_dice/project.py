@@ -85,9 +85,10 @@ def corner_options(base: str | None = None) -> tuple[tuple[str, str, str], ...]:
         (slug, label, description)
         for slug, (label, description) in CORNER_OPTIONS.items()
     )
-    if base in {"mochi", "spherocube"}:
-        return tuple(option for option in options if option[0] == "plain")
-    return options
+    if base is None:
+        return options
+    allowed = {spec.corner for spec in public_body_specs() if spec.base == base}
+    return tuple(option for option in options if option[0] in allowed)
 
 
 def face_options(base: str | None = None) -> tuple[tuple[str, str, str], ...]:
@@ -95,9 +96,10 @@ def face_options(base: str | None = None) -> tuple[tuple[str, str, str], ...]:
         (slug, label, description)
         for slug, (label, description) in FACE_OPTIONS.items()
     )
-    if base in {"mochi", "spherocube"}:
-        return tuple(option for option in options if option[0] == "plain")
-    return options
+    if base is None:
+        return options
+    allowed = {spec.face for spec in public_body_specs() if spec.base == base}
+    return tuple(option for option in options if option[0] in allowed)
 
 
 def mark_options() -> tuple[tuple[str, str, str], ...]:

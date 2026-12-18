@@ -74,14 +74,17 @@ No primer/full-body sanding pipeline is assumed. Future CAD should prefer clean 
 
 ### Prototype batch
 
-Choose a baseline die, then choose exactly one trait to change:
+Choose a baseline die from a preset or build your own, then choose exactly one trait to change:
 
-- **Shape** — keep number style and intensity fixed.
-- **Number style** — keep shape and intensity fixed.
-- **Tactile intensity** — compare Gentle, Standard, and Bold while keeping shape and number style fixed.
-- **Surprise one trait** — let the designer pick one of those three traits to explore.
+- **Base character** — compare compatible foundational silhouettes.
+- **Edge treatment** — compare Plain and Channels.
+- **Corner treatment** — compare Plain and Pockets.
+- **Face treatment** — compare Plain and Nested Steps.
+- **Number style** — compare the four number styles.
+- **Tactile intensity** — compare Gentle, Standard, and Bold.
+- **Surprise one trait** — pick one of the available traits to explore.
 
-Candidate **A** is always the baseline. Every other candidate changes only the selected trait.
+Candidate **A** is always the baseline. Every other candidate changes only the selected visible trait; all five others remain fixed. The grammar excludes incompatible alternatives rather than silently changing another trait. The interactive menu and Surprise only offer traits that have at least one compatible alternative for the baseline. Scripted requests for unavailable traits fail before generating files.
 
 A batch looks like:
 
@@ -171,7 +174,8 @@ Friendly labels are for the interactive UI. Stable ids remain available for scri
 ./dice --body mochi-soft --numbers paws --intensity bold --handoff
 
 # Create baseline-first one-trait comparison batches
-./dice --body mochi-soft --numbers paws --batch shape
+./dice --body mochi-soft --numbers paws --batch base
+./dice --base balanced --edge channels --numbers paws --batch corner
 ./dice --body mochi-soft --numbers paws --batch numbers
 ./dice --body mochi-soft --numbers paws --batch intensity
 ./dice --body mochi-soft --numbers paws --batch surprise
@@ -189,8 +193,6 @@ build/tactile-dice/designs/<body-id>--<number-style-id>--<intensity-id>/
   step/die.step
   stl/die.stl
 ```
-
-Prototype batches still use named preset bodies in this incremental grammar step; component-level Base/Edge/Corner/Face mutation is the next step on issue #16.
 
 ## Repository blueprints
 

@@ -29,7 +29,10 @@ BODY_SOURCE_OPTIONS = (
 )
 
 BATCH_TRAIT_OPTIONS = (
-    ("shape", "Shape", "Keep the other traits fixed and compare shapes."),
+    ("base", "Base character", "Compare foundational silhouettes."),
+    ("edge", "Edge treatment", "Compare edge treatments."),
+    ("corner", "Corner treatment", "Compare corner treatments."),
+    ("face", "Face treatment", "Compare face treatments."),
     ("numbers", "Number style", "Keep the other traits fixed and compare number styles."),
     ("intensity", "Tactile intensity", "Compare Gentle, Standard, and Bold."),
     ("surprise", "Surprise one trait", "Pick one trait for us to explore."),
@@ -102,6 +105,7 @@ def print_options(module) -> None:
     print("  ./dice --base balanced --edge channels --face nested --numbers paws")
     print("  ./dice --base faceted --corner pockets --numbers pips --handoff")
     print("  ./dice --body mochi-soft --numbers paws --intensity bold --handoff")
+    print("  ./dice --base balanced --edge channels --numbers paws --batch corner")
     print("  ./dice --body mochi-soft --numbers paws --batch intensity")
     print("  ./dice --body mochi-soft --numbers paws --batch surprise")
     print("  ./dice --all")
@@ -179,7 +183,7 @@ def choose_custom_body(module) -> str | None:
     )
 
 
-def choose_single_body(module) -> str | None:
+def choose_body(module) -> str | None:
     while True:
         source = choose("Choose how to start", BODY_SOURCE_OPTIONS, allow_back=True)
         if source is None or source == BACK:
@@ -365,18 +369,9 @@ def create_prototype_batch(
     announce: bool = True,
 ) -> Path:
     api = handoff_api()
-    bodies = tuple(slug for slug, _, _ in module.body_options())
-    number_styles = tuple(slug for slug, _, _ in module.mark_options())
-    intensities = tuple(slug for slug, _, _ in module.intensity_options())
     baseline = design_ref(module, body, number_style, intensity)
-    varied_trait = resolved_trait or api.resolve_trait(requested_trait)
-    specs = api.variation_specs(
-        baseline.spec,
-        varied_trait,
-        bodies,
-        number_styles,
-        intensities,
-    )
+    varied_trait = resolved_trait or api.resolve_trait(baseline.spec, requested_trait)
+    specs = api.variation_specs(baseline.spec, varied_trait)
     output = batch_directory(body, number_style, intensity, varied_trait)
 
     if output.exists():
@@ -454,7 +449,7 @@ def run_single_interactive(module) -> str:
     intensities = tuple(module.intensity_options())
 
     while True:
-        body = choose_single_body(module)
+        body = choose_body(module)
         if body is None:
             return "quit"
         if body == BACK:
@@ -501,12 +496,11 @@ def run_single_interactive(module) -> str:
 
 
 def run_batch_interactive(module) -> str:
-    bodies = tuple(module.body_options())
     number_styles = tuple(module.mark_options())
     intensities = tuple(module.intensity_options())
 
     while True:
-        body = choose("Choose the baseline shape", bodies, allow_back=True)
+        body = choose_body(module)
         if body is None:
             return "quit"
         if body == BACK:
@@ -534,10 +528,17 @@ def run_batch_interactive(module) -> str:
                 if intensity == BACK:
                     break
 
+                api = handoff_api()
+                baseline = design_ref(module, body, number_style, intensity)
+                available = api.available_traits(baseline.spec)
+                options = tuple(
+                    option for option in BATCH_TRAIT_OPTIONS
+                    if option[0] in (*available, "surprise")
+                )
                 while True:
                     requested_trait = choose(
                         "What should change?",
-                        BATCH_TRAIT_OPTIONS,
+                        options,
                         allow_back=True,
                     )
                     if requested_trait is None:
@@ -545,16 +546,8 @@ def run_batch_interactive(module) -> str:
                     if requested_trait == BACK:
                         break
 
-                    api = handoff_api()
-                    varied_trait = api.resolve_trait(requested_trait)
-                    baseline = design_ref(module, body, number_style, intensity)
-                    specs = api.variation_specs(
-                        baseline.spec,
-                        varied_trait,
-                        tuple(slug for slug, _, _ in bodies),
-                        tuple(slug for slug, _, _ in number_styles),
-                        tuple(slug for slug, _, _ in intensities),
-                    )
+                    varied_trait = api.resolve_trait(baseline.spec, requested_trait)
+                    specs = api.variation_specs(baseline.spec, varied_trait)
 
                     print()
                     print("Prototype batch:")
@@ -642,16 +635,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--batch",
-        choices=("shape", "numbers", "intensity", "surprise"),
+        choices=tuple(option[0] for option in BATCH_TRAIT_OPTIONS),
         help="Create a baseline-first prototype batch changing one trait",
     )
     args = parser.parse_args(argv)
 
     _, module = load_dice_project()
-    bodies = tuple(module.body_options())
     number_styles = tuple(module.mark_options())
     intensities = tuple(module.intensity_options())
-    body_names = {slug for slug, _, _ in bodies}
     base_names = {slug for slug, _, _ in module.base_options()}
     edge_names = {slug for slug, _, _ in module.edge_options()}
     corner_names = {slug for slug, _, _ in module.corner_options()}
@@ -683,11 +674,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.body and not module.is_body_name(args.body):
         parser.error(
             f"unknown body {args.body!r}; choose a named preset or valid custom body"
-        )
-    if args.batch and args.body and args.body not in body_names:
-        parser.error(
-            "prototype batches currently require a named preset body; "
-            "custom body batches are not yet supported"
         )
     if args.base and args.base not in base_names:
         parser.error(f"unknown base character {args.base!r}")
@@ -760,11 +746,6 @@ def main(argv: list[str] | None = None) -> int:
 
     interactive = sys.stdin.isatty()
     if uses_custom_body:
-        if args.batch:
-            parser.error(
-                "custom body prototype batches are not yet supported; "
-                "use a named preset baseline"
-            )
         try:
             body = module.make_custom_body_slug(
                 args.base or "balanced",
@@ -777,7 +758,7 @@ def main(argv: list[str] | None = None) -> int:
     elif not args.body:
         if not interactive:
             parser.error("--body or build-your-own traits are required in non-interactive mode")
-        body = choose_single_body(module)
+        body = choose_body(module)
         if body is None:
             print("No files created.")
             return 0
@@ -804,12 +785,20 @@ def main(argv: list[str] | None = None) -> int:
     intensity = args.intensity or "standard"
 
     if args.batch:
+        api = handoff_api()
+        try:
+            varied_trait = api.resolve_trait(
+                module.DesignSpec(body, number_style, intensity), args.batch
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
         create_prototype_batch(
             module,
             body,
             number_style,
             intensity,
             args.batch,
+            resolved_trait=varied_trait,
         )
     elif args.handoff:
         create_handoff(module, body, number_style, intensity)

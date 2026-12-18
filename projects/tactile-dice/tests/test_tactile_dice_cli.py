@@ -1,6 +1,9 @@
 from pathlib import Path
+import json
 import subprocess
 import sys
+
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -74,7 +77,7 @@ def test_batch_flow_can_back_out_to_workflow_menu() -> None:
     result = run_cli(input_text="2\nb\nq\n")
 
     assert result.returncode == 0, result.stderr
-    assert "Choose the baseline shape" in result.stdout
+    assert "Choose how to start" in result.stdout
     assert result.stdout.count("\nWhat would you like to make?:\n") == 2
     assert "No files created." in result.stdout
 
@@ -92,18 +95,63 @@ def test_cli_help_uses_trait_language_and_output_modes() -> None:
     assert "--marks" not in result.stdout
     assert "--intensity" in result.stdout
     assert "--handoff" in result.stdout
-    assert "--batch {shape,numbers,intensity,surprise}" in result.stdout
+    assert "--batch {base,edge,corner,face,numbers,intensity,surprise}" in normalized_help
     assert "one trait" in normalized_help
     assert "one axis" not in normalized_help
 
 
-def test_custom_body_batch_fails_with_a_clear_cli_error() -> None:
-    result = run_cli(
-        "--body", "custom--balanced--plain--plain--plain",
-        "--numbers", "paws",
-        "--batch", "intensity",
-    )
-
+def test_unavailable_scripted_batch_fails_before_geometry():
+    result = run_cli("--body", "mochi-soft", "--numbers", "paws", "--batch", "corner")
     assert result.returncode == 2
-    assert "custom body batches are not yet supported" in result.stderr
+    assert "No compatible alternatives for Corner treatment" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def test_custom_batch_interactive_menu_filters_available_traits():
+    # Prototype batch -> custom -> Mochi + plain traits -> pips -> standard -> quit.
+    result = run_cli(input_text="2\n2\n2\n1\n1\n1\n1\n2\nq\n")
+    assert result.returncode == 0, result.stderr
+    menu = result.stdout.split("What should change?:", 1)[1]
+    assert "Base character" in menu
+    assert "Edge treatment" in menu
+    assert "Corner treatment" not in menu
+    assert "Face treatment" not in menu
+    assert "Surprise one trait" in menu
+
+
+@pytest.mark.parametrize("body_args", [
+    ("--body", "custom--balanced--channels--plain--plain"),
+    ("--base", "balanced", "--edge", "channels"),
+    ("--body", "edge-channel"),
+])
+def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_path, body_args):
+    # Intercept only CAD export. Exercise parsing, batch planning, candidate
+    # directories, plate copies, and the actual summary writer.
+    import tactile_dice.project
+    import importlib.util
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    spec = importlib.util.spec_from_file_location("tactile_dice_cli", CLI)
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
+
+    def fake_handoff(module, body, numbers, intensity, *, output, announce):
+        path = output / "print" / "showcase.stl"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(body.encode())
+        return output
+
+    monkeypatch.setattr(cli, "create_handoff", fake_handoff)
+    assert cli.main([*body_args, "--numbers", "pips", "--batch", "corner"]) == 0
+    (manifest,) = tmp_path.rglob("batch.json")
+    batch = json.loads(manifest.read_text(encoding="utf-8"))
+    assert batch["requested_trait"] == batch["varied_trait"] == "corner"
+    baseline, variant = batch["candidates"]
+    assert baseline["label"] == "A"
+    assert baseline["design"] == batch["baseline"]
+    assert variant["design"]["body"] == "custom--balanced--channels--pockets--plain"
+    assert variant["design"]["number_style"] == "pips"
+    assert variant["design"]["intensity"] == "standard"
+    for candidate in (baseline, variant):
+        plate = manifest.parent / candidate["plate_stl"]
+        assert plate.read_bytes() == candidate["design"]["body"].encode()
