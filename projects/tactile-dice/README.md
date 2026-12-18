@@ -33,13 +33,18 @@ What would you like to make?
 
 ### Make one die
 
-Choose three traits:
+Start from one of the six familiar presets, or choose **Build your own** and compose the body from semantic traits:
 
-- **Shape**
-- **Number style**
-- **Tactile intensity** — Gentle, Standard, or Bold
+- **Base character** — Balanced, Mochi, Spherocube, or Faceted.
+- **Edge treatment** — Plain or Channels.
+- **Corner treatment** — Plain or Pockets.
+- **Face treatment** — Plain or Nested Steps.
+- **Number style** — Recessed pips, Bubbles, Buttons, or Paws.
+- **Tactile intensity** — Gentle, Standard, or Bold.
 
-Standard is the original/default mark geometry. Gentle lowers the tactile relief or recess depth; Bold increases it. Intensity changes the marks, not the die's nominal width, height, or length.
+The CAD-facing dimensions behind those choices stay internal. For example, users choose **Channels**, not a groove width in millimeters. Compatibility is likewise handled by the grammar: **Pockets** are hidden for the very round Mochi and Spherocube bases because they would add little useful geometry, and **Nested Steps** are hidden there because the current panel proportions would shrink the nominal 24 mm envelope.
+
+The first grammar exposes **20 safe body configurations × 4 number styles × 3 intensities = 240 build-your-own designs**. Standard intensity remains the original/default mark geometry.
 
 A neutral print handoff looks like:
 
@@ -69,14 +74,17 @@ No primer/full-body sanding pipeline is assumed. Future CAD should prefer clean 
 
 ### Prototype batch
 
-Choose a baseline die, then choose exactly one trait to change:
+Choose a baseline die from a preset or build your own, then choose exactly one trait to change:
 
-- **Shape** — keep number style and intensity fixed.
-- **Number style** — keep shape and intensity fixed.
-- **Tactile intensity** — compare Gentle, Standard, and Bold while keeping shape and number style fixed.
-- **Surprise one trait** — let the designer pick one of those three traits to explore.
+- **Base character** — compare compatible foundational silhouettes.
+- **Edge treatment** — compare Plain and Channels.
+- **Corner treatment** — compare Plain and Pockets.
+- **Face treatment** — compare Plain and Nested Steps.
+- **Number style** — compare the four number styles.
+- **Tactile intensity** — compare Gentle, Standard, and Bold.
+- **Surprise one trait** — pick one of the available traits to explore.
 
-Candidate **A** is always the baseline. Every other candidate changes only the selected trait.
+Candidate **A** is always the baseline. Every other candidate changes only the selected visible trait; all five others remain fixed. The grammar excludes incompatible alternatives rather than silently changing another trait. The interactive menu and Surprise only offer traits that have at least one compatible alternative for the baseline. Scripted requests for unavailable traits fail before generating files.
 
 A batch looks like:
 
@@ -112,9 +120,7 @@ Other formats exist (OBJ for general meshes, DXF/SVG for 2D geometry, IGES as ol
 
 ## Current design choices
 
-There are currently **6 shapes x 4 number styles x 3 tactile intensities = 72 combinations**.
-
-Shapes:
+The six original bodies remain available as **presets**:
 
 - **Mochi** — soft and rounded
 - **Spherocube** — very round and smooth
@@ -122,6 +128,10 @@ Shapes:
 - **Edge Channels** — grooves around the edges
 - **Corner Pockets** — scooped corners
 - **Nested Steps** — layered tactile faces
+
+Each preset uses the same composable body engine. In particular, **Corner Pockets** is the Balanced base with the Pockets treatment.
+
+Build-your-own bodies use the bounded Base + Edge + Corner + Face grammar above. Raw radii, groove depths, pocket dimensions, and panel depths are deliberately not user-facing controls.
 
 Number styles:
 
@@ -152,20 +162,25 @@ Friendly labels are for the interactive UI. Stable ids remain available for scri
 # Show names, descriptions, and ids
 ./dice --list
 
-# Export one raw combination; omitted intensity defaults to Standard
+# Export one preset combination; omitted intensity defaults to Standard
 ./dice --body mochi-soft --numbers paws
 ./dice --body mochi-soft --numbers paws --intensity bold
+
+# Compose a body without exposing CAD dimensions
+./dice --base balanced --edge channels --face nested --numbers paws
+./dice --base faceted --corner pockets --numbers pips --intensity bold
 
 # Create one neutral print handoff
 ./dice --body mochi-soft --numbers paws --intensity bold --handoff
 
 # Create baseline-first one-trait comparison batches
-./dice --body mochi-soft --numbers paws --batch shape
+./dice --body mochi-soft --numbers paws --batch base
+./dice --base balanced --edge channels --numbers paws --batch corner
 ./dice --body mochi-soft --numbers paws --batch numbers
 ./dice --body mochi-soft --numbers paws --batch intensity
 ./dice --body mochi-soft --numbers paws --batch surprise
 
-# Export all 72 raw combinations
+# Export all 240 public build-your-own combinations
 ./dice --all
 ```
 
@@ -174,7 +189,7 @@ On Windows PowerShell, use `.\\dice` in place of `./dice`.
 Raw combinations are written under:
 
 ```text
-build/tactile-dice/designs/<shape-id>--<number-style-id>--<intensity-id>/
+build/tactile-dice/designs/<body-id>--<number-style-id>--<intensity-id>/
   step/die.step
   stl/die.stl
 ```
