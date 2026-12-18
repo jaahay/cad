@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import preview_project as preview
+from project_registry import ProjectSpec
+
+
+class PreviewTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.spec = ProjectSpec(
+            "example", "Example", "cadquery", "example.project",
+            self.root, self.root / "src",
+        )
+        self.spec.source_dir.mkdir()
+
+    def test_preview_uses_named_parts_without_export(self):
+        parts = {"body": object(), "lid": object()}
+        module = SimpleNamespace(
+            validate_project=Mock(), blueprints=lambda: ("sample",),
+            build=Mock(return_value=parts),
+        )
+        show = Mock()
+        with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=show)}):
+            with patch.object(preview, "load_project_module", return_value=module):
+                preview.preview(self.spec, "sample", 3939)
+                with self.assertRaisesRegex(ValueError, "Unknown blueprint"):
+                    preview.preview(self.spec, "missing", 3939)
+        module.build.assert_called_once_with("sample")
+        show.assert_called_once_with(*parts.values(), names=list(parts), port=3939)
+        self.assertFalse((self.root / "build").exists())
+
+    def test_failed_geometry_does_not_replace_view(self):
+        module = SimpleNamespace(
+            validate_project=Mock(), blueprints=lambda: ("sample",),
+            build=Mock(side_effect=RuntimeError("bad geometry")),
+        )
+        show = Mock()
+        with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=show)}):
+            with patch.object(preview, "load_project_module", return_value=module):
+                with self.assertRaisesRegex(RuntimeError, "bad geometry"):
+                    preview.preview(self.spec, "sample", 3939)
+        show.assert_not_called()
+
+    def test_snapshot_tracks_source_add_edit_delete_and_manifest(self):
+        initial = preview.source_snapshot(self.spec)
+        source = self.spec.source_dir / "body.py"
+        source.write_text("x=1", encoding="utf-8")
+        added = preview.source_snapshot(self.spec)
+        self.assertNotEqual(initial, added)
+        source.write_text("x=2", encoding="utf-8")
+        edited = preview.source_snapshot(self.spec)
+        self.assertNotEqual(added, edited)
+        (self.spec.root / "cad.toml").write_text("slug='example'", encoding="utf-8")
+        manifest = preview.source_snapshot(self.spec)
+        self.assertNotEqual(edited, manifest)
+        source.unlink()
+        self.assertNotIn(source, preview.source_snapshot(self.spec))
+        (self.spec.root / "build").mkdir()
+        before = preview.source_snapshot(self.spec)
+        (self.spec.root / "build" / "generated.py").write_text("ignored")
+        self.assertEqual(before, preview.source_snapshot(self.spec))
+
+    def test_rebuild_uses_fresh_process_and_returns_failure(self):
+        with patch.object(preview.subprocess, "run", return_value=subprocess.CompletedProcess([], 1)) as run:
+            self.assertFalse(preview.rebuild(self.spec, "sample", 4444))
+        command = run.call_args.args[0]
+        self.assertEqual(command[0], sys.executable)
+        self.assertIn("-B", command)
+        self.assertTrue(any(arg.startswith("pycache_prefix=") for arg in command))
+        self.assertEqual(command[-5:], ["example", "--blueprint", "sample", "--port", "4444"])
+        self.assertFalse(run.call_args.kwargs["check"])
+
+    def test_watch_coalesces_changes_and_recovers_after_failure(self):
+        # Initial build, stable change, unstable change, settled change, then stop.
+        with patch.object(preview, "source_snapshot", side_effect=[
+            {}, {}, {"a": b"1"}, {"a": b"1"},
+            {"a": b"2"}, {"a": b"3"}, {"a": b"3"}, {"a": b"3"},
+            KeyboardInterrupt,
+        ]), patch.object(preview.time, "sleep"), patch.object(
+            preview, "rebuild", side_effect=[True, False, True]
+        ) as rebuild:
+            with self.assertRaises(KeyboardInterrupt):
+                preview.watch(self.spec, "sample", 3939)
+        self.assertEqual(rebuild.call_count, 3)
+
+    def test_menu_uses_registry_order(self):
+        with patch.object(preview, "available_blueprints", return_value=("a", "b")):
+            with patch("builtins.input", side_effect=["oops", "0", "2"]):
+                self.assertEqual(preview.choose_blueprint({"example": self.spec}), ("example", "b"))
+
+    def test_vscode_tasks_do_not_use_shell(self):
+        path = preview.repo_root() / ".vscode" / "tasks.json"
+        tasks = json.loads(path.read_text(encoding="utf-8"))["tasks"]
+        self.assertEqual(len(tasks), 2)
+        for task in tasks:
+            self.assertEqual(task["type"], "process")
+            self.assertEqual(task["command"], "uv")
+            self.assertEqual(task["options"]["cwd"], "${workspaceFolder}")
+        self.assertEqual(tasks[0]["args"], [
+            "run", "python", "-m", "ocp_vscode", "--backend", "--port", "3939"
+        ])
+        self.assertEqual(tasks[1]["args"], [
+            "run", "python", "tools/preview_project.py", "--watch"
+        ])
+
+
+if __name__ == "__main__":
+    unittest.main()
