@@ -3,11 +3,14 @@ import random
 
 import pytest
 
-from tactile_dice.common.design import DesignSpec
+from tactile_dice.common.body import PRESET_SPECS, public_body_specs, resolve_body_spec
+from tactile_dice.common.design import DesignSpec, INTENSITY_SCALES
+from tactile_dice.common.die import MARK_STYLES
 from tactile_dice.handoff import (
     BATCH_FORMAT,
     HANDOFF_FORMAT,
     TRAITS,
+    available_traits,
     BatchCandidate,
     DesignRef,
     candidate_label,
@@ -36,45 +39,64 @@ def test_candidate_labels_scale_beyond_one_letter() -> None:
         candidate_label(-1)
 
 
-def test_variation_specs_are_baseline_first_and_change_one_trait() -> None:
-    bodies = ("mochi-soft", "facet", "nested-steps")
-    numbers = ("pips", "bubbles", "buttons")
-    intensities = ("gentle", "standard", "bold")
-
-    shape_variants = variation_specs(
-        BASELINE.spec, "shape", bodies, numbers, intensities
-    )
-    assert shape_variants == (
-        DesignSpec("mochi-soft", "bubbles", "standard"),
-        DesignSpec("facet", "bubbles", "standard"),
-        DesignSpec("nested-steps", "bubbles", "standard"),
-    )
-
-    number_variants = variation_specs(
-        BASELINE.spec, "numbers", bodies, numbers, intensities
-    )
-    assert number_variants == (
-        DesignSpec("mochi-soft", "bubbles", "standard"),
-        DesignSpec("mochi-soft", "pips", "standard"),
-        DesignSpec("mochi-soft", "buttons", "standard"),
-    )
-
-    intensity_variants = variation_specs(
-        BASELINE.spec, "intensity", bodies, numbers, intensities
-    )
-    assert intensity_variants == (
-        DesignSpec("mochi-soft", "bubbles", "standard"),
-        DesignSpec("mochi-soft", "bubbles", "gentle"),
-        DesignSpec("mochi-soft", "bubbles", "bold"),
-    )
+def visible_traits(spec: DesignSpec) -> dict[str, str]:
+    return {
+        **resolve_body_spec(spec.body).as_dict(),
+        "numbers": spec.number_style,
+        "intensity": spec.intensity,
+    }
 
 
-def test_surprise_trait_can_be_reproduced_with_a_seeded_rng() -> None:
-    first = resolve_trait("surprise", random.Random(27))
-    second = resolve_trait("surprise", random.Random(27))
+@pytest.mark.parametrize(
+    "body", (*PRESET_SPECS, *(spec.slug for spec in public_body_specs()))
+)
+def test_variation_specs_are_baseline_first_and_change_one_trait(body) -> None:
+    for numbers in MARK_STYLES:
+        for intensity in INTENSITY_SCALES:
+            baseline = DesignSpec(body, numbers, intensity)
+            original = visible_traits(baseline)
+            available = available_traits(baseline)
+            for trait in TRAITS:
+                if trait not in available:
+                    with pytest.raises(ValueError, match="No compatible alternatives"):
+                        variation_specs(baseline, trait)
+                    continue
+                variants = variation_specs(baseline, trait)
+                assert variants[0] == baseline
+                assert len(variants) > 1
+                assert len({tuple(visible_traits(v).values()) for v in variants}) == len(variants)
+                for candidate in variants[1:]:
+                    changed = {
+                        key for key, value in visible_traits(candidate).items()
+                        if original[key] != value
+                    }
+                    assert changed == {trait}
+                    assert resolve_body_spec(candidate.body) in public_body_specs()
 
-    assert first == second
-    assert first in TRAITS
+
+def test_availability_preserves_other_traits_and_uses_all_safe_alternatives():
+    mochi = BASELINE.spec
+    assert available_traits(mochi) == ("base", "edge", "numbers", "intensity")
+    assert len(variation_specs(mochi, "base")) == 4
+    assert len(variation_specs(mochi, "edge")) == 2
+
+    decorated = DesignSpec("custom--balanced--channels--pockets--nested", "paws")
+    assert available_traits(decorated) == TRAITS
+    assert tuple(v.body for v in variation_specs(decorated, "base")) == (
+        decorated.body, "custom--faceted--channels--pockets--nested",
+    )
+    assert len(variation_specs(decorated, "numbers")) == 4
+    assert len(variation_specs(decorated, "intensity")) == 3
+
+
+def test_surprise_trait_can_be_reproduced_and_only_selects_available_traits() -> None:
+    for body in (BASELINE.spec.body, "custom--balanced--channels--pockets--nested"):
+        baseline = DesignSpec(body, "bubbles")
+        first = resolve_trait(baseline, "surprise", random.Random(27))
+        second = resolve_trait(baseline, "surprise", random.Random(27))
+        assert first == second
+        observed = {resolve_trait(baseline, "surprise", random.Random(seed)) for seed in range(100)}
+        assert observed == set(available_traits(baseline))
 
 
 def test_single_handoff_manifest_records_intensity_and_is_neutral(tmp_path) -> None:

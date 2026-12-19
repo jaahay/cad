@@ -14,7 +14,7 @@ INTENSITY_SCALES = {
 
 @dataclass(frozen=True)
 class DesignSpec:
-    """The three traits that currently define one generated die."""
+    """A body composition or preset, number style, and tactile intensity."""
 
     body: str
     number_style: str
