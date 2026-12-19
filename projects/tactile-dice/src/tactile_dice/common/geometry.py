@@ -1,6 +1,7 @@
 """Geometric primitives shared by tactile-dice blueprints."""
 
 import cadquery as cq
+import math
 
 from .parameters import (
     BUBBLE_HEIGHT,
@@ -207,4 +208,66 @@ def button_cylinder(
         BUTTON_EMBED + height,
         cq.Vector(*origin),
         cq.Vector(*normal),
+    )
+
+def motif_mark(
+    face: str,
+    u: float,
+    v: float,
+    motif: str,
+    relief: float,
+    recessed: bool = False,
+) -> cq.Shape:
+    """Build one continuous heart or flower count mark."""
+    points = []
+
+    for i in range(64):
+        t = 2.0 * math.pi * i / 64
+
+        if motif == "heart":
+            x = 1.8 * math.sin(t) ** 3
+            y = 0.11 * (
+                13 * math.cos(t)
+                - 5 * math.cos(2 * t)
+                - 2 * math.cos(3 * t)
+                - math.cos(4 * t)
+                + 1.5
+            )
+        elif motif == "flower":
+            radius = 1.45 + 0.38 * math.cos(5 * t)
+            x = radius * math.cos(t)
+            y = radius * math.sin(t)
+        else:
+            raise ValueError(f"Unknown motif: {motif}")
+
+        points.append((x, y))
+
+    embed = 1.2
+
+    if recessed:
+        distance = HALF - relief
+        thickness = relief + 1.0
+    else:
+        distance = HALF - embed
+        thickness = embed + relief
+
+    plane = cq.Plane(
+        origin=face_point(face, u, v, distance),
+        xDir=face_point(face, 1.0, 0.0, 0.0),
+        normal=face_normal(face),
+    )
+
+    # Preserve the established face-local orientation.
+    vertical = cq.Vector(
+        *face_point(face, 0.0, 1.0, 0.0)
+    )
+
+    if plane.yDir.dot(vertical) < 0:
+        points = [(x, -y) for x, y in points]
+
+    return wp_solid(
+        cq.Workplane(plane)
+        .spline(points, periodic=True)
+        .close()
+        .extrude(thickness)
     )

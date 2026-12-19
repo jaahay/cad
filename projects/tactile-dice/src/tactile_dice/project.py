@@ -24,6 +24,14 @@ MARK_OPTIONS = {
     "bubbles": ("Bubbles", "Smooth raised bumps."),
     "buttons": ("Buttons", "Broad flat bumps."),
     "paws": ("Paws", "Chunky raised paw prints."),
+    "hearts": ("Hearts", "Soft raised hearts."),
+    "recessed-hearts": (
+        "Recessed hearts", "Heart-shaped impressions."
+    ),
+    "flowers": ("Flowers", "Rounded five-petal flowers."),
+    "recessed-flowers": (
+        "Recessed flowers", "Flower-shaped impressions."
+    ),
 }
 
 INTENSITY_OPTIONS = {
@@ -89,7 +97,7 @@ def build_body(body_name: str) -> cq.Shape:
         raise ValueError(f"Unknown tactile-dice body: {body_name}") from exc
 
     module = import_module(module_name)
-    body_builder = getattr(module, "body", None)
+    body_builder = getattr(module, "body", None) is cq.Shape
     if not callable(body_builder):
         raise TypeError(f"{body_name}: body blueprint must expose body()")
     return body_builder()

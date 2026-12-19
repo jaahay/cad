@@ -34,6 +34,10 @@ EXPECTED_MARK_STYLES = (
     "bubbles",
     "buttons",
     "paws",
+    "hearts",
+    "recessed-hearts",
+    "flowers",
+    "recessed-flowers",
 )
 
 EXPECTED_INTENSITIES = (
@@ -62,6 +66,10 @@ def test_project_contract_and_standard_d6_definition() -> None:
         "Bubbles",
         "Buttons",
         "Paws",
+        "Hearts",
+        "Recessed hearts",
+        "Flowers",
+        "Recessed flowers",
     ]
     assert [label for _, label, _ in intensity_options()] == [
         "Gentle",
@@ -106,10 +114,20 @@ def test_every_body_mark_style_and_intensity_is_a_valid_single_die(
     extents = (box.xlen, box.ylen, box.zlen)
     assert max(extents) - min(extents) < 0.05
 
-    if mark_style == "pips":
-        assert all(length == pytest.approx(SIZE, abs=0.01) for length in extents)
+    if mark_style in (
+        "pips",
+        "recessed-hearts",
+        "recessed-flowers",
+    ):
+        assert all(
+            length == pytest.approx(SIZE, abs=0.01)
+            for length in extents
+        )
     else:
-        assert all(SIZE < length < SIZE + 2.1 for length in extents)
+        assert all(
+            SIZE < length < SIZE + 2.1
+            for length in extents
+        )
 
     showcase = build_showcase_print(die)
     assert showcase.isValid()

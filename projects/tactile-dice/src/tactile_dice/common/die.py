@@ -3,7 +3,13 @@
 import cadquery as cq
 
 from .design import intensity_scale, validate_intensity
-from .geometry import bubble_sphere, button_cylinder, paw_mark, pip_sphere
+from .geometry import (
+    bubble_sphere,
+    button_cylinder,
+    motif_mark,
+    paw_mark,
+    pip_sphere,
+)
 from .parameters import (
     BUBBLE_HEIGHT,
     BUTTON_HEIGHT,
@@ -17,7 +23,16 @@ from .parameters import (
 )
 
 
-MARK_STYLES = ("pips", "bubbles", "buttons", "paws")
+MARK_STYLES = (
+    "pips",
+    "bubbles",
+    "buttons",
+    "paws",
+    "hearts",
+    "recessed-hearts",
+    "flowers",
+    "recessed-flowers",
+)
 
 
 def validate_definition() -> None:
@@ -73,6 +88,24 @@ def add_face_marks(
                     PAW_TOE_HEIGHT * tactile_scale,
                 )
             )
+        elif mark_style in (
+            "hearts",
+            "recessed-hearts",
+            "flowers",
+            "recessed-flowers",
+        ):
+            recessed = mark_style.startswith("recessed-")
+            motif = "heart" if mark_style.endswith("hearts") else "flower"
+
+            relief = (
+                PIP_DEPTH if recessed else BUTTON_HEIGHT
+            ) * tactile_scale
+
+            mark = motif_mark(
+                face, u, v, motif, relief, recessed
+            )
+
+            body = body.cut(mark) if recessed else body.fuse(mark)
         else:
             raise AssertionError(mark_style)
 
