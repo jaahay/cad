@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import cadquery as cq
 
-from .common.body import (
+from .blueprints.d6.body import (
     BASE_OPTIONS,
     CORNER_OPTIONS,
     EDGE_OPTIONS,
@@ -18,8 +18,8 @@ from .common.body import (
     public_body_specs,
     resolve_body_spec,
 )
-from .common.design import DesignSpec, INTENSITY_SCALES, validate_intensity
-from .common.die import MARK_STYLES, finish_die, validate_definition
+from .blueprints.d6.design import DesignSpec, INTENSITY_SCALES, validate_intensity
+from .blueprints.d6.die import MARK_STYLES, finish_die, validate_definition
 
 
 BODY_OPTIONS = {
@@ -52,18 +52,8 @@ INTENSITY_OPTIONS = {
     "bold": ("Bold", "Extra-pronounced tactile marks."),
 }
 
-BLUEPRINT_MODULES = {
-    "mochi-soft": "tactile_dice.blueprints.mochi",
-    "spherocube": "tactile_dice.blueprints.spherocube",
-    "facet": "tactile_dice.blueprints.facet",
-    "edge-channel": "tactile_dice.blueprints.edge_channel",
-    "corner-pocket": "tactile_dice.blueprints.corner_pocket",
-    "nested-steps": "tactile_dice.blueprints.nested_steps",
-}
-
-
 def blueprints() -> tuple[str, ...]:
-    return tuple(BLUEPRINT_MODULES)
+    return ("d6",)
 
 
 def body_options() -> tuple[tuple[str, str, str], ...]:
@@ -161,8 +151,6 @@ def validate_project() -> None:
         raise ValueError(
             "Tactile Dice intensity metadata must match supported intensity presets"
         )
-    if tuple(BODY_OPTIONS) != blueprints():
-        raise ValueError("Tactile Dice shape metadata must match blueprints")
     if tuple(BODY_OPTIONS) != tuple(PRESET_SPECS):
         raise ValueError("Tactile Dice presets must match named body options")
 
@@ -172,20 +160,34 @@ def build_body(body_name: str) -> cq.Shape:
     return build_body_spec(resolve_body_spec(body_name))
 
 
-def build_design_spec(spec: DesignSpec) -> dict[str, cq.Shape]:
-    validate_project()
-    if not is_body_name(spec.body):
-        raise ValueError(f"Unknown tactile-dice body: {spec.body}")
-    if spec.number_style not in MARK_OPTIONS:
-        raise ValueError(f"Unknown tactile-dice mark style: {spec.number_style}")
-    validate_intensity(spec.intensity)
-    return {
-        "die": finish_die(
-            build_body(spec.body),
-            spec.number_style,
-            spec.intensity,
+def resolve_design(blueprint: str, parameters: dict[str, str]) -> dict[str, str]:
+    if blueprint != "d6":
+        raise ValueError(f"Unknown tactile-dice blueprint: {blueprint}")
+    traits = {"base", "edge", "corner", "face"}
+    unknown = parameters.keys() - traits - {"body", "number_style", "intensity"}
+    if unknown:
+        raise ValueError(f"Unknown d6 parameters: {', '.join(sorted(unknown))}")
+    if traits.intersection(parameters):
+        if "body" in parameters:
+            raise ValueError("Choose either a body preset or custom traits")
+        body = custom_body_slug(
+            parameters.get("base", "balanced"),
+            parameters.get("edge", "plain"),
+            parameters.get("corner", "plain"),
+            parameters.get("face", "plain"),
         )
-    }
+    else:
+        body = parameters.get("body", "mochi-soft")
+    style = parameters.get("number_style", "pips")
+    if style not in MARK_OPTIONS:
+        raise ValueError(f"Unknown tactile-dice mark style: {style}")
+    intensity = parameters.get("intensity", "standard")
+    validate_intensity(intensity)
+    return DesignSpec(resolve_body_spec(body).slug, style, intensity).as_dict()
+
+
+def build_design_spec(spec: DesignSpec) -> dict[str, cq.Shape]:
+    return build("d6", **spec.as_dict())
 
 
 def build_design(
@@ -196,6 +198,6 @@ def build_design(
     return build_design_spec(DesignSpec(body_name, mark_style, intensity))
 
 
-def build(blueprint: str) -> dict[str, cq.Shape]:
-    """Repository blueprint builds use classic recessed pips at Standard intensity."""
-    return build_design(blueprint, "pips", "standard")
+def build(blueprint: str, **parameters: str) -> dict[str, cq.Shape]:
+    spec = DesignSpec(**resolve_design(blueprint, parameters))
+    return {"die": finish_die(build_body(spec.body), spec.number_style, spec.intensity)}

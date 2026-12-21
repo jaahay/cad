@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[1]))
 import preview_project as preview
 from project_registry import ProjectSpec
 
@@ -29,6 +29,7 @@ class PreviewTests(unittest.TestCase):
         parts = {"body": object(), "lid": object()}
         module = SimpleNamespace(
             validate_project=Mock(), blueprints=lambda: ("sample",),
+            resolve_design=lambda name, params: params,
             build=Mock(return_value=parts),
         )
         show = Mock()
@@ -44,6 +45,7 @@ class PreviewTests(unittest.TestCase):
     def test_failed_geometry_does_not_replace_view(self):
         module = SimpleNamespace(
             validate_project=Mock(), blueprints=lambda: ("sample",),
+            resolve_design=lambda name, params: params,
             build=Mock(side_effect=RuntimeError("bad geometry")),
         )
         show = Mock()
@@ -118,3 +120,21 @@ class PreviewTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_preview_and_export_share_resolved_design(tmp_path):
+    import export_project
+    from tactile_dice import project
+
+    spec = preview.discover_projects()["tactile-dice"]
+    with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=Mock())}), \
+         patch.object(project, "build", return_value={"die": object()}) as build, \
+         patch.object(export_project, "repo_root", return_value=tmp_path), \
+         patch.object(export_project, "export_parts", side_effect=lambda parts, path: path.mkdir(parents=True, exist_ok=True)):
+        preview.preview(spec, "d6", 3939, {"body": "facet"})
+        output = export_project.export_blueprint(spec, "d6", {"base": "faceted"})
+        assert build.call_args_list[0] == build.call_args_list[1]
+        metadata = json.loads((output / "design.json").read_text())
+        assert metadata["parameters"] == build.call_args.kwargs
+        assert output == export_project.export_blueprint(spec, "d6", {"body": "facet"})
+        assert output != export_project.export_blueprint(spec, "d6", {"body": "facet", "number_style": "paws"})

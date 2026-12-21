@@ -6,8 +6,8 @@ from math import cos, radians, sin
 
 import cadquery as cq
 
-from .common.geometry import box_shape
-from .common.parameters import HALF
+from .blueprints.d6.geometry import box_shape
+from .blueprints.d6.parameters import HALF
 
 
 SHOWCASE_ROTATION_AXIS = (1.0, 0.0, 0.0)

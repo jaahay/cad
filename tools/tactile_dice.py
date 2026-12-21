@@ -11,6 +11,7 @@ import sys
 
 from cadquery import exporters
 
+from export_project import export_design as export_resolved_design
 from export_project import export_parts, normalize_stl, repo_root
 from project_registry import discover_projects, load_project_module
 
@@ -108,7 +109,6 @@ def print_options(module) -> None:
     print("  ./dice --base balanced --edge channels --numbers paws --batch corner")
     print("  ./dice --body mochi-soft --numbers paws --batch intensity")
     print("  ./dice --body mochi-soft --numbers paws --batch surprise")
-    print("  ./dice --all")
 
 
 def choose(
@@ -253,16 +253,6 @@ def design_ref(module, body: str, number_style: str, intensity: str):
     )
 
 
-def output_directory(body: str, number_style: str, intensity: str) -> Path:
-    return (
-        repo_root()
-        / "build"
-        / PROJECT_SLUG
-        / "designs"
-        / f"{body}--{number_style}--{intensity}"
-    )
-
-
 def handoff_directory(body: str, number_style: str, intensity: str) -> Path:
     return (
         repo_root()
@@ -296,10 +286,10 @@ def export_design(
     *,
     announce: bool = True,
 ) -> Path:
-    parts = module.build_design(body, number_style, intensity)
-    output = output_directory(body, number_style, intensity)
-    export_parts(parts, output)
-
+    output = export_resolved_design(
+        module, PROJECT_SLUG, "d6",
+        {"body": body, "number_style": number_style, "intensity": intensity},
+    )
     if announce:
         design = design_ref(module, body, number_style, intensity)
         print()
@@ -624,11 +614,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--intensity", help="Tactile-intensity id to use")
     parser.add_argument("--list", action="store_true", help="Show available choices")
     parser.add_argument(
-        "--all",
-        action="store_true",
-        help="Export every public body/number-style/intensity combination",
-    )
-    parser.add_argument(
         "--handoff",
         action="store_true",
         help="Create a neutral single-design print handoff",
@@ -658,13 +643,12 @@ def main(argv: list[str] | None = None) -> int:
             or uses_custom_body
             or args.numbers
             or args.intensity
-            or args.all
             or args.handoff
             or args.batch
         ):
             parser.error(
                 "--list cannot be combined with body/custom-body arguments, "
-                "--numbers, --intensity, --all, --handoff, or --batch"
+                "--numbers, --intensity, --handoff, or --batch"
             )
         print_options(module)
         return 0
@@ -693,43 +677,6 @@ def main(argv: list[str] | None = None) -> int:
             f"unknown tactile intensity {args.intensity!r}; choose from: "
             f"{', '.join(slug for slug, _, _ in intensities)}"
         )
-
-    if args.all:
-        if (
-            args.body
-            or uses_custom_body
-            or args.numbers
-            or args.intensity
-            or args.handoff
-            or args.batch
-        ):
-            parser.error(
-                "--all cannot be combined with body/custom-body arguments, "
-                "--numbers, --intensity, --handoff, or --batch"
-            )
-        count = 0
-        for spec in module.public_custom_body_specs():
-            body = module.make_custom_body_slug(
-                spec.base,
-                spec.edge,
-                spec.corner,
-                spec.face,
-            )
-            for number_style, _, _ in number_styles:
-                for intensity, _, _ in intensities:
-                    export_design(
-                        module,
-                        body,
-                        number_style,
-                        intensity,
-                        announce=False,
-                    )
-                    count += 1
-        print(
-            f"Created {count} Tactile Dice designs under "
-            "build/tactile-dice/designs."
-        )
-        return 0
 
     if args.handoff and args.batch:
         parser.error("--handoff and --batch are separate output modes")

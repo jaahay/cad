@@ -13,13 +13,13 @@ repository
       printable part(s)
 ```
 
-A **project** represents a product or design family. A **blueprint** is one viable design within that family. A blueprint may be a single simple model or a multi-part mechanical assembly.
+A **project** represents a product or design family. A **blueprint** is a parametric construction model. A **design** combines a blueprint with resolved parameters. A blueprint may be a single simple model or a multi-part mechanical assembly.
 
 Each project declares one modeling backend in `cad.toml`. Current projects use CadQuery; blueprints within a project do not mix CAD backends.
 
 ## Projects
 
-- [`projects/tactile-dice`](projects/tactile-dice/) — tactile d6 design family with multiple body blueprints.
+- [`projects/tactile-dice`](projects/tactile-dice/) — tactile d6 design family with one d6 blueprint and six body presets.
 - [`projects/weekly-pill-organizer`](projects/weekly-pill-organizer/) — weekly pill-organizer design family; currently contains the Rotary Vault blueprint.
 
 ## Repository structure
@@ -40,7 +40,7 @@ tools/
   preview_project.py
   validate_mesh.py
 
-build/<project>/<blueprint>/
+build/<project>/<blueprint>/[<design-id>/]
   step/
   stl/
 ```
@@ -88,12 +88,14 @@ instead. This process task bypasses shell quoting. Do not start a second backend
 is already running. If needed, retry the Viewer Manager action to establish the extension
 listener first. The backend flag is for the VS Code extension, not a standalone viewer.
 
+Preview and export accept repeated `--param name=value` options with an explicit blueprint. Each project resolves defaults and validates its own parameters. Change options by restarting the command. Watch mode preserves them on each source rebuild. Repository `--all` exports one default design per blueprint. Each export records its resolved parameters in `design.json`. Parameterized designs use the SHA-256 digest of the sorted compact JSON parameters under the blueprint directory.
+
 Run **Tasks: Run Task → CAD: Live Preview** and choose the project/blueprint by number
 in the terminal. Or run a specific blueprint directly:
 
 ```sh
 uv run python tools/preview_project.py --list
-uv run python tools/preview_project.py tactile-dice --blueprint corner-pocket --watch
+uv run python tools/preview_project.py tactile-dice --blueprint d6 --param body=corner-pocket --watch
 ```
 
 Omit `--watch` for a single preview; use `--port` if the extension uses a different port.

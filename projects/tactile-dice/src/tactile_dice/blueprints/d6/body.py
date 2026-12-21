@@ -183,14 +183,6 @@ def build_body_spec(spec: BodySpec) -> cq.Shape:
     return body
 
 
-def build_preset_body(preset: str) -> cq.Shape:
-    try:
-        spec = PRESET_SPECS[preset]
-    except KeyError as exc:
-        raise ValueError(f"Unknown tactile-dice preset: {preset}") from exc
-    return build_body_spec(spec)
-
-
 def body_spec_label(spec: BodySpec) -> str:
     validate_body_spec(spec)
     base_label = BASE_OPTIONS[spec.base][0]

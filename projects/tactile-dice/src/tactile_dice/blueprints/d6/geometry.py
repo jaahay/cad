@@ -1,4 +1,4 @@
-"""Geometric primitives shared by tactile-dice blueprints."""
+"""Geometric primitives for the tactile d6."""
 
 import cadquery as cq
 import math
