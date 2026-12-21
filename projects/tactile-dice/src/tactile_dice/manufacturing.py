@@ -7,7 +7,7 @@ from math import cos, radians, sin
 import cadquery as cq
 
 from .blueprints.d6.geometry import box_shape
-from .blueprints.d6.parameters import HALF
+from .blueprints.d6.parameters import HALF, SIZE
 
 
 SHOWCASE_ROTATION_AXIS = (1.0, 0.0, 0.0)
@@ -34,17 +34,17 @@ def rotate_showcase_point(
     return (x, y * c - z * s, y * s + z * c)
 
 
-def showcase_support() -> cq.Shape:
+def showcase_support(size: float = SIZE) -> cq.Shape:
     """Build a broad bed foot with one deliberately narrow breakaway rail."""
     foot = box_shape(
-        SUPPORT_BASE_LENGTH,
-        SUPPORT_BASE_WIDTH,
+        SUPPORT_BASE_LENGTH * (size / SIZE),
+        SUPPORT_BASE_WIDTH * (size / SIZE),
         SUPPORT_BASE_HEIGHT,
         (0.0, 0.0, SUPPORT_BASE_HEIGHT / 2.0),
     )
     rail_height = SUPPORT_CONTACT_Z + SUPPORT_PENETRATION
     rail = box_shape(
-        SUPPORT_RAIL_LENGTH,
+        SUPPORT_RAIL_LENGTH * (size / SIZE),
         SUPPORT_RAIL_WIDTH,
         rail_height,
         (0.0, 0.0, rail_height / 2.0),
@@ -63,16 +63,16 @@ def orient_showcase_die(die: cq.Shape) -> cq.Shape:
     return rotated.translate((0.0, 0.0, z_shift))
 
 
-def build_showcase_print(die: cq.Shape) -> cq.Shape:
+def build_showcase_print(die: cq.Shape, *, size: float = SIZE) -> cq.Shape:
     """Attach a minimal sacrificial support base to an edge-down die."""
     oriented = orient_showcase_die(die)
-    model = oriented.fuse(showcase_support())
+    model = oriented.fuse(showcase_support(size))
     if not model.isValid() or len(model.Solids()) != 1:
         raise ValueError("showcase support failed to form one valid printable solid")
     return model
 
 
-def showcase_manifest() -> dict[str, object]:
+def showcase_manifest(size: float = SIZE) -> dict[str, object]:
     return {
         "name": "edge-showcase",
         "downward_edge": list(SHOWCASE_DOWNWARD_EDGE),
@@ -82,12 +82,12 @@ def showcase_manifest() -> dict[str, object]:
             "kind": "integrated-breakaway-rail",
             "contact": "center of shared 1-2 edge",
             "base_mm": [
-                SUPPORT_BASE_LENGTH,
-                SUPPORT_BASE_WIDTH,
+                SUPPORT_BASE_LENGTH * (size / SIZE),
+                SUPPORT_BASE_WIDTH * (size / SIZE),
                 SUPPORT_BASE_HEIGHT,
             ],
             "rail_mm": [
-                SUPPORT_RAIL_LENGTH,
+                SUPPORT_RAIL_LENGTH * (size / SIZE),
                 SUPPORT_RAIL_WIDTH,
             ],
             "penetration_mm": SUPPORT_PENETRATION,

@@ -206,3 +206,21 @@ uv run pytest projects/tactile-dice/tests
 ```
 
 Generated STEP/STL outputs remain ignored build artifacts. Exact prototype or print-ready binaries can be attached to a tagged GitHub release when useful for handoff.
+
+## Size trial
+
+Run `uv run python tools/tactile_dice.py --size-trial` from the repository root.
+The fixed batch compares A (24 mm control), B (20 mm) and C (16 mm).
+All use Mochi with recessed pips. The smaller bodies have their own corner radii,
+pip spacing, cutter radii and depths. The bed foot and rail length follow the
+body size while the breakaway contact width and penetration stay fixed.
+
+Import the three separate STLs from `build/tactile-dice/prototype-batches/mochi-pips-size/plate/`.
+Arrange them separately at 100% scale and keep the edge-down orientation.
+Use the same filament and slicer settings. Record estimated time and filament
+per die in the slicer. The volume in `batch.json` describes the solid design,
+not actual filament consumption.
+
+After removing the rails, measure opposite flat faces. Compare pip readability
+on the six, fingertip comfort, rail scars and how each die rolls on the same
+surface. Keep the 24 mm default until physical feedback supports a change.
