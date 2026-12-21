@@ -76,9 +76,19 @@ def load_project_module(spec: ProjectSpec) -> ModuleType:
         sys.path.insert(0, source)
 
     module = importlib.import_module(spec.module)
-    for attribute in ("blueprints", "build", "validate_project"):
+    for attribute in ("blueprints", "resolve_design", "build", "validate_project"):
         if not callable(getattr(module, attribute, None)):
             raise TypeError(
                 f"{spec.slug}: {spec.module} must expose callable {attribute}()"
             )
     return module
+
+
+def parse_parameters(items: list[str]) -> dict[str, str]:
+    parameters = {}
+    for item in items:
+        name, _, value = item.partition("=")
+        if not name or not value or name in parameters:
+            raise ValueError(f"Expected a unique name=value parameter, got {item!r}")
+        parameters[name] = value
+    return parameters

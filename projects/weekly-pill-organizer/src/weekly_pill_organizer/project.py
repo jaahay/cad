@@ -21,6 +21,14 @@ def validate_project() -> None:
         raise ValueError("Weekly Pill Organizer must expose at least one blueprint")
 
 
+def resolve_design(blueprint: str, parameters: dict[str, str]) -> dict[str, str]:
+    if blueprint not in BLUEPRINT_MODULES:
+        raise ValueError(f"Unknown weekly-pill-organizer blueprint: {blueprint}")
+    if parameters:
+        raise ValueError(f"{blueprint} does not accept parameters")
+    return {}
+
+
 def build(blueprint: str) -> dict[str, cq.Shape]:
     validate_project()
     try:

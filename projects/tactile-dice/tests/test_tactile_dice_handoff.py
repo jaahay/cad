@@ -3,9 +3,9 @@ import random
 
 import pytest
 
-from tactile_dice.common.body import PRESET_SPECS, public_body_specs, resolve_body_spec
-from tactile_dice.common.design import DesignSpec, INTENSITY_SCALES
-from tactile_dice.common.die import MARK_STYLES
+from tactile_dice.blueprints.d6.body import PRESET_SPECS, public_body_specs, resolve_body_spec
+from tactile_dice.blueprints.d6.design import DesignSpec, INTENSITY_SCALES
+from tactile_dice.blueprints.d6.die import MARK_STYLES
 from tactile_dice.handoff import (
     BATCH_FORMAT,
     HANDOFF_FORMAT,
@@ -85,7 +85,7 @@ def test_availability_preserves_other_traits_and_uses_all_safe_alternatives():
     assert tuple(v.body for v in variation_specs(decorated, "base")) == (
         decorated.body, "custom--faceted--channels--pockets--nested",
     )
-    assert len(variation_specs(decorated, "numbers")) == 4
+    assert len(variation_specs(decorated, "numbers")) == len(MARK_STYLES)
     assert len(variation_specs(decorated, "intensity")) == 3
 
 

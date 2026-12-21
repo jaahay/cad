@@ -2,7 +2,7 @@ UV ?= uv
 PROJECT ?=
 BLUEPRINT ?=
 
-.PHONY: all sync list build build-all validate validate-all test dice dice-list dice-all clean
+.PHONY: all sync list build build-all validate validate-all test dice dice-list clean
 
 all: test build-all validate-all
 
@@ -14,7 +14,7 @@ list:
 
 build:
 	@test -n "$(PROJECT)" || (echo "PROJECT is required" >&2; exit 2)
-	$(UV) run python tools/export_project.py $(PROJECT) $(if $(BLUEPRINT),--blueprint $(BLUEPRINT),)
+	$(UV) run python tools/export_project.py $(PROJECT) $(if $(BLUEPRINT),--blueprint $(BLUEPRINT),) $(foreach p,$(PARAMS),--param $(p))
 
 build-all:
 	$(UV) run python tools/export_project.py --all
@@ -34,9 +34,6 @@ dice:
 
 dice-list:
 	$(UV) run python tools/tactile_dice.py --list
-
-dice-all:
-	$(UV) run python tools/tactile_dice.py --all
 
 clean:
 	rm -rf build

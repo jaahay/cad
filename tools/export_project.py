@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 from pathlib import Path
 
 from cadquery import exporters
 import trimesh
 
-from project_registry import ProjectSpec, discover_projects, load_project_module
+from project_registry import parse_parameters, ProjectSpec, discover_projects, load_project_module
 
 
 def repo_root() -> Path:
@@ -54,7 +56,20 @@ def export_parts(parts: dict[str, object], output: Path) -> Path:
     return output
 
 
-def export_blueprint(spec: ProjectSpec, blueprint: str) -> Path:
+def export_design(module, slug: str, blueprint: str, parameters: dict[str, str]) -> Path:
+    resolved = module.resolve_design(blueprint, parameters)
+    parts = module.build(blueprint, **resolved)
+    output = repo_root() / "build" / slug / blueprint
+    if resolved:
+        canonical = json.dumps(resolved, sort_keys=True, separators=(",", ":"))
+        output /= hashlib.sha256(canonical.encode()).hexdigest()
+    export_parts(parts, output)
+    metadata = {"project": slug, "blueprint": blueprint, "parameters": resolved}
+    (output / "design.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    return output
+
+
+def export_blueprint(spec: ProjectSpec, blueprint: str, parameters: dict[str, str]) -> Path:
     module = load_project_module(spec)
     module.validate_project()
 
@@ -65,18 +80,12 @@ def export_blueprint(spec: ProjectSpec, blueprint: str) -> Path:
             f"choose from: {', '.join(available)}"
         )
 
-    parts = module.build(blueprint)
-    output = repo_root() / "build" / spec.slug / blueprint
-    export_parts(parts, output)
-
-    print(
-        f"Exported {len(parts)} part(s) for "
-        f"{spec.slug}/{blueprint} to {output.relative_to(repo_root())}"
-    )
+    output = export_design(module, spec.slug, blueprint, parameters)
+    print(f"Exported {output.relative_to(repo_root())}")
     return output
 
 
-def export_project(spec: ProjectSpec, blueprint: str | None = None) -> None:
+def export_project(spec: ProjectSpec, blueprint: str | None = None, parameters: dict[str, str] | None = None) -> None:
     module = load_project_module(spec)
     module.validate_project()
     available = tuple(module.blueprints())
@@ -85,7 +94,7 @@ def export_project(spec: ProjectSpec, blueprint: str | None = None) -> None:
 
     selected = (blueprint,) if blueprint is not None else available
     for name in selected:
-        export_blueprint(spec, name)
+        export_blueprint(spec, name, parameters or {})
 
 
 def list_projects(projects: dict[str, ProjectSpec]) -> None:
@@ -105,7 +114,10 @@ def main() -> int:
     parser.add_argument("--blueprint", help="Build only one blueprint in the project")
     parser.add_argument("--all", action="store_true", help="Build every discovered project")
     parser.add_argument("--list", action="store_true", help="List discovered projects and blueprints")
+    parser.add_argument("--param", action="append", default=[], metavar="NAME=VALUE")
     args = parser.parse_args()
+    if args.param and (not args.blueprint or args.all or args.list):
+        parser.error("--param requires a single --blueprint")
 
     projects = discover_projects()
 
@@ -129,7 +141,10 @@ def main() -> int:
             f"unknown project {args.project!r}; choose from: {', '.join(projects)}"
         )
 
-    export_project(projects[args.project], args.blueprint)
+    try:
+        export_project(projects[args.project], args.blueprint, parse_parameters(args.param))
+    except ValueError as exc:
+        parser.error(str(exc))
     return 0
 
 

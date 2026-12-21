@@ -39,12 +39,12 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 - **Edge treatment** — Plain or Channels.
 - **Corner treatment** — Plain or Pockets.
 - **Face treatment** — Plain or Nested Steps.
-- **Number style** — Recessed pips, Bubbles, Buttons, or Paws.
+- **Number style** — Recessed pips, Bubbles, Buttons, Paws, and raised or recessed Hearts and Flowers.
 - **Tactile intensity** — Gentle, Standard, or Bold.
 
 The CAD-facing dimensions behind those choices stay internal. For example, users choose **Channels**, not a groove width in millimeters. Compatibility is likewise handled by the grammar: **Pockets** are hidden for the very round Mochi and Spherocube bases because they would add little useful geometry, and **Nested Steps** are hidden there because the current panel proportions would shrink the nominal 24 mm envelope.
 
-The first grammar exposes **20 safe body configurations × 4 number styles × 3 intensities = 240 build-your-own designs**. Standard intensity remains the original/default mark geometry.
+The first grammar exposes **20 safe body configurations × 8 number styles × 3 intensities = 480 build-your-own designs**. Standard intensity remains the original/default mark geometry.
 
 A neutral print handoff looks like:
 
@@ -80,7 +80,7 @@ Choose a baseline die from a preset or build your own, then choose exactly one t
 - **Edge treatment** — compare Plain and Channels.
 - **Corner treatment** — compare Plain and Pockets.
 - **Face treatment** — compare Plain and Nested Steps.
-- **Number style** — compare the four number styles.
+- **Number style** — compare all eight number styles.
 - **Tactile intensity** — compare Gentle, Standard, and Bold.
 - **Surprise one trait** — pick one of the available traits to explore.
 
@@ -180,8 +180,6 @@ Friendly labels are for the interactive UI. Stable ids remain available for scri
 ./dice --body mochi-soft --numbers paws --batch intensity
 ./dice --body mochi-soft --numbers paws --batch surprise
 
-# Export all 240 public build-your-own combinations
-./dice --all
 ```
 
 On Windows PowerShell, use `.\\dice` in place of `./dice`.
@@ -189,18 +187,20 @@ On Windows PowerShell, use `.\\dice` in place of `./dice`.
 Raw combinations are written under:
 
 ```text
-build/tactile-dice/designs/<body-id>--<number-style-id>--<intensity-id>/
+build/tactile-dice/d6/<design-id>/
+  design.json
   step/die.step
   stl/die.stl
 ```
 
 ## Repository blueprints
 
-The repository-facing blueprint model remains deliberately simpler than the interactive designer. Each blueprint is one underlying shape using classic recessed pips at Standard intensity.
+The d6 blueprint defaults to Mochi with standard recessed pips. Choose a body preset or combine base, edge, corner and face traits. Custom traits default to Balanced and plain treatments. Equivalent preset and custom selections share a raw export directory. The designer retains descriptive names for handoffs and comparison batches.
 
 ```sh
 uv run python tools/export_project.py tactile-dice
-uv run python tools/export_project.py tactile-dice --blueprint mochi-soft
+uv run python tools/export_project.py tactile-dice --blueprint d6 --param body=mochi-soft --param number_style=paws
+uv run python tools/preview_project.py tactile-dice --blueprint d6 --param base=faceted --param corner=pockets --param intensity=bold --watch
 uv run python tools/validate_mesh.py build/tactile-dice
 uv run pytest projects/tactile-dice/tests
 ```

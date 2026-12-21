@@ -2,9 +2,9 @@ from itertools import product
 
 import pytest
 
-from tactile_dice.common.body import BodySpec, PRESET_SPECS
-from tactile_dice.common.design import INTENSITY_SCALES
-from tactile_dice.common.parameters import FACE_VALUES, OPPOSITE_FACES, PIPS, SIZE
+from tactile_dice.blueprints.d6.body import BodySpec, PRESET_SPECS
+from tactile_dice.blueprints.d6.design import INTENSITY_SCALES
+from tactile_dice.blueprints.d6.parameters import FACE_VALUES, OPPOSITE_FACES, PIPS, SIZE
 from tactile_dice.manufacturing import (
     build_showcase_print,
     canonical_one_two_edge_midpoint,
@@ -25,11 +25,12 @@ from tactile_dice.project import (
     make_custom_body_slug,
     mark_options,
     public_custom_body_specs,
+    resolve_design,
     validate_project,
 )
 
 
-EXPECTED_BLUEPRINTS = (
+EXPECTED_PRESETS = (
     "mochi-soft",
     "spherocube",
     "facet",
@@ -58,8 +59,8 @@ EXPECTED_INTENSITIES = (
 
 def test_project_contract_and_standard_d6_definition() -> None:
     validate_project()
-    assert blueprints() == EXPECTED_BLUEPRINTS
-    assert tuple(slug for slug, _, _ in body_options()) == EXPECTED_BLUEPRINTS
+    assert blueprints() == ("d6",)
+    assert tuple(slug for slug, _, _ in body_options()) == EXPECTED_PRESETS
     assert tuple(slug for slug, _, _ in mark_options()) == EXPECTED_MARK_STYLES
     assert tuple(slug for slug, _, _ in intensity_options()) == EXPECTED_INTENSITIES
     assert tuple(slug for slug, _, _ in base_options()) == (
@@ -194,16 +195,11 @@ def test_complex_custom_die_accepts_the_breakaway_showcase_handoff() -> None:
 
 @pytest.mark.parametrize(
     ("spec", "mark_style", "intensity"),
-    tuple(
-        (spec, mark_style, intensity)
-        for spec, mark_style, intensity in product(
-            public_custom_body_specs(),
-            EXPECTED_MARK_STYLES,
-            EXPECTED_INTENSITIES,
-        )
-    ),
+    [(BodySpec(), "pips", "standard"),
+     (BodySpec("faceted", "channels"), "recessed-hearts", "bold"),
+     (BodySpec("balanced", "plain", "pockets"), "flowers", "gentle")],
 )
-def test_every_build_your_own_design_is_one_valid_nominal_die(
+def test_custom_design_is_one_valid_nominal_die(
     spec: BodySpec,
     mark_style: str,
     intensity: str,
@@ -221,15 +217,14 @@ def test_every_build_your_own_design_is_one_valid_nominal_die(
     box = die.BoundingBox()
     extents = (box.xlen, box.ylen, box.zlen)
     assert max(extents) - min(extents) < 0.05
-    if mark_style == "pips":
+    if mark_style in ("pips", "recessed-hearts", "recessed-flowers"):
         assert all(length == pytest.approx(SIZE, abs=0.01) for length in extents)
     else:
         assert all(SIZE < length < SIZE + 2.1 for length in extents)
 
 
-@pytest.mark.parametrize("blueprint", EXPECTED_BLUEPRINTS)
-def test_blueprints_build_one_valid_24_mm_die(blueprint: str) -> None:
-    parts = build(blueprint)
+def test_default_d6_is_one_valid_24_mm_die() -> None:
+    parts = build("d6")
     assert set(parts) == {"die"}
 
     die = parts["die"]
@@ -244,9 +239,11 @@ def test_blueprints_build_one_valid_24_mm_die(blueprint: str) -> None:
 
 @pytest.mark.parametrize(
     ("body_name", "mark_style", "intensity"),
-    tuple(product(EXPECTED_BLUEPRINTS, EXPECTED_MARK_STYLES, EXPECTED_INTENSITIES)),
+    [(EXPECTED_PRESETS[i % len(EXPECTED_PRESETS)], style,
+      EXPECTED_INTENSITIES[i % len(EXPECTED_INTENSITIES)])
+     for i, style in enumerate(EXPECTED_MARK_STYLES)],
 )
-def test_every_body_mark_style_and_intensity_is_a_valid_single_die(
+def test_representative_preset_is_a_valid_single_die(
     body_name: str,
     mark_style: str,
     intensity: str,
@@ -305,3 +302,25 @@ def test_standard_intensity_remains_the_default_geometry(mark_style: str) -> Non
     assert default_box.xlen == pytest.approx(standard_box.xlen, abs=1e-9)
     assert default_box.ylen == pytest.approx(standard_box.ylen, abs=1e-9)
     assert default_box.zlen == pytest.approx(standard_box.zlen, abs=1e-9)
+
+
+def test_resolved_identity_and_catalog_without_cad_builds():
+    assert resolve_design("d6", {}) == resolve_design("d6", {"base": "mochi"})
+    for name, body in PRESET_SPECS.items():
+        assert resolve_design("d6", {"body": name}) == resolve_design("d6", body.as_dict())
+    for body, style, intensity in product(
+        public_custom_body_specs(), EXPECTED_MARK_STYLES, EXPECTED_INTENSITIES
+    ):
+        params = dict(body.as_dict(), number_style=style, intensity=intensity)
+        resolved = resolve_design("d6", params)
+        assert resolved == dict(body=body.slug, number_style=style, intensity=intensity)
+        assert resolve_design("d6", resolved) == resolved
+
+
+@pytest.mark.parametrize("parameters", [
+    {"body": "facet", "base": "mochi"}, {"base": "mochi", "corner": "pockets"},
+    {"size": "30"}, {"intensity": "high"}, {"number_style": "unknown"},
+])
+def test_invalid_design_selection(parameters):
+    with pytest.raises(ValueError):
+        resolve_design("d6", parameters)

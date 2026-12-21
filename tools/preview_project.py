@@ -10,7 +10,7 @@ import sys
 import tempfile
 import time
 
-from project_registry import ProjectSpec, discover_projects, load_project_module, repo_root
+from project_registry import parse_parameters, ProjectSpec, discover_projects, load_project_module, repo_root
 
 
 def available_blueprints(spec: ProjectSpec) -> tuple[str, ...]:
@@ -40,7 +40,7 @@ def choose_blueprint(projects: dict[str, ProjectSpec]) -> tuple[str, str]:
         print("Choose a number from the list.")
 
 
-def preview(spec: ProjectSpec, blueprint: str, port: int) -> None:
+def preview(spec: ProjectSpec, blueprint: str, port: int, parameters: dict[str, str] | None = None) -> None:
     from ocp_vscode import show
 
     module = load_project_module(spec)
@@ -51,7 +51,8 @@ def preview(spec: ProjectSpec, blueprint: str, port: int) -> None:
             f"Unknown blueprint {blueprint!r} for {spec.slug}; "
             f"choose from: {', '.join(available)}"
         )
-    parts = module.build(blueprint)
+    resolved = module.resolve_design(blueprint, parameters or {})
+    parts = module.build(blueprint, **resolved)
     if not isinstance(parts, dict) or not parts:
         raise TypeError("parts must be a non-empty mapping")
     if any(not isinstance(name, str) or not name for name in parts):
@@ -77,7 +78,7 @@ def source_snapshot(spec: ProjectSpec) -> dict[Path, bytes]:
     return snapshot
 
 
-def rebuild(spec: ProjectSpec, blueprint: str, port: int) -> bool:
+def rebuild(spec: ProjectSpec, blueprint: str, port: int, parameters: dict[str, str] | None = None) -> bool:
     # A fresh interpreter avoids stale imported modules. An isolated bytecode
     # cache also avoids stale timestamp-based .pyc files on rapid edits.
     with tempfile.TemporaryDirectory(prefix="cad-preview-") as cache:
@@ -86,16 +87,18 @@ def rebuild(spec: ProjectSpec, blueprint: str, port: int) -> bool:
             str(Path(__file__).resolve()), spec.slug,
             "--blueprint", blueprint, "--port", str(port),
         ]
+        for name, value in (parameters or {}).items():
+            command.extend(["--param", f"{name}={value}"])
         result = subprocess.run(command, cwd=repo_root(), check=False)
     if result.returncode:
         print("Preview failed; fix the source or viewer, then save to retry.", flush=True)
     return result.returncode == 0
 
 
-def watch(spec: ProjectSpec, blueprint: str, port: int) -> None:
+def watch(spec: ProjectSpec, blueprint: str, port: int, parameters: dict[str, str] | None = None) -> None:
     print(f"Watching {spec.slug}/{blueprint}. Ctrl+C to stop.", flush=True)
     built = source_snapshot(spec)
-    rebuild(spec, blueprint, port)
+    rebuild(spec, blueprint, port, parameters)
     while True:
         time.sleep(0.25)
         candidate = source_snapshot(spec)
@@ -107,7 +110,7 @@ def watch(spec: ProjectSpec, blueprint: str, port: int) -> None:
             continue
         built = candidate
         # Serial builds; any edits during a build are observed on the next poll.
-        rebuild(spec, blueprint, port)
+        rebuild(spec, blueprint, port, parameters)
 
 
 def main() -> int:
@@ -117,7 +120,10 @@ def main() -> int:
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--watch", action="store_true")
     parser.add_argument("--port", type=int, default=3939)
+    parser.add_argument("--param", action="append", default=[], metavar="NAME=VALUE")
     args = parser.parse_args()
+    if args.param and not args.blueprint:
+        parser.error("--param requires --blueprint")
     if args.list and (args.project or args.blueprint or args.watch):
         parser.error("--list cannot be combined with preview arguments")
     if args.blueprint and not args.project:
@@ -141,10 +147,13 @@ def main() -> int:
             selection = {args.project: projects[args.project]} if args.project else projects
             slug, blueprint = choose_blueprint(selection)
         spec = projects[slug]
+        parameters = parse_parameters(args.param)
         if args.watch:
-            watch(spec, blueprint, args.port)
+            if parameters:
+                load_project_module(spec).resolve_design(blueprint, parameters)
+            watch(spec, blueprint, args.port, parameters)
         else:
-            preview(spec, blueprint, args.port)
+            preview(spec, blueprint, args.port, parameters)
         return 0
     except KeyboardInterrupt:
         print("\nPreview stopped.")

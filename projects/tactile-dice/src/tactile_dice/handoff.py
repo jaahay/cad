@@ -8,10 +8,10 @@ from pathlib import Path
 import random
 import shutil
 
-from .common.body import public_body_specs, resolve_body_spec
-from .common.design import DesignSpec, INTENSITY_SCALES
-from .common.die import MARK_STYLES
-from .common.parameters import SIZE
+from .blueprints.d6.body import public_body_specs, resolve_body_spec
+from .blueprints.d6.design import DesignSpec, INTENSITY_SCALES
+from .blueprints.d6.die import MARK_STYLES
+from .blueprints.d6.parameters import SIZE
 from .manufacturing import showcase_manifest
 
 
