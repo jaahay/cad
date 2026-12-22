@@ -48,6 +48,29 @@
             "runOptions": {
                 "instanceLimit": 1
             }
+        },
+        {
+            "label": "CAD: Explore Tactile Dice",
+            "type": "process",
+            "command": "uv",
+            "args": [
+                "run",
+                "python",
+                "tools/tactile_dice.py",
+                "--explore"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "focus": true
+            },
+            "runOptions": {
+                "instanceLimit": 1
+            }
         }
     ]
 }

@@ -2,31 +2,19 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 import json
 from pathlib import Path
-import random
 import shutil
 
-from .blueprints.d6.body import public_body_specs, resolve_body_spec
-from .blueprints.d6.design import DesignSpec, INTENSITY_SCALES
-from .blueprints.d6.die import MARK_STYLES
+from .blueprints.d6.design import DesignSpec
+from .blueprints.d6.variations import TRAITS, TRAIT_LABELS
 from .blueprints.d6.parameters import SIZE
 from .manufacturing import showcase_manifest
 
 
 HANDOFF_FORMAT = "tactile-dice-handoff/v4"
 BATCH_FORMAT = "tactile-dice-prototype-batch/v4"
-BODY_TRAITS = ("base", "edge", "corner", "face")
-TRAITS = (*BODY_TRAITS, "numbers", "intensity")
-TRAIT_LABELS = {
-    "base": "Base character",
-    "edge": "Edge treatment",
-    "corner": "Corner treatment",
-    "face": "Face treatment",
-    "numbers": "Number style",
-    "intensity": "Tactile intensity",
-}
 
 
 @dataclass(frozen=True)
@@ -76,73 +64,6 @@ def candidate_label(index: int) -> str:
         value, remainder = divmod(value - 1, 26)
         label = chr(ord("A") + remainder) + label
     return label
-
-
-def _variants(baseline: DesignSpec, trait: str) -> tuple[DesignSpec, ...]:
-    body = resolve_body_spec(baseline.body)
-    if baseline.number_style not in MARK_STYLES:
-        raise ValueError(f"unknown baseline number style: {baseline.number_style}")
-    if baseline.intensity not in INTENSITY_SCALES:
-        raise ValueError(f"unknown baseline intensity: {baseline.intensity}")
-
-    if trait in BODY_TRAITS:
-        return tuple(
-            replace(baseline, body=candidate.slug)
-            for candidate in public_body_specs()
-            if getattr(candidate, trait) != getattr(body, trait)
-            and all(
-                getattr(candidate, other) == getattr(body, other)
-                for other in BODY_TRAITS if other != trait
-            )
-        )
-    if trait == "numbers":
-        return tuple(
-            replace(baseline, number_style=style)
-            for style in MARK_STYLES if style != baseline.number_style
-        )
-    if trait == "intensity":
-        return tuple(
-            replace(baseline, intensity=intensity)
-            for intensity in INTENSITY_SCALES if intensity != baseline.intensity
-        )
-    raise ValueError(f"unknown prototype-batch trait: {trait}")
-
-
-def available_traits(baseline: DesignSpec) -> tuple[str, ...]:
-    """Only offer changes with a meaningful, compatible alternative."""
-    return tuple(trait for trait in TRAITS if _variants(baseline, trait))
-
-
-def resolve_trait(
-    baseline: DesignSpec,
-    requested_trait: str,
-    rng: random.Random | random.SystemRandom | None = None,
-) -> str:
-    """Resolve an available trait, including the playful surprise option."""
-    if requested_trait == "surprise":
-        chooser = rng or random.SystemRandom()
-        return chooser.choice(available_traits(baseline))
-    if requested_trait not in TRAITS:
-        raise ValueError(f"unknown prototype-batch trait: {requested_trait}")
-    if not _variants(baseline, requested_trait):
-        raise ValueError(
-            f"No compatible alternatives for {TRAIT_LABELS[requested_trait]} "
-            "with this baseline; choose another trait or baseline."
-        )
-    return requested_trait
-
-
-def variation_specs(
-    baseline: DesignSpec,
-    trait: str,
-) -> tuple[DesignSpec, ...]:
-    """Return baseline-first variants changing exactly one visible trait."""
-    variants = _variants(baseline, trait)
-    if not variants:
-        raise ValueError(
-            f"No compatible alternatives for {TRAIT_LABELS[trait]} with this baseline."
-        )
-    return (baseline, *variants)
 
 
 def write_handoff_manifest(output: Path, design: DesignRef) -> Path:

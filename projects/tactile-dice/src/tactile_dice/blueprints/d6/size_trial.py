@@ -4,9 +4,8 @@ from dataclasses import dataclass
 
 import cadquery as cq
 
-from .die import validate_definition
-from .geometry import pip_sphere, rounded_cube
-from .parameters import FACE_VALUES, PIPS
+from .die import cut_pips
+from .geometry import rounded_cube
 
 
 @dataclass(frozen=True)
@@ -23,14 +22,11 @@ SMALLER = (Trial(20, 3.2, 4.0, 2.0, 0.8), Trial(16, 2.5, 3.3, 1.6, 0.65))
 
 
 def build_smaller(profile: Trial) -> cq.Shape:
-    validate_definition()
-    body = rounded_cube(profile.fillet, size=profile.size)
-    for face, value in FACE_VALUES.items():
-        for x, y in PIPS[value]:
-            body = body.cut(pip_sphere(
-                face, x * profile.pitch, y * profile.pitch, profile.depth,
-                size=profile.size, radius=profile.cutter_radius,
-            ))
+    body = cut_pips(
+        rounded_cube(profile.fillet, size=profile.size),
+        size=profile.size, pitch=profile.pitch,
+        radius=profile.cutter_radius, depth=profile.depth,
+    )
     if not body.isValid() or len(body.Solids()) != 1:
         raise ValueError(f"Invalid {profile.size} mm trial die")
     return body

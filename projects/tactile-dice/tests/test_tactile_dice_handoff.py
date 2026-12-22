@@ -6,17 +6,16 @@ import pytest
 from tactile_dice.blueprints.d6.body import PRESET_SPECS, public_body_specs, resolve_body_spec
 from tactile_dice.blueprints.d6.design import DesignSpec, INTENSITY_SCALES
 from tactile_dice.blueprints.d6.die import MARK_STYLES
+from tactile_dice.blueprints.d6.variations import (
+    TRAITS, available_traits, resolve_trait, variation_specs,
+)
 from tactile_dice.handoff import (
     BATCH_FORMAT,
     HANDOFF_FORMAT,
-    TRAITS,
-    available_traits,
     BatchCandidate,
     DesignRef,
     candidate_label,
     copy_plate_stl,
-    resolve_trait,
-    variation_specs,
     write_batch_summary,
     write_handoff_manifest,
 )

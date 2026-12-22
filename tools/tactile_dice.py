@@ -23,6 +23,7 @@ BACK = "__back__"
 WORKFLOW_OPTIONS = (
     ("single", "Make one die", "Create a neutral print handoff."),
     ("batch", "Prototype batch", "Compare one controlled change on one plate."),
+    ("explore", "Explore in 3D", "Try changes in the VS Code OCP viewer."),
 )
 
 BODY_SOURCE_OPTIONS = (
@@ -53,6 +54,10 @@ def load_dice_project():
 def handoff_api():
     """Load project-specific handoff helpers after project discovery sets sys.path."""
     return import_module("tactile_dice.handoff")
+
+
+def variations():
+    return import_module("tactile_dice.blueprints.d6.variations")
 
 
 def manufacturing_api():
@@ -362,8 +367,8 @@ def create_prototype_batch(
 ) -> Path:
     api = handoff_api()
     baseline = design_ref(module, body, number_style, intensity)
-    varied_trait = resolved_trait or api.resolve_trait(baseline.spec, requested_trait)
-    specs = api.variation_specs(baseline.spec, varied_trait)
+    varied_trait = resolved_trait or variations().resolve_trait(baseline.spec, requested_trait)
+    specs = variations().variation_specs(baseline.spec, varied_trait)
     output = batch_directory(body, number_style, intensity, varied_trait)
 
     if output.exists():
@@ -416,10 +421,10 @@ def create_prototype_batch(
         print()
         print(
             f"Created prototype batch: {len(candidates)} candidates, "
-            f"varying {api.TRAIT_LABELS[varied_trait].lower()}."
+            f"varying {variations().TRAIT_LABELS[varied_trait].lower()}."
         )
         if requested_trait == "surprise":
-            print(f"Surprise chose: {api.TRAIT_LABELS[varied_trait]}")
+            print(f"Surprise chose: {variations().TRAIT_LABELS[varied_trait]}")
         print(f"  {output.relative_to(repo_root())}")
         print()
         print("Drop all STL files from this folder into Bambu Studio:")
@@ -520,9 +525,8 @@ def run_batch_interactive(module) -> str:
                 if intensity == BACK:
                     break
 
-                api = handoff_api()
                 baseline = design_ref(module, body, number_style, intensity)
-                available = api.available_traits(baseline.spec)
+                available = variations().available_traits(baseline.spec)
                 options = tuple(
                     option for option in BATCH_TRAIT_OPTIONS
                     if option[0] in (*available, "surprise")
@@ -538,8 +542,8 @@ def run_batch_interactive(module) -> str:
                     if requested_trait == BACK:
                         break
 
-                    varied_trait = api.resolve_trait(baseline.spec, requested_trait)
-                    specs = api.variation_specs(baseline.spec, varied_trait)
+                    varied_trait = variations().resolve_trait(baseline.spec, requested_trait)
+                    specs = variations().variation_specs(baseline.spec, varied_trait)
 
                     print()
                     print("Prototype batch:")
@@ -548,9 +552,9 @@ def run_batch_interactive(module) -> str:
                         f"{baseline.number_label} + {baseline.intensity_label}"
                     )
                     if requested_trait == "surprise":
-                        print(f"  Surprise: {api.TRAIT_LABELS[varied_trait]}")
+                        print(f"  Surprise: {variations().TRAIT_LABELS[varied_trait]}")
                     else:
-                        print(f"  Change:   {api.TRAIT_LABELS[varied_trait]}")
+                        print(f"  Change:   {variations().TRAIT_LABELS[varied_trait]}")
                     print(f"  Pieces:   {len(specs)}")
 
                     action = confirm_design(
@@ -575,9 +579,18 @@ def run_batch_interactive(module) -> str:
                     return "created"
 
 
+def run_explorer(module) -> int:
+    from dice_explorer import explore
+    try:
+        explore(module, choose, create_handoff, back=BACK)
+    except (EOFError, KeyboardInterrupt):
+        print("Explorer closed.")
+    return 0
+
+
 def run_interactive(module) -> int:
     print("Tactile Dice")
-    print("Make one die or compare a controlled set of variants.")
+    print("Make one die, compare variants or explore in 3D.")
 
     while True:
         workflow = choose(
@@ -589,6 +602,8 @@ def run_interactive(module) -> int:
             print("No files created.")
             return 0
 
+        if workflow == "explore":
+            return run_explorer(module)
         if workflow == "single":
             result = run_single_interactive(module)
         elif workflow == "batch":
@@ -654,7 +669,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--size-trial", action="store_true",
                         help="Compare 24, 20 and 16 mm Mochi dice with recessed pips")
+    parser.add_argument("--explore", action="store_true", help="Design in the OCP viewer")
     args = parser.parse_args(argv)
+    if args.explore:
+        if any(value is not None and value is not False
+               for key, value in vars(args).items() if key != "explore"):
+            parser.error("Start --explore on its own and choose traits in the viewer session")
+        _, module = load_dice_project()
+        return run_explorer(module)
     if args.size_trial:
         if any(value is not None and value is not False
                for key, value in vars(args).items() if key != "size_trial"):
@@ -770,9 +792,8 @@ def main(argv: list[str] | None = None) -> int:
     intensity = args.intensity or "standard"
 
     if args.batch:
-        api = handoff_api()
         try:
-            varied_trait = api.resolve_trait(
+            varied_trait = variations().resolve_trait(
                 module.DesignSpec(body, number_style, intensity), args.batch
             )
         except ValueError as exc:

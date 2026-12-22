@@ -105,7 +105,8 @@ class PreviewTests(unittest.TestCase):
     def test_vscode_tasks_do_not_use_shell(self):
         path = preview.repo_root() / ".vscode" / "tasks.json"
         tasks = json.loads(path.read_text(encoding="utf-8"))["tasks"]
-        self.assertEqual(len(tasks), 2)
+        explorer = next(task for task in tasks if task["label"] == "CAD: Explore Tactile Dice")
+        self.assertEqual(explorer["args"], ["run", "python", "tools/tactile_dice.py", "--explore"])
         for task in tasks:
             self.assertEqual(task["type"], "process")
             self.assertEqual(task["command"], "uv")
