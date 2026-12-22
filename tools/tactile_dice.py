@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from importlib import import_module
 from pathlib import Path
 import shutil
@@ -59,9 +60,10 @@ def manufacturing_api():
     return import_module("tactile_dice.manufacturing")
 
 
-def export_showcase_stl(die, destination: Path) -> Path:
+def export_showcase_stl(die, destination: Path, *, size: float | None = None) -> Path:
     """Export the derived edge-down manufacturing model as one normalized STL."""
-    model = manufacturing_api().build_showcase_print(die)
+    api = manufacturing_api()
+    model = api.build_showcase_print(die, size=api.SIZE if size is None else size)
     print_dir = destination / "print"
     print_dir.mkdir(parents=True, exist_ok=True)
     path = print_dir / "showcase.stl"
@@ -601,6 +603,33 @@ def run_interactive(module) -> int:
             return 0
 
 
+def export_size_trial(module) -> Path:
+    from tactile_dice.blueprints.d6.size_trial import SMALLER, build_smaller
+
+    api = manufacturing_api()
+    output = repo_root() / "build" / PROJECT_SLUG / "prototype-batches" / "mochi-pips-size"
+    plate = output / "plate"
+    plate.mkdir(parents=True, exist_ok=True)
+    candidates = []
+    for index, profile in enumerate((None, *SMALLER)):
+        size = api.SIZE if profile is None else profile.size
+        name = f"{handoff_api().candidate_label(index)}-{size:g}mm"
+        folder = output / "candidates" / name
+        die = module.build_design("mochi-soft", "pips")["die"] if profile is None else build_smaller(profile)
+        export_parts({"die": die}, folder)
+        path = export_showcase_stl(die, folder, size=size)
+        shutil.copy2(path, plate / f"{name}.stl")
+        candidates.append({
+            "name": name, "nominal_body_size_mm": size,
+            "volume_mm3": die.Volume(), "showcase": api.showcase_manifest(size),
+        })
+    manifest = {"body": "mochi-soft", "number_style": "pips", "varied_trait": "size",
+                "candidates": candidates}
+    (output / "batch.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    print(f"Size trial ready in {plate}")
+    return output
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Create tactile d6 designs, print handoffs, and prototype batches."
@@ -623,7 +652,16 @@ def main(argv: list[str] | None = None) -> int:
         choices=tuple(option[0] for option in BATCH_TRAIT_OPTIONS),
         help="Create a baseline-first prototype batch changing one trait",
     )
+    parser.add_argument("--size-trial", action="store_true",
+                        help="Compare 24, 20 and 16 mm Mochi dice with recessed pips")
     args = parser.parse_args(argv)
+    if args.size_trial:
+        if any(value is not None and value is not False
+               for key, value in vars(args).items() if key != "size_trial"):
+            parser.error("--size-trial is a fixed comparison and takes no other options")
+        _, module = load_dice_project()
+        export_size_trial(module)
+        return 0
 
     _, module = load_dice_project()
     number_styles = tuple(module.mark_options())

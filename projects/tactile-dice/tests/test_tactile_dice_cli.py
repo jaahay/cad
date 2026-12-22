@@ -155,3 +155,35 @@ def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_pat
     for candidate in (baseline, variant):
         plate = manifest.parent / candidate["plate_stl"]
         assert plate.read_bytes() == candidate["design"]["body"].encode()
+
+
+def test_size_trial_rejects_extra_traits():
+    result = run_cli("--size-trial", "--numbers", "paws")
+    assert result.returncode == 2
+    assert "fixed comparison" in result.stderr
+
+
+def test_size_trial_exports_supported_candidates(monkeypatch, tmp_path):
+    import importlib.util
+    import trimesh
+    import tactile_dice.project
+
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    spec = importlib.util.spec_from_file_location("trial_cli", CLI)
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
+    assert cli.main(["--size-trial"]) == 0
+    (manifest,) = tmp_path.rglob("batch.json")
+    entries = json.loads(manifest.read_text())["candidates"]
+    assert [entry["nominal_body_size_mm"] for entry in entries] == [24, 20, 16]
+    for entry in entries:
+        name = entry["name"]
+        folder = manifest.parent / "candidates" / name
+        die = trimesh.load_mesh(folder / "stl/die.stl")
+        assert die.extents == pytest.approx([entry["nominal_body_size_mm"]] * 3, abs=0.01)
+        assert die.is_volume
+        assert (folder / "step/die.step").is_file()
+        supported = trimesh.load_mesh(manifest.parent / "plate" / f"{name}.stl")
+        assert supported.is_volume and supported.body_count == 1
+        assert supported.bounds[0, 2] == pytest.approx(0, abs=0.01)

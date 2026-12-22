@@ -32,8 +32,8 @@ def wp_solid(workplane: cq.Workplane) -> cq.Shape:
     return workplane.val()
 
 
-def rounded_cube(radius: float) -> cq.Shape:
-    return wp_solid(cq.Workplane("XY").box(SIZE, SIZE, SIZE).edges().fillet(radius))
+def rounded_cube(radius: float, *, size: float = SIZE) -> cq.Shape:
+    return wp_solid(cq.Workplane("XY").box(size, size, size).edges().fillet(radius))
 
 
 def chamfered_cube(chamfer: float) -> cq.Shape:
@@ -144,10 +144,11 @@ def pip_sphere(
     u: float,
     v: float,
     depth: float = PIP_DEPTH,
+    *, size: float = SIZE, radius: float = PIP_SPHERE_RADIUS,
 ) -> cq.Shape:
-    distance = HALF + PIP_SPHERE_RADIUS - depth
+    distance = size / 2 + radius - depth
     center = face_point(face, u, v, distance)
-    return wp_solid(cq.Workplane("XY").sphere(PIP_SPHERE_RADIUS).translate(center))
+    return wp_solid(cq.Workplane("XY").sphere(radius).translate(center))
 
 
 def raised_sphere(
