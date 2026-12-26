@@ -43,6 +43,8 @@ in the VS Code terminal. Keep the terminal and viewer visible together.
    to change its marks or choose **Surprise me**. Each surprise changes one
    compatible trait. Detailed marks can take a while to build.
    For a trait such as **Number style**, select several alternatives in turn.
+   Large menus show 20 choices at a time; enter `/fox` (or any search term),
+   `/` to clear, or N/P to browse pages. Selection numbers stay stable.
    A shows the starting die (or your pin). B previews each choice. Choose
    **Keep this change** to commit one edit or **B** on the keyboard to cancel the
    entire trial. Presets and surprises apply immediately.

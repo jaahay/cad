@@ -10,6 +10,7 @@ from .geometry import (
     paw_mark,
     pip_sphere,
 )
+from .motifs import MOTIF_STYLES
 from .parameters import (
     BUBBLE_HEIGHT,
     BUTTON_HEIGHT,
@@ -25,62 +26,6 @@ from .parameters import (
 )
 
 
-MOTIF_STYLES = {
-    style: (motif, recessed)
-    for family, motif in (
-        ("hearts", "heart"),
-        ("flowers", "flower"),
-        ("stars", "star"),
-        ("beans", "bean"),
-        ("shells", "shell"),
-        ("reeds", "reed"),
-        ("leaves", "leaf"),
-        ("droplets", "droplet"),
-        ("diamonds", "diamond"),
-        ("fish", "fish"),
-        ("acorns", "acorn"),
-        ("clouds", "cloud"),
-        ("crescents", "crescent"),
-        ("bear-faces", "bear"),
-        ("cat-faces", "cat"),
-        ("bunny-faces", "bunny"),
-        ("puppy-faces", "puppy"),
-        ("fox-faces", "fox"),
-        ("ducklings", "duckling"),
-        ("whales", "whale"),
-        ("turtles", "turtle"),
-        ("balloons", "balloon"),
-        ("rockets", "rocket"),
-        ("comets", "comet"),
-        ("planets", "planet"),
-        ("novas", "nova"),
-        ("suns", "sun"),
-        ("mountains", "mountain"),
-        ("waves", "wave"),
-        ("flames", "flame"),
-        ("lightning", "lightning"),
-        ("evergreens", "evergreen"),
-        ("feathers", "feather"),
-        ("mushrooms", "mushroom"),
-        ("cacti", "cactus"),
-        ("music-notes", "music-note"),
-        ("chess-knights", "chess-knight"),
-        ("controllers", "controller"),
-        ("paper-planes", "paper-plane"),
-        ("cameras", "camera"),
-        ("books", "book"),
-        ("guitars", "guitar"),
-        ("skateboards", "skateboard"),
-        ("compass-arrows", "compass-arrow"),
-        ("hourglasses", "hourglass"),
-        ("shields", "shield"),
-        ("crystals", "crystal"),
-    )
-    for style, recessed in (
-        (family, False),
-        (f"recessed-{family}", True),
-    )
-}
 MARK_STYLES = ("pips", "bubbles", "buttons", "paws", *MOTIF_STYLES)
 
 

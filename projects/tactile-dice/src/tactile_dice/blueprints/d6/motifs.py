@@ -3,6 +3,121 @@
 import math
 
 
+# Each family declares its public id, outline id, label and two descriptions once.
+# Raised/recessed style ids and labels derive from this ordered catalogue.
+MOTIF_FAMILIES = (
+    ("hearts", "heart", "Hearts",
+     "Soft raised hearts.", "Heart-shaped impressions."),
+    ("flowers", "flower", "Flowers",
+     "Rounded five-petal flowers.", "Flower-shaped impressions."),
+    ("stars", "star", "Stars",
+     "Rounded five-point stars.", "Star-shaped impressions."),
+    ("beans", "bean", "Beans",
+     "Smooth rounded kidney shapes.", "Smooth bean-shaped impressions."),
+    ("shells", "shell", "Shells",
+     "Rounded scallop-shell silhouettes.", "Shell-shaped impressions."),
+    ("reeds", "reed", "Reeds",
+     "Smooth, gently waisted bamboo-like stems.", "Reed-shaped impressions."),
+    ("leaves", "leaf", "Leaves",
+     "Simple tapered leaf silhouettes.", "Leaf-shaped impressions."),
+    ("droplets", "droplet", "Droplets",
+     "Rounded teardrops.", "Droplet-shaped impressions."),
+    ("diamonds", "diamond", "Diamonds",
+     "Softened diamond silhouettes.", "Diamond-shaped impressions."),
+    ("fish", "fish", "Fish",
+     "Rounded fish silhouettes with broad tails.", "Fish-shaped impressions."),
+    ("acorns", "acorn", "Acorns",
+     "Smooth shoulders and tapered bases.", "Acorn-shaped impressions."),
+    ("clouds", "cloud", "Clouds",
+     "Soft, continuous cloud outlines.", "Cloud-shaped impressions."),
+    ("crescents", "crescent", "Crescents",
+     "Broad rounded crescent outlines.", "Crescent-shaped impressions."),
+    ("bear-faces", "bear", "Teddy bears",
+     "Rounded teddy-bear heads with integrated ears.", "Teddy-bear head impressions."),
+    ("cat-faces", "cat", "Kittens",
+     "Soft kitten heads with rounded pointed ears.", "Kitten head impressions."),
+    ("bunny-faces", "bunny", "Bunnies",
+     "Round bunny heads with broad long ears.", "Bunny head impressions."),
+    ("puppy-faces", "puppy", "Puppies",
+     "Rounded puppy heads with floppy ears.", "Puppy head impressions."),
+    ("fox-faces", "fox", "Foxes",
+     "Gentle fox heads with broad cheeks and tapered chins.", "Fox head impressions."),
+    ("ducklings", "duckling", "Ducklings",
+     "Rounded duckling silhouettes with a broad beak.", "Duckling impressions."),
+    ("whales", "whale", "Whales",
+     "Smooth whale silhouettes with connected tails.", "Whale impressions."),
+    ("turtles", "turtle", "Turtles",
+     "Rounded turtle silhouettes with broad flippers.", "Turtle impressions."),
+    ("balloons", "balloon", "Balloons",
+     "Smooth balloon silhouettes with a broad knot.", "Balloon impressions."),
+    ("rockets", "rocket", "Rockets",
+     "Rounded rocket silhouettes with integral fins.", "Rocket impressions."),
+    ("comets", "comet", "Comets",
+     "Rounded heads and broad sweeping tails.", "Impressed comets."),
+    ("planets", "planet", "Ringed planets",
+     "Solid planetary outlines with connected ring tips.", "Impressed ringed planets."),
+    ("novas", "nova", "Novas",
+     "Soft four-point celestial sparks.", "Impressed novas."),
+    ("suns", "sun", "Suns",
+     "Rounded sunbursts with broad rays.", "Impressed suns."),
+    ("mountains", "mountain", "Mountains",
+     "Two rounded peaks on a broad base.", "Impressed mountains."),
+    ("waves", "wave", "Waves",
+     "Single curling wave crests.", "Impressed waves."),
+    ("flames", "flame", "Flames",
+     "Rounded flames with a broad single tongue.", "Impressed flames."),
+    ("lightning", "lightning", "Lightning",
+     "Bold rounded zigzag silhouettes.", "Impressed lightning."),
+    ("evergreens", "evergreen", "Evergreens",
+     "Soft layered tree silhouettes with integrated trunks.", "Impressed evergreens."),
+    ("feathers", "feather", "Feathers",
+     "Smooth sweeping feather silhouettes without fine veins.", "Impressed feathers."),
+    ("mushrooms", "mushroom", "Mushrooms",
+     "Broad smooth caps and connected stems.", "Impressed mushrooms."),
+    ("cacti", "cactus", "Cacti",
+     "Rounded upright stems with broad side branches.", "Impressed cacti."),
+    ("music-notes", "music-note", "Music notes",
+     "Single broad-stemmed note silhouettes.", "Impressed music notes."),
+    ("chess-knights", "chess-knight", "Chess knights",
+     "Rounded horse-head chess-piece outlines.", "Impressed chess knights."),
+    ("controllers", "controller", "Controllers",
+     "Rounded gamepad outlines without button clusters.", "Impressed controllers."),
+    ("paper-planes", "paper-plane", "Paper planes",
+     "Softened folded-plane silhouettes.", "Impressed paper planes."),
+    ("cameras", "camera", "Cameras",
+     "Classic camera bodies with a raised silhouette at the top.", "Impressed cameras."),
+    ("books", "book", "Books",
+     "Open book silhouettes with broad pages.", "Impressed books."),
+    ("guitars", "guitar", "Guitars",
+     "Rounded instrument profiles with broad necks.", "Impressed guitars."),
+    ("skateboards", "skateboard", "Skateboards",
+     "Rounded deck profiles with connected wheels.", "Impressed skateboards."),
+    ("compass-arrows", "compass-arrow", "Compass arrows",
+     "Broad stylized compass pointers.", "Impressed compass arrows."),
+    ("hourglasses", "hourglass", "Hourglasses",
+     "Smooth waisted hourglass outlines.", "Impressed hourglasses."),
+    ("shields", "shield", "Shields",
+     "Rounded shield silhouettes with tapered bases.", "Impressed shields."),
+    ("crystals", "crystal", "Crystals",
+     "Soft faceted crystal silhouettes.", "Impressed crystals."),
+)
+
+MOTIF_STYLES = {
+    style: (motif, recessed)
+    for family, motif, _, _, _ in MOTIF_FAMILIES
+    for style, recessed in ((family, False), (f"recessed-{family}", True))
+}
+
+MOTIF_OPTIONS = {
+    style: (title, description)
+    for family, _, label, raised_desc, recessed_desc in MOTIF_FAMILIES
+    for style, title, description in (
+        (family, label, raised_desc),
+        (f"recessed-{family}", f"Recessed {label.lower()}", recessed_desc),
+    )
+}
+
+
 def _symmetric_profile(half):
     """Mirror a right-hand contour from the top center to the bottom center."""
     return (*half, *((-x, y) for x, y in reversed(half[1:-1])))

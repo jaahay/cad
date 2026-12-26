@@ -118,3 +118,36 @@ def test_new_edit_after_undo_drops_redo(monkeypatch, tmp_path):
     monkeypatch.setattr(project, "build_design_spec", lambda spec: {"die": Mock()})
     explore(project, choose, Mock(), back="back", show=Mock(),
             favorite=tmp_path / "favorite.json")
+
+
+def test_catalog_search_and_fixed_action(monkeypatch, capsys):
+    """Search the large menu without losing the currently available commit action."""
+    from runpy import run_path
+    choose = run_path(str(Path(__file__).resolve().parents[1] / "tactile_dice.py"))["choose"]
+    options = tuple((f"style-{i}", f"Style {i}", "Whale" if i == 27 else "")
+                    for i in range(30)) + (("keep", "Keep this change", ""),)
+    answers = iter(["/whale", "28"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    assert choose("Number style", options, allow_back=True, always_show=("keep",)) == "style-27"
+    output = capsys.readouterr().out
+    assert "Page 1/2" in output
+    assert "1 choice matching 'whale'" in output
+    assert output.count("Keep this change") == 2
+
+
+def test_catalog_page_navigation_keeps_original_numbers(monkeypatch):
+    from runpy import run_path
+    choose = run_path(str(Path(__file__).resolve().parents[1] / "tactile_dice.py"))["choose"]
+    options = tuple((f"style-{i}", f"Style {i}", "") for i in range(35))
+    answers = iter(["n", "22"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    assert choose("Number style", options, allow_back=True) == "style-21"
+
+
+def test_catalog_focus_returns_to_current_preview_page(monkeypatch, capsys):
+    from runpy import run_path
+    choose = run_path(str(Path(__file__).resolve().parents[1] / "tactile_dice.py"))["choose"]
+    options = tuple((f"style-{i}", f"Style {i}", "") for i in range(35))
+    monkeypatch.setattr("builtins.input", lambda _: "22")
+    assert choose("Number style", options, allow_back=True, focus="style-21") == "style-21"
+    assert "Page 2/2" in capsys.readouterr().out

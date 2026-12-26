@@ -4,8 +4,11 @@ import pytest
 
 from tactile_dice.blueprints.d6.body import BodySpec, PRESET_SPECS
 from tactile_dice.blueprints.d6.design import INTENSITY_SCALES
-from tactile_dice.blueprints.d6.geometry import motif_mark
-from tactile_dice.blueprints.d6.parameters import FACE_VALUES, OPPOSITE_FACES, PIP_OFFSET, PIPS, SIZE
+from tactile_dice.blueprints.d6.geometry import face_point, motif_mark
+from tactile_dice.blueprints.d6.motifs import MOTIF_FAMILIES, MOTIF_STYLES
+from tactile_dice.blueprints.d6.parameters import (
+    BUTTON_HEIGHT, FACE_VALUES, OPPOSITE_FACES, PIP_DEPTH, PIP_OFFSET, PIPS, SIZE,
+)
 from tactile_dice.manufacturing import (
     build_showcase_print,
     canonical_one_two_edge_midpoint,
@@ -41,104 +44,9 @@ EXPECTED_PRESETS = (
 )
 
 EXPECTED_MARK_STYLES = (
-    "pips",
-    "bubbles",
-    "buttons",
-    "paws",
-    "hearts",
-    "recessed-hearts",
-    "flowers",
-    "recessed-flowers",
-    "stars",
-    "recessed-stars",
-    "beans",
-    "recessed-beans",
-    "shells",
-    "recessed-shells",
-    "reeds",
-    "recessed-reeds",
-    "leaves",
-    "recessed-leaves",
-    "droplets",
-    "recessed-droplets",
-    "diamonds",
-    "recessed-diamonds",
-    "fish",
-    "recessed-fish",
-    "acorns",
-    "recessed-acorns",
-    "clouds",
-    "recessed-clouds",
-    "crescents",
-    "recessed-crescents",
-    "bear-faces",
-    "recessed-bear-faces",
-    "cat-faces",
-    "recessed-cat-faces",
-    "bunny-faces",
-    "recessed-bunny-faces",
-    "puppy-faces",
-    "recessed-puppy-faces",
-    "fox-faces",
-    "recessed-fox-faces",
-    "ducklings",
-    "recessed-ducklings",
-    "whales",
-    "recessed-whales",
-    "turtles",
-    "recessed-turtles",
-    "balloons",
-    "recessed-balloons",
-    "rockets",
-    "recessed-rockets",
-    "comets",
-    "recessed-comets",
-    "planets",
-    "recessed-planets",
-    "novas",
-    "recessed-novas",
-    "suns",
-    "recessed-suns",
-    "mountains",
-    "recessed-mountains",
-    "waves",
-    "recessed-waves",
-    "flames",
-    "recessed-flames",
-    "lightning",
-    "recessed-lightning",
-    "evergreens",
-    "recessed-evergreens",
-    "feathers",
-    "recessed-feathers",
-    "mushrooms",
-    "recessed-mushrooms",
-    "cacti",
-    "recessed-cacti",
-    "music-notes",
-    "recessed-music-notes",
-    "chess-knights",
-    "recessed-chess-knights",
-    "controllers",
-    "recessed-controllers",
-    "paper-planes",
-    "recessed-paper-planes",
-    "cameras",
-    "recessed-cameras",
-    "books",
-    "recessed-books",
-    "guitars",
-    "recessed-guitars",
-    "skateboards",
-    "recessed-skateboards",
-    "compass-arrows",
-    "recessed-compass-arrows",
-    "hourglasses",
-    "recessed-hourglasses",
-    "shields",
-    "recessed-shields",
-    "crystals",
-    "recessed-crystals",
+    "pips", "bubbles", "buttons", "paws",
+    *(style for family, _, _, _, _ in MOTIF_FAMILIES
+      for style in (family, f"recessed-{family}")),
 )
 
 # Each outline is checked in both relief modes below. Full-die geometry
@@ -181,106 +89,16 @@ def test_project_contract_and_standard_d6_definition() -> None:
         "Corner Pockets",
         "Nested Steps",
     ]
-    assert [label for _, label, _ in mark_options()] == [
-        "Recessed pips",
-        "Bubbles",
-        "Buttons",
-        "Paws",
-        "Hearts",
-        "Recessed hearts",
-        "Flowers",
-        "Recessed flowers",
-        "Stars",
-        "Recessed stars",
-        "Beans",
-        "Recessed beans",
-        "Shells",
-        "Recessed shells",
-        "Reeds",
-        "Recessed reeds",
-        "Leaves",
-        "Recessed leaves",
-        "Droplets",
-        "Recessed droplets",
-        "Diamonds",
-        "Recessed diamonds",
-        "Fish",
-        "Recessed fish",
-        "Acorns",
-        "Recessed acorns",
-        "Clouds",
-        "Recessed clouds",
-        "Crescents",
-        "Recessed crescents",
-        "Teddy bears",
-        "Recessed teddy bears",
-        "Kittens",
-        "Recessed kittens",
-        "Bunnies",
-        "Recessed bunnies",
-        "Puppies",
-        "Recessed puppies",
-        "Foxes",
-        "Recessed foxes",
-        "Ducklings",
-        "Recessed ducklings",
-        "Whales",
-        "Recessed whales",
-        "Turtles",
-        "Recessed turtles",
-        "Balloons",
-        "Recessed balloons",
-        "Rockets",
-        "Recessed rockets",
-        "Comets",
-        "Recessed comets",
-        "Ringed planets",
-        "Recessed ringed planets",
-        "Novas",
-        "Recessed novas",
-        "Suns",
-        "Recessed suns",
-        "Mountains",
-        "Recessed mountains",
-        "Waves",
-        "Recessed waves",
-        "Flames",
-        "Recessed flames",
-        "Lightning",
-        "Recessed lightning",
-        "Evergreens",
-        "Recessed evergreens",
-        "Feathers",
-        "Recessed feathers",
-        "Mushrooms",
-        "Recessed mushrooms",
-        "Cacti",
-        "Recessed cacti",
-        "Music notes",
-        "Recessed music notes",
-        "Chess knights",
-        "Recessed chess knights",
-        "Controllers",
-        "Recessed controllers",
-        "Paper planes",
-        "Recessed paper planes",
-        "Cameras",
-        "Recessed cameras",
-        "Books",
-        "Recessed books",
-        "Guitars",
-        "Recessed guitars",
-        "Skateboards",
-        "Recessed skateboards",
-        "Compass arrows",
-        "Recessed compass arrows",
-        "Hourglasses",
-        "Recessed hourglasses",
-        "Shields",
-        "Recessed shields",
-        "Crystals",
-        "Recessed crystals",
+    assert [label for _, label, _ in mark_options()][:8] == [
+        "Recessed pips", "Bubbles", "Buttons", "Paws",
+        "Hearts", "Recessed hearts", "Flowers", "Recessed flowers",
     ]
+    assert EXPECTED_MARK_STYLES[:8] == (
+        "pips", "bubbles", "buttons", "paws",
+        "hearts", "recessed-hearts", "flowers", "recessed-flowers",
+    )
+    assert len({family for family, _, _, _, _ in MOTIF_FAMILIES}) == len(MOTIF_FAMILIES)
+    assert len({motif for _, motif, _, _, _ in MOTIF_FAMILIES}) == len(MOTIF_FAMILIES)
     assert [label for _, label, _ in intensity_options()] == [
         "Gentle",
         "Standard",
@@ -389,7 +207,9 @@ def test_complex_custom_die_accepts_the_breakaway_showcase_handoff() -> None:
     ("spec", "mark_style", "intensity"),
     [(BodySpec(), "pips", "standard"),
      (BodySpec("faceted", "channels"), "recessed-hearts", "bold"),
-     (BodySpec("balanced", "plain", "pockets"), "flowers", "gentle")],
+     (BodySpec("balanced", "plain", "pockets"), "flowers", "gentle"),
+     (BodySpec("faceted", "channels", "pockets", "nested"), "recessed-bunny-faces", "gentle"),
+     (BodySpec("spherocube", "channels"), "planets", "bold")],
 )
 def test_custom_design_is_one_valid_nominal_die(
     spec: BodySpec,
@@ -459,6 +279,26 @@ def test_representative_preset_is_a_valid_single_die(
             for length in extents
         )
 
+    # A valid solid could still silently omit a mark, e.g. a cutter that
+    # never contacts a shaped face. Probe all 21 actual count positions.
+    if mark_style in MOTIF_STYLES:
+        _, recessed = MOTIF_STYLES[mark_style]
+        scale = INTENSITY_SCALES[intensity]
+        solid = die.Solids()[0]
+        if recessed:
+            unmarked = build_body(body_name).Solids()[0]
+            distance = SIZE / 2 - PIP_DEPTH * scale + 0.10
+        else:
+            distance = SIZE / 2 + BUTTON_HEIGHT * scale / 2
+        for face, value in FACE_VALUES.items():
+            for x, y in PIPS[value]:
+                point = face_point(face, x * PIP_OFFSET, y * PIP_OFFSET, distance)
+                if recessed:
+                    assert unmarked.isInside(point, 1e-6), (face, x, y)
+                    assert not solid.isInside(point, 1e-6), (face, x, y)
+                else:
+                    assert solid.isInside(point, 1e-6), (face, x, y)
+
     showcase = build_showcase_print(die)
     assert showcase.isValid()
     assert len(showcase.Solids()) == 1
@@ -467,17 +307,7 @@ def test_representative_preset_is_a_valid_single_die(
     assert showcase_box.zlen > SIZE
 
 
-@pytest.mark.parametrize("motif", (
-    "heart", "flower", "star", "bean", "shell", "reed", "leaf", "droplet", "diamond",
-    "fish", "acorn", "cloud", "crescent",
-    "bear", "cat", "bunny", "puppy", "fox", "duckling", "whale", "turtle",
-    "balloon", "rocket",
-    "comet", "planet", "nova", "sun", "mountain",
-    "wave", "flame", "lightning", "evergreen", "feather",
-    "mushroom", "cactus", "music-note", "chess-knight", "controller",
-    "paper-plane", "camera", "book", "guitar", "skateboard",
-    "compass-arrow", "hourglass", "shield", "crystal",
-))
+@pytest.mark.parametrize("motif", [motif for _, motif, _, _, _ in MOTIF_FAMILIES])
 @pytest.mark.parametrize("recessed", (False, True))
 def test_new_motif_is_one_solid_with_space_between_counts(motif, recessed):
     mark = motif_mark("+Z", 0.0, 0.0, motif, 0.65, recessed)

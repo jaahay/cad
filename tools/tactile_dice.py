@@ -123,23 +123,70 @@ def choose(
     options: tuple[tuple[str, str, str], ...],
     *,
     allow_back: bool,
+    always_show: tuple[str, ...] = (),
+    focus: str | None = None,
 ) -> str | None:
-    print()
-    print(f"{title}:")
-    for index, (_, label, description) in enumerate(options, start=1):
-        print(f"  {index}) {label:<20} {description}")
+    # Small menus retain their ordinary numbered presentation. Large catalogues
+    # offer search and paging with stable original choice numbers.
+    rows = tuple(enumerate(options, start=1))
+    page_size = 20
+    paged = len(rows) > page_size
+    fixed = tuple(row for row in rows if paged and row[1][0] in always_show)
+    entries = tuple(row for row in rows if row not in fixed)
+    matching = entries
+    page = next((i // page_size for i, (_, option) in enumerate(entries)
+                 if paged and option[0] == focus), 0)
+    query = ""
+    redraw = True
 
     commands = "B to go back, Q to quit" if allow_back else "Q to quit"
     while True:
-        raw = input(f"Choose 1-{len(options)} ({commands}): ").strip().lower()
+        pages = max(1, (len(matching) + page_size - 1) // page_size)
+        visible = (*matching[page * page_size:(page + 1) * page_size], *fixed)
+        if redraw:
+            print()
+            print(f"{title}:")
+            if paged:
+                suffix = f" matching {query!r}" if query else ""
+                noun = "choice" if len(matching) == 1 else "choices"
+                print(f"  {len(matching)} {noun}{suffix} · Page {page + 1}/{pages}")
+            for index, (_, label, description) in visible:
+                print(f"  {index}) {label:<20} {description}")
+            if not matching:
+                print("  No matching choices. Use / to clear the search.")
+            redraw = False
+
+        prompt = (
+            f"Choose a number (/search, N/P for pages, {commands}): "
+            if paged else f"Choose 1-{len(options)} ({commands}): "
+        )
+        raw = input(prompt).strip().lower()
         if raw in {"q", "quit"}:
             return None
         if allow_back and raw in {"b", "back"}:
             return BACK
+        if paged and raw.startswith("/"):
+            query = raw[1:].strip()
+            matching = tuple(
+                row for row in entries
+                if not query or query in " ".join(row[1]).casefold()
+            )
+            page = 0
+            redraw = True
+            continue
+        if paged and raw in {"n", "next", "p", "previous"}:
+            target = page + (1 if raw in {"n", "next"} else -1)
+            if 0 <= target < pages:
+                page = target
+                redraw = True
+            else:
+                print("No further page in that direction.")
+            continue
         if raw.isdigit():
             index = int(raw)
-            if 1 <= index <= len(options):
-                return options[index - 1][0]
+            for number, option in visible:
+                if number == index:
+                    return option[0]
         print("That choice was not recognized.")
 
 
