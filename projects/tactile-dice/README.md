@@ -66,7 +66,7 @@ size trial. Restart the explorer after changing Python sources.
 Start from one of the six familiar presets, or choose **Build your own** and compose the body from semantic traits:
 
 - **Base character** — Balanced, Mochi, Spherocube, Faceted, Pillow, Pebble, or Barrel.
-- **Edge treatment** — Plain or Channels.
+- **Edge treatment** — Plain, Channels, Wide Channels, Scallops, Ribs, or Soft Ridges.
 - **Corner treatment** — Plain or Pockets.
 - **Face treatment** — Plain or Nested Steps.
 - **Number style** — Recessed pips, Bubbles, Buttons, Paws, plus raised or recessed motifs from the list below.
@@ -107,7 +107,7 @@ No primer/full-body sanding pipeline is assumed. Future CAD should prefer clean 
 Choose a baseline die from a preset or build your own, then choose exactly one trait to change:
 
 - **Base character** — compare compatible foundational silhouettes.
-- **Edge treatment** — compare Plain and Channels.
+- **Edge treatment** — compare compatible grooves, scoops and ridges.
 - **Corner treatment** — compare Plain and Pockets.
 - **Face treatment** — compare Plain and Nested Steps.
 - **Number style** — compare all number styles (a large batch; use individual handoffs for a smaller trial).
@@ -172,9 +172,20 @@ Three experimental base characters extend the original silhouettes:
 The existing Faceted base is the chamfered alternative. The new crowns keep the
 24 mm nominal unmarked body, but a centered recessed mark can remove the exact
 tangent point. Nested Steps are unavailable on these curved faces; corner pockets
-are unavailable on the new crowns, and the current channels are too shallow to
-be meaningful on Pebble. These are experimental silhouettes; compare grip, count
-recognition, rolling and edge-down support removal before choosing a default. Raw radii, groove depths, pocket dimensions, and panel depths are deliberately not user-facing controls.
+are unavailable on the new crowns, and the current edge treatments have insufficient defined edge area on Pebble. These are experimental silhouettes; compare grip, count
+recognition, rolling and edge-down support removal before choosing a default.
+
+Experimental edge treatments are independent of the base character:
+
+- **Wide Channels** — wider, deeper perimeter grooves than the original Channels.
+- **Scallops** — two smooth scoops per physical edge, with the center preserved.
+- **Ribs** — interrupted rounded notches leaving untouched finger-tracking ribs.
+- **Soft Ridges** — two shallow channels with a low untouched strip between them.
+
+Only bases with enough surface area for the treatment expose it. The deepest
+rounding rules out some choices; no added edge features intrude on the nominal
+count locations or the central edge-down support contact. Physical handling and
+printing remain the decisive tests. Raw radii, groove depths, pocket dimensions, and panel depths are deliberately not user-facing controls.
 
 Number styles:
 

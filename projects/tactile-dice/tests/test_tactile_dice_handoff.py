@@ -100,7 +100,7 @@ def test_availability_preserves_other_traits_and_uses_all_safe_alternatives():
     mochi = BASELINE.spec
     assert available_traits(mochi) == ("base", "edge", "numbers", "intensity")
     assert len(variation_specs(mochi, "base")) == 7
-    assert len(variation_specs(mochi, "edge")) == 2
+    assert len(variation_specs(mochi, "edge")) == 6
 
     decorated = DesignSpec("custom--balanced--channels--pockets--nested", "paws")
     assert available_traits(decorated) == TRAITS
