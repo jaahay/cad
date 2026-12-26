@@ -216,7 +216,7 @@ def motif_mark(
     relief: float,
     recessed: bool = False,
 ) -> cq.Shape:
-    """Build one continuous heart or flower count mark."""
+    """Build one hole-free count mark from a continuous, rounded outline."""
     points = []
 
     for i in range(64):
@@ -235,6 +235,22 @@ def motif_mark(
             radius = 1.45 + 0.38 * math.cos(5 * t)
             x = radius * math.cos(t)
             y = radius * math.sin(t)
+        elif motif == "star":
+            # Five rounded tips; the second harmonic narrows the tips
+            # relative to the softer, wider flower petals.
+            radius = 1.37 + 0.42 * math.cos(5 * t) + 0.12 * math.cos(10 * t)
+            x = radius * math.sin(t)
+            y = radius * math.cos(t)
+        elif motif == "bean":
+            # One smooth kidney outline, without internal dimples or holes.
+            x = 1.75 * math.cos(t)
+            y = 1.05 * math.sin(t) + 0.66 * math.cos(2 * t) + 0.20
+        elif motif == "shell":
+            # A narrow rounded hinge and broad, shallow-scalloped fan.
+            # No separate ribs or decorative islands.
+            s = math.sin(t)
+            x = (1.30 + 0.52 * s) * math.cos(t)
+            y = 1.55 * s + 0.13 * max(0.0, s) ** 2 * math.cos(5 * x)
         else:
             raise ValueError(f"Unknown motif: {motif}")
 
