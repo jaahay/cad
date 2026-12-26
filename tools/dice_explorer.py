@@ -76,10 +76,13 @@ def explore(module, choose, handoff, *, back, favorite=None, show=None):
             ]
             if trial != original:
                 choices.append(("keep", "Keep this change", "Back cancels all previews"))
-            selected = choose(
-                f"{variations.TRAIT_LABELS[trait]} · A: {summary(module, baseline)}"
-                f" · B: {summary(module, trial)}", choices, allow_back=True,
-            )
+            title = f"{variations.TRAIT_LABELS[trait]} · Started with {describe(module, original)[trait]}"
+            if pinned or trial != original:
+                title += f" · A: {summary(module, baseline)} · B: {summary(module, trial)}"
+            try:
+                selected = choose(title, choices, allow_back=True)
+            except (KeyboardInterrupt, EOFError):
+                selected = None
             if selected in (None, back):
                 if trial != original:
                     display(original, pinned)
@@ -139,6 +142,17 @@ def explore(module, choose, handoff, *, back, favorite=None, show=None):
         candidate, reference = current, pinned
         try:
             if action == "save":
+                if favorite.exists():
+                    decision = choose(
+                        "Replace your saved favorite?",
+                        (("cancel", "Keep saved favorite", ""),
+                         ("replace", "Replace it with", summary(module, current))),
+                        allow_back=True,
+                    )
+                    if decision is None:
+                        return
+                    if decision != "replace":
+                        continue
                 save_favorite(favorite, current)
                 print("Saved", favorite)
                 continue
@@ -174,6 +188,8 @@ def explore(module, choose, handoff, *, back, favorite=None, show=None):
                 continue
             if not (action in available and pinned is not None):
                 display(candidate, reference)
+        except EOFError:
+            return
         except Exception as error:
             print(f"Could not complete {action}: {error}. Current selection kept.")
             refresh = True

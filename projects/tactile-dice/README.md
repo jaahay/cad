@@ -50,7 +50,7 @@ in the VS Code terminal. Keep the terminal and viewer visible together.
    **Pick a shape → Corner Pockets** to compare the corner cutouts.
    **Undo** and **Redo** revisit committed edits. **Use A** copies the pinned design into B.
 3. **Save favorite** stores one selection in `~/.tactile-dice/favorite.json`
-   outside the generated build folder. Saving again replaces it. Use
+   outside the generated build folder. Saving again asks before replacing it. Use
    **Open favorite** to recall it even after restarting.
 4. **Make print files** exports the current die only (B when comparing), with
    the same neutral handoff and breakaway support as **Make one die**. The

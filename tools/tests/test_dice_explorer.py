@@ -86,3 +86,35 @@ def test_cancel_restores_pin_and_preserves_redo(monkeypatch, tmp_path):
     ], show)
     assert [call.args[2] for call in handoff.call_args_list] == ["pips", "bubbles"]
     assert len(show.call_args.args) == 2
+
+
+@pytest.mark.parametrize("decision, expected", [
+    ("cancel", "pips"), ("back", "pips"), ("replace", "bubbles"),
+])
+def test_replace_favorite_is_deliberate(monkeypatch, tmp_path, decision, expected):
+    favorite = tmp_path / "favorite.json"
+    session(monkeypatch, favorite, [
+        "save", "numbers", "0", "keep", "save", decision, None,
+    ], Mock())
+    assert load_favorite(project, favorite).number_style == expected
+
+
+def test_quitting_trial_restores_original_view(monkeypatch, tmp_path):
+    show = Mock()
+    session(monkeypatch, tmp_path / "favorite.json", ["numbers", "0", None], show)
+    assert show.call_args_list[0] == show.call_args_list[-1]
+    assert len(show.call_args_list[1].args) == 2
+
+
+def test_new_edit_after_undo_drops_redo(monkeypatch, tmp_path):
+    actions = iter(["numbers", "0", "keep", "undo", "preset", "facet", None])
+
+    def choose(title, options, **kwargs):
+        action = next(actions)
+        if action is None:
+            assert "redo" not in {item[0] for item in options}
+        return action
+
+    monkeypatch.setattr(project, "build_design_spec", lambda spec: {"die": Mock()})
+    explore(project, choose, Mock(), back="back", show=Mock(),
+            favorite=tmp_path / "favorite.json")
