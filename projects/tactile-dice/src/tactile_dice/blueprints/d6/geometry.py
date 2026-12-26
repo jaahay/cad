@@ -121,11 +121,51 @@ def ring_cutter(axis: str, pos: float, width: float, depth: float) -> cq.Shape:
     return outer.cut(inner)
 
 
-def apply_edge_channels(body: cq.Shape) -> cq.Shape:
+def apply_edge_channels(
+    body: cq.Shape, *, offsets: tuple[float, ...] = (7.8,),
+    width: float = 1.35, depth: float = 0.55,
+) -> cq.Shape:
     for axis in ("X", "Y", "Z"):
-        for pos in (-7.8, 7.8):
-            body = body.cut(ring_cutter(axis, pos, width=1.35, depth=0.55))
+        for offset in offsets:
+            for pos in (-offset, offset):
+                body = body.cut(ring_cutter(axis, pos, width=width, depth=depth))
     return body
+
+
+def edge_feature_centers(positions: tuple[float, ...]):
+    """Generate symmetric feature locations along the twelve physical edges."""
+    for axis in range(3):
+        transverse = [i for i in range(3) if i != axis]
+        for first in (-1, 1):
+            for second in (-1, 1):
+                for position in positions:
+                    center = [0.0, 0.0, 0.0]
+                    center[axis] = position
+                    center[transverse[0]] = first * HALF
+                    center[transverse[1]] = second * HALF
+                    yield axis, tuple(center)
+
+
+def apply_edge_scallops(body: cq.Shape) -> cq.Shape:
+    """Pair of smooth edge scoops, leaving the center of every edge intact."""
+    cutters = [
+        wp_solid(cq.Workplane("XY").sphere(2.4).translate(center))
+        for _, center in edge_feature_centers((-5.2, 5.2))
+    ]
+    return body.cut(*cutters)
+
+
+def apply_edge_ribs(body: cq.Shape) -> cq.Shape:
+    """Rounded interrupted nicks leave finger-tracking ribs on the body edge."""
+    cutters = []
+    for axis, center in edge_feature_centers((-6.8, -3.8, 3.8, 6.8)):
+        dimensions = [4.6, 4.6, 4.6]
+        dimensions[axis] = 1.1
+        cutter = wp_solid(
+            cq.Workplane("XY").box(*dimensions).edges().fillet(0.22).translate(center)
+        )
+        cutters.append(cutter)
+    return body.cut(*cutters)
 
 
 def apply_corner_pockets(body: cq.Shape) -> cq.Shape:

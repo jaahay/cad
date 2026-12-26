@@ -82,7 +82,9 @@ def test_project_contract_and_standard_d6_definition() -> None:
         "pebble",
         "barrel",
     )
-    assert tuple(slug for slug, _, _ in edge_options()) == ("plain", "channels")
+    assert tuple(slug for slug, _, _ in edge_options()) == (
+        "plain", "channels", "wide-channels", "scallops", "ribs", "soft-ridges",
+    )
     assert tuple(slug for slug, _, _ in face_options()) == ("plain", "nested")
     assert [label for _, label, _ in body_options()] == [
         "Mochi",
@@ -135,10 +137,16 @@ def test_corner_pockets_preset_is_the_balanced_composition() -> None:
 
 def test_public_body_grammar_is_bounded_and_meaningful() -> None:
     specs = public_custom_body_specs()
-    assert len(specs) == 25
+    assert len(specs) == 68
     assert {spec.base for spec in specs} == {slug for slug, _, _ in base_options()}
     assert tuple(slug for slug, _, _ in edge_options("pebble")) == ("plain",)
     assert all(spec.edge == "plain" for spec in specs if spec.base == "pebble")
+    assert tuple(slug for slug, _, _ in edge_options("spherocube")) == (
+        "plain", "channels", "wide-channels",
+    )
+    assert tuple(slug for slug, _, _ in edge_options("pillow")) == (
+        "plain", "channels", "wide-channels", "scallops", "ribs",
+    )
     assert all(
         not (spec.corner == "pockets" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"})
         for spec in specs
@@ -159,7 +167,19 @@ def test_public_body_grammar_is_bounded_and_meaningful() -> None:
     )
 
 
-@pytest.mark.parametrize("spec", public_custom_body_specs())
+# Preserve all original body combinations, then exercise each new
+# base/edge pairing once plus decorated corner/face cases. Resolution
+# coverage still checks every legal selection without redundant CAD builds.
+EDGE_GEOMETRY_SAMPLES = tuple(
+    spec for spec in public_custom_body_specs()
+    if spec.edge in {"plain", "channels"}
+    or (spec.corner == "plain" and spec.face == "plain")
+    or (spec.corner == "pockets" and spec.face == "nested"
+        and spec.base in {"balanced", "faceted"})
+)
+
+
+@pytest.mark.parametrize("spec", EDGE_GEOMETRY_SAMPLES)
 def test_every_public_body_configuration_is_one_valid_nominal_solid(
     spec: BodySpec,
 ) -> None:
@@ -177,6 +197,10 @@ def test_every_public_body_configuration_is_one_valid_nominal_solid(
     assert box.ylen == pytest.approx(SIZE, abs=0.01)
     assert box.zlen == pytest.approx(SIZE, abs=0.01)
     assert body_label(body_name)
+    if spec.edge not in {"plain", "channels"}:
+        plain = build_body(make_custom_body_slug(spec.base,
+                           corner=spec.corner, face=spec.face))
+        assert body.Volume() < plain.Volume() - 0.5, "Edge treatment removes no meaningful material"
 
 
 @pytest.mark.parametrize("base", ("pillow", "pebble", "barrel"))
@@ -221,6 +245,28 @@ def test_new_silhouette_composes_with_counts_and_showcase(base, style, intensity
     box = die.BoundingBox()
     assert all(SIZE - 0.2 < length < SIZE + 2.1
                for length in (box.xlen, box.ylen, box.zlen))
+    showcase = build_showcase_print(die)
+    assert showcase.isValid() and len(showcase.Solids()) == 1
+    assert showcase.BoundingBox().zmin == pytest.approx(0.0, abs=0.01)
+
+
+@pytest.mark.parametrize(("base", "edge", "style"), (
+    ("balanced", "wide-channels", "pips"),
+    ("pillow", "scallops", "hearts"),
+    ("barrel", "ribs", "recessed-leaves"),
+    ("faceted", "soft-ridges", "bunny-faces"),
+))
+def test_experimental_edges_compose_with_count_marks_and_showcase(base, edge, style):
+    die = build_design(make_custom_body_slug(base, edge=edge), style, "bold")["die"]
+    assert die.isValid() and len(die.Solids()) == 1
+    solid = die.Solids()[0]
+    recessed = style == "pips" or style.startswith("recessed-")
+    distance = (SIZE / 2 - PIP_DEPTH * 1.30 + 0.10 if recessed
+                else SIZE / 2 + BUTTON_HEIGHT * 1.30 / 2)
+    for face, value in FACE_VALUES.items():
+        for x, y in PIPS[value]:
+            assert solid.isInside(face_point(face, x * PIP_OFFSET, y * PIP_OFFSET, distance),
+                                  1e-6) != recessed
     showcase = build_showcase_print(die)
     assert showcase.isValid() and len(showcase.Solids()) == 1
     assert showcase.BoundingBox().zmin == pytest.approx(0.0, abs=0.01)

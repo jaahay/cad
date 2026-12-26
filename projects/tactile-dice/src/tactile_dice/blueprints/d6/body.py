@@ -15,6 +15,8 @@ import cadquery as cq
 from .geometry import (
     apply_corner_pockets,
     apply_edge_channels,
+    apply_edge_ribs,
+    apply_edge_scallops,
     apply_nested_steps,
     chamfered_cube,
     crowned_cube,
@@ -35,6 +37,10 @@ BASE_OPTIONS = {
 EDGE_OPTIONS = {
     "plain": ("Plain", "No added edge treatment."),
     "channels": ("Channels", "Shallow perimeter grooves."),
+    "wide-channels": ("Wide Channels", "Broader, deeper perimeter grooves."),
+    "scallops": ("Scallops", "Paired soft scoops along the twelve edges."),
+    "ribs": ("Ribs", "Interrupted rounded nicks leave finger-tracking ribs."),
+    "soft-ridges": ("Soft Ridges", "Paired shallow grooves leave a low ridge."),
 }
 
 CORNER_OPTIONS = {
@@ -56,6 +62,14 @@ _BASE_BUILDERS = {
     "pillow": partial(crowned_cube, 4.2, 100.0),
     "pebble": partial(crowned_cube, 6.6, 88.0),
     "barrel": partial(crowned_cube, 2.8, 65.0, cylindrical=True),
+}
+
+_EDGE_BUILDERS = {
+    "channels": apply_edge_channels,
+    "wide-channels": partial(apply_edge_channels, offsets=(8.1,), width=1.8, depth=0.75),
+    "scallops": apply_edge_scallops,
+    "ribs": apply_edge_ribs,
+    "soft-ridges": partial(apply_edge_channels, offsets=(7.7, 9.1), width=0.8, depth=0.55),
 }
 
 
@@ -107,7 +121,11 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
         # Do not offer edge/corner treatments that have negligible contact
         # with the current rounded or crowned body surface.
         if spec.edge != "plain" and spec.base == "pebble":
-            raise ValueError("Pebble is too round for the current edge channels")
+            raise ValueError("Pebble is too round for the current edge treatments")
+        if spec.edge in {"scallops", "ribs"} and spec.base == "spherocube":
+            raise ValueError(f"{spec.edge} needs a more defined physical edge than Spherocube")
+        if spec.edge == "soft-ridges" and spec.base in {"spherocube", "pillow", "barrel"}:
+            raise ValueError("Soft Ridges need a broad enough flat perimeter")
         if spec.corner == "pockets" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"}:
             raise ValueError(
                 f"{spec.base} is too rounded for a meaningful pocket treatment"
@@ -175,8 +193,8 @@ def build_body_spec(spec: BodySpec) -> cq.Shape:
     validate_body_spec(spec)
     body = _BASE_BUILDERS[spec.base]()
 
-    if spec.edge == "channels":
-        body = apply_edge_channels(body)
+    if spec.edge != "plain":
+        body = _EDGE_BUILDERS[spec.edge](body)
     if spec.corner == "pockets":
         body = apply_corner_pockets(body)
     if spec.face == "nested":
