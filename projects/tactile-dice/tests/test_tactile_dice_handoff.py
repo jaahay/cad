@@ -46,31 +46,54 @@ def visible_traits(spec: DesignSpec) -> dict[str, str]:
     }
 
 
+def assert_one_trait_variation(baseline, trait, available):
+    original = visible_traits(baseline)
+    if trait not in available:
+        with pytest.raises(ValueError, match="No compatible alternatives"):
+            variation_specs(baseline, trait)
+        return
+    variants = variation_specs(baseline, trait)
+    assert variants[0] == baseline
+    assert len(variants) > 1
+    assert len({tuple(visible_traits(v).values()) for v in variants}) == len(variants)
+    for candidate in variants[1:]:
+        changed = {
+            key for key, value in visible_traits(candidate).items()
+            if original[key] != value
+        }
+        assert changed == {trait}
+        assert resolve_body_spec(candidate.body) in public_body_specs()
+
+
 @pytest.mark.parametrize(
     "body", (*PRESET_SPECS, *(spec.slug for spec in public_body_specs()))
 )
-def test_variation_specs_are_baseline_first_and_change_one_trait(body) -> None:
-    for numbers in MARK_STYLES:
-        for intensity in INTENSITY_SCALES:
-            baseline = DesignSpec(body, numbers, intensity)
-            original = visible_traits(baseline)
-            available = available_traits(baseline)
-            for trait in TRAITS:
-                if trait not in available:
-                    with pytest.raises(ValueError, match="No compatible alternatives"):
-                        variation_specs(baseline, trait)
-                    continue
-                variants = variation_specs(baseline, trait)
-                assert variants[0] == baseline
-                assert len(variants) > 1
-                assert len({tuple(visible_traits(v).values()) for v in variants}) == len(variants)
-                for candidate in variants[1:]:
-                    changed = {
-                        key for key, value in visible_traits(candidate).items()
-                        if original[key] != value
-                    }
-                    assert changed == {trait}
-                    assert resolve_body_spec(candidate.body) in public_body_specs()
+def test_body_variations_preserve_marks_and_intensity(body):
+    # Compatibility depends only on body traits, not the mark catalogue.
+    baseline = DesignSpec(body, "recessed-hearts", "bold")
+    available = available_traits(baseline)
+    for trait in TRAITS:
+        assert_one_trait_variation(baseline, trait, available)
+
+
+@pytest.mark.parametrize("style", MARK_STYLES)
+def test_number_variations_offer_every_other_style(style):
+    # One decorated body suffices: the number variants preserve the complete
+    # body and intensity selection. Avoid repeating this quadratic catalogue
+    # comparison for every body and every intensity.
+    baseline = DesignSpec("custom--balanced--channels--pockets--nested", style, "gentle")
+    variants = variation_specs(baseline, "numbers")
+    assert variants[0] == baseline
+    assert {candidate.number_style for candidate in variants} == set(MARK_STYLES)
+    assert len(variants) == len(MARK_STYLES)
+    assert all(v.body == baseline.body and v.intensity == baseline.intensity for v in variants)
+
+
+@pytest.mark.parametrize("intensity", INTENSITY_SCALES)
+def test_intensity_variations_preserve_body_and_marks(intensity):
+    baseline = DesignSpec("custom--faceted--channels--pockets--nested", "bunny-faces", intensity)
+    assert_one_trait_variation(baseline, "intensity", available_traits(baseline))
+    assert {v.intensity for v in variation_specs(baseline, "intensity")} == set(INTENSITY_SCALES)
 
 
 def test_availability_preserves_other_traits_and_uses_all_safe_alternatives():

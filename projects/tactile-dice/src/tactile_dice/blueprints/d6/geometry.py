@@ -1,8 +1,8 @@
 """Geometric primitives for the tactile d6."""
 
 import cadquery as cq
-import math
 
+from .motifs import motif_outline
 from .parameters import (
     BUBBLE_HEIGHT,
     BUBBLE_RADIUS,
@@ -216,29 +216,8 @@ def motif_mark(
     relief: float,
     recessed: bool = False,
 ) -> cq.Shape:
-    """Build one continuous heart or flower count mark."""
-    points = []
-
-    for i in range(64):
-        t = 2.0 * math.pi * i / 64
-
-        if motif == "heart":
-            x = 1.8 * math.sin(t) ** 3
-            y = 0.11 * (
-                13 * math.cos(t)
-                - 5 * math.cos(2 * t)
-                - 2 * math.cos(3 * t)
-                - math.cos(4 * t)
-                + 1.5
-            )
-        elif motif == "flower":
-            radius = 1.45 + 0.38 * math.cos(5 * t)
-            x = radius * math.cos(t)
-            y = radius * math.sin(t)
-        else:
-            raise ValueError(f"Unknown motif: {motif}")
-
-        points.append((x, y))
+    """Build one hole-free count mark from a continuous, rounded outline."""
+    points = list(motif_outline(motif))
 
     embed = 1.2
 

@@ -80,7 +80,11 @@ def explore(module, choose, handoff, *, back, favorite=None, show=None):
             if pinned or trial != original:
                 title += f" · A: {summary(module, baseline)} · B: {summary(module, trial)}"
             try:
-                selected = choose(title, choices, allow_back=True)
+                selected = choose(
+                    title, choices, allow_back=True, always_show=("keep",),
+                    focus=next((str(i) for i, spec in enumerate(variants)
+                                if spec == trial), None),
+                )
             except (KeyboardInterrupt, EOFError):
                 selected = None
             if selected in (None, back):

@@ -20,6 +20,7 @@ from .blueprints.d6.body import (
 )
 from .blueprints.d6.design import DesignSpec, INTENSITY_SCALES, validate_intensity
 from .blueprints.d6.die import MARK_STYLES, finish_die, validate_definition
+from .blueprints.d6.motifs import MOTIF_OPTIONS
 
 
 BODY_OPTIONS = {
@@ -36,14 +37,7 @@ MARK_OPTIONS = {
     "bubbles": ("Bubbles", "Smooth raised bumps."),
     "buttons": ("Buttons", "Broad flat bumps."),
     "paws": ("Paws", "Chunky raised paw prints."),
-    "hearts": ("Hearts", "Soft raised hearts."),
-    "recessed-hearts": (
-        "Recessed hearts", "Heart-shaped impressions."
-    ),
-    "flowers": ("Flowers", "Rounded five-petal flowers."),
-    "recessed-flowers": (
-        "Recessed flowers", "Flower-shaped impressions."
-    ),
+    **MOTIF_OPTIONS,
 }
 
 INTENSITY_OPTIONS = {
