@@ -67,12 +67,12 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 - **Edge treatment** — Plain or Channels.
 - **Corner treatment** — Plain or Pockets.
 - **Face treatment** — Plain or Nested Steps.
-- **Number style** — Recessed pips, Bubbles, Buttons, Paws, and raised or recessed Hearts and Flowers.
+- **Number style** — Recessed pips, Bubbles, Buttons, Paws, and raised or recessed Hearts, Flowers, Stars, Beans and Shells.
 - **Tactile intensity** — Gentle, Standard, or Bold.
 
 The CAD-facing dimensions behind those choices stay internal. For example, users choose **Channels**, not a groove width in millimeters. Compatibility is likewise handled by the grammar: **Pockets** are hidden for the very round Mochi and Spherocube bases because they would add little useful geometry, and **Nested Steps** are hidden there because the current panel proportions would shrink the nominal 24 mm envelope.
 
-The first grammar exposes **20 safe body configurations × 8 number styles × 3 intensities = 480 build-your-own designs**. Standard intensity remains the original/default mark geometry.
+The first grammar exposes **20 body configurations × 14 number styles × 3 intensities = 840 build-your-own selections**. Standard intensity remains the original/default mark geometry.
 
 A neutral print handoff looks like:
 
@@ -108,7 +108,7 @@ Choose a baseline die from a preset or build your own, then choose exactly one t
 - **Edge treatment** — compare Plain and Channels.
 - **Corner treatment** — compare Plain and Pockets.
 - **Face treatment** — compare Plain and Nested Steps.
-- **Number style** — compare all eight number styles.
+- **Number style** — compare all fourteen number styles.
 - **Tactile intensity** — compare Gentle, Standard, and Bold.
 - **Surprise one trait** — pick one of the available traits to explore.
 
@@ -167,6 +167,18 @@ Number styles:
 - **Bubbles** — smooth raised bumps
 - **Buttons** — broad flat bumps
 - **Paws** — chunky raised paw prints
+- **Hearts** — a rounded heart outline, raised or recessed
+- **Flowers** — five rounded petals in one continuous mark, raised or recessed
+- **Stars** — five rounded tips, raised or recessed
+- **Beans** — one smooth kidney-shaped outline, raised or recessed
+- **Shells** — a simple scallop-shell outline without separate ridges, raised or recessed
+
+The motif options are prototype hypotheses, not validated physical designs. For a
+small comparison, export only a few individual handoffs on the same body and
+intensity (for example classic pips, raised star, raised bean, and raised shell).
+Use the same print settings and compare count recognition, feel, finish and support
+removal before committing to a preferred motif or relief treatment. The complete
+number-style batch is available when a larger comparison is useful.
 
 Tactile intensity:
 
