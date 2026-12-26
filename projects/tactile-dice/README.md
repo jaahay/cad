@@ -42,9 +42,13 @@ in the VS Code terminal. Keep the terminal and viewer visible together.
 1. Rotate the starting Mochi die in the viewer. Use the numbered terminal menu
    to change its marks or choose **Surprise me**. Each surprise changes one
    compatible trait. Detailed marks can take a while to build.
+   For a trait such as **Number style**, select several alternatives in turn.
+   A shows the starting die (or your pin). B previews each choice. Choose
+   **Keep this change** to commit one edit or **B** on the keyboard to cancel the
+   entire trial. Presets and surprises apply immediately.
 2. Choose **Pin for comparison**. A stays fixed while you edit B. Try
    **Pick a shape → Corner Pockets** to compare the corner cutouts.
-   **Undo** steps back through edits. **Use A** copies the pinned design into B.
+   **Undo** and **Redo** revisit committed edits. **Use A** copies the pinned design into B.
 3. **Save favorite** stores one selection in `~/.tactile-dice/favorite.json`
    outside the generated build folder. Saving again replaces it. Use
    **Open favorite** to recall it even after restarting.

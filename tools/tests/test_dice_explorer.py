@@ -35,7 +35,7 @@ def test_compare_edit_undo_favorite_and_export(monkeypatch, tmp_path):
     favorite = tmp_path / "favorite.json"
     show = Mock()
     build, handoff = session(monkeypatch, favorite, [
-        "compare", "preset", "corner-pocket", "numbers", "0", "save",
+        "compare", "preset", "corner-pocket", "numbers", "0", "keep", "save",
         "undo", "restore", "load", "export", "compare", None,
     ], show)
     saved = load_favorite(project, favorite)
@@ -65,3 +65,24 @@ def test_surprise_changes_one_compatible_trait(body):
     assert project.resolve_design("d6", new.as_dict()) == new.as_dict()
     before, after = describe(project, initial), describe(project, new)
     assert sum(before[k] != after[k] for k in before) == 1
+
+
+def test_try_many_keep_one_then_undo_and_redo(monkeypatch, tmp_path):
+    show = Mock()
+    build, handoff = session(monkeypatch, tmp_path / "favorite.json", [
+        "numbers", "0", "1", "keep", "undo", "redo", "export", None,
+    ], show)
+    assert build.call_count == 3
+    assert [len(call.args) for call in show.call_args_list] == [1, 2, 2, 1, 1, 1]
+    handoff.assert_called_once_with(project, project.make_custom_body_slug("mochi"),
+                                    "buttons", "standard")
+
+
+def test_cancel_restores_pin_and_preserves_redo(monkeypatch, tmp_path):
+    show = Mock()
+    _, handoff = session(monkeypatch, tmp_path / "favorite.json", [
+        "compare", "numbers", "0", "keep", "undo",
+        "numbers", "1", "back", "export", "redo", "export", None,
+    ], show)
+    assert [call.args[2] for call in handoff.call_args_list] == ["pips", "bubbles"]
+    assert len(show.call_args.args) == 2

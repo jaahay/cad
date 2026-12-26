@@ -62,11 +62,39 @@ def explore(module, choose, handoff, *, back, favorite=None, show=None):
         else:
             gap = SIZE * 0.7
             show(shape(pinned).translate((-gap, 0, 0)), current.translate((gap, 0, 0)),
-                 names=["A - Pinned", "B - Current"], port=3939)
+                 names=["A - Reference", "B - Current"], port=3939)
+
+    def try_trait(original, pinned, trait):
+        # Keep numbering stable while auditioning alternatives.
+        variants = variations.variation_specs(original, trait)[1:]
+        baseline = pinned or original
+        trial = original
+        while True:
+            choices = [
+                (str(i), describe(module, spec)[trait], "Showing" if trial == spec else "")
+                for i, spec in enumerate(variants)
+            ]
+            if trial != original:
+                choices.append(("keep", "Keep this change", "Back cancels all previews"))
+            selected = choose(
+                f"{variations.TRAIT_LABELS[trait]} · A: {summary(module, baseline)}"
+                f" · B: {summary(module, trial)}", choices, allow_back=True,
+            )
+            if selected in (None, back):
+                if trial != original:
+                    display(original, pinned)
+                return original if selected == back else None
+            if selected == "keep":
+                return trial
+            candidate = variants[int(selected)]
+            if candidate != trial:
+                display(candidate, baseline)
+                trial = candidate
 
     current = DesignSpec(**module.resolve_design("d6", {}))
     pinned = None
     history = []
+    future = []
     refresh = True
     while True:
         if refresh:
@@ -99,6 +127,8 @@ def explore(module, choose, handoff, *, back, favorite=None, show=None):
             options.append(("restore", "Use A", "Copy the pinned die to B"))
         if history:
             options.append(("undo", "Undo", summary(module, history[-1])))
+        if future:
+            options.append(("redo", "Redo", summary(module, future[-1])))
         options.append(("save", "Save favorite", "Replace saved die" if favorite.exists() else ""))
         if favorite.exists():
             options.append(("load", "Open favorite", ""))
@@ -132,27 +162,29 @@ def explore(module, choose, handoff, *, back, favorite=None, show=None):
                 candidate = pinned
             elif action == "undo":
                 candidate = history[-1]
+            elif action == "redo":
+                candidate = future[-1]
             elif action == "surprise":
                 candidate = variations.surprise(current)
             else:
-                variants = variations.variation_specs(current, action)[1:]
-                choices = [(str(i), describe(module, spec)[action], "")
-                           for i, spec in enumerate(variants)]
-                selected = choose(variations.TRAIT_LABELS[action], choices, allow_back=True)
-                if selected is None:
+                candidate = try_trait(current, pinned, action)
+                if candidate is None:
                     return
-                if selected == back:
-                    continue
-                candidate = variants[int(selected)]
             if (candidate, reference) == (current, pinned):
                 continue
-            display(candidate, reference)
+            if not (action in available and pinned is not None):
+                display(candidate, reference)
         except Exception as error:
             print(f"Could not complete {action}: {error}. Current selection kept.")
             refresh = True
             continue
         if action == "undo":
             history.pop()
+            future.append(current)
         elif candidate != current:
             history.append(current)
+            if action == "redo":
+                future.pop()
+            else:
+                future.clear()
         current, pinned = candidate, reference
