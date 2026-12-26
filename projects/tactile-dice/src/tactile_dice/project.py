@@ -50,6 +50,22 @@ MARK_OPTIONS = {
     "recessed-beans": ("Recessed beans", "Smooth bean-shaped impressions."),
     "shells": ("Shells", "Rounded scallop-shell silhouettes."),
     "recessed-shells": ("Recessed shells", "Shell-shaped impressions."),
+    "reeds": ("Reeds", "Smooth, gently waisted bamboo-like stems."),
+    "recessed-reeds": ("Recessed reeds", "Reed-shaped impressions."),
+    "leaves": ("Leaves", "Simple tapered leaf silhouettes."),
+    "recessed-leaves": ("Recessed leaves", "Leaf-shaped impressions."),
+    "droplets": ("Droplets", "Rounded teardrops."),
+    "recessed-droplets": ("Recessed droplets", "Droplet-shaped impressions."),
+    "diamonds": ("Diamonds", "Softened diamond silhouettes."),
+    "recessed-diamonds": ("Recessed diamonds", "Diamond-shaped impressions."),
+    "fish": ("Fish", "Rounded fish silhouettes with broad tails."),
+    "recessed-fish": ("Recessed fish", "Fish-shaped impressions."),
+    "acorns": ("Acorns", "Smooth shoulders and tapered bases."),
+    "recessed-acorns": ("Recessed acorns", "Acorn-shaped impressions."),
+    "clouds": ("Clouds", "Soft, continuous cloud outlines."),
+    "recessed-clouds": ("Recessed clouds", "Cloud-shaped impressions."),
+    "crescents": ("Crescents", "Broad rounded crescent outlines."),
+    "recessed-crescents": ("Recessed crescents", "Crescent-shaped impressions."),
 }
 
 INTENSITY_OPTIONS = {

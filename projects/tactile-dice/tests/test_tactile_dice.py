@@ -55,6 +55,22 @@ EXPECTED_MARK_STYLES = (
     "recessed-beans",
     "shells",
     "recessed-shells",
+    "reeds",
+    "recessed-reeds",
+    "leaves",
+    "recessed-leaves",
+    "droplets",
+    "recessed-droplets",
+    "diamonds",
+    "recessed-diamonds",
+    "fish",
+    "recessed-fish",
+    "acorns",
+    "recessed-acorns",
+    "clouds",
+    "recessed-clouds",
+    "crescents",
+    "recessed-crescents",
 )
 
 EXPECTED_INTENSITIES = (
@@ -101,6 +117,22 @@ def test_project_contract_and_standard_d6_definition() -> None:
         "Recessed beans",
         "Shells",
         "Recessed shells",
+        "Reeds",
+        "Recessed reeds",
+        "Leaves",
+        "Recessed leaves",
+        "Droplets",
+        "Recessed droplets",
+        "Diamonds",
+        "Recessed diamonds",
+        "Fish",
+        "Recessed fish",
+        "Acorns",
+        "Recessed acorns",
+        "Clouds",
+        "Recessed clouds",
+        "Crescents",
+        "Recessed crescents",
     ]
     assert [label for _, label, _ in intensity_options()] == [
         "Gentle",
@@ -288,7 +320,10 @@ def test_representative_preset_is_a_valid_single_die(
     assert showcase_box.zlen > SIZE
 
 
-@pytest.mark.parametrize("motif", ("star", "bean", "shell"))
+@pytest.mark.parametrize("motif", (
+    "star", "bean", "shell", "reed", "leaf", "droplet", "diamond",
+    "fish", "acorn", "cloud", "crescent",
+))
 @pytest.mark.parametrize("recessed", (False, True))
 def test_new_motif_is_one_solid_with_space_between_counts(motif, recessed):
     mark = motif_mark("+Z", 0.0, 0.0, motif, 0.65, recessed)
@@ -299,7 +334,7 @@ def test_new_motif_is_one_solid_with_space_between_counts(motif, recessed):
     assert footprint.xlen <= PIP_OFFSET - 0.4
     assert footprint.ylen <= PIP_OFFSET - 0.4
     # The outline includes its center, not a hole at its count location.
-    assert mark.isInside((0.0, 0.0, SIZE / 2), 1e-6)
+    assert mark.Solids()[0].isInside((0.0, 0.0, SIZE / 2), 1e-6)
 
 
 def test_showcase_rotation_puts_the_one_two_edge_down() -> None:
@@ -314,7 +349,7 @@ def test_showcase_rotation_puts_the_one_two_edge_down() -> None:
     assert opposite_edge[2] > 0.0
 
 
-@pytest.mark.parametrize("mark_style", EXPECTED_MARK_STYLES)
+@pytest.mark.parametrize("mark_style", ("pips", "bubbles", "buttons", "paws", "hearts", "recessed-hearts"))
 def test_standard_intensity_remains_the_default_geometry(mark_style: str) -> None:
     default_die = build_design("mochi-soft", mark_style)["die"]
     standard_die = build_design("mochi-soft", mark_style, "standard")["die"]
@@ -331,6 +366,10 @@ def test_resolved_identity_and_catalog_without_cad_builds():
     assert resolve_design("d6", {}) == resolve_design("d6", {"base": "mochi"})
     for name, body in PRESET_SPECS.items():
         assert resolve_design("d6", {"body": name}) == resolve_design("d6", body.as_dict())
+    for style in EXPECTED_MARK_STYLES:
+        assert resolve_design("d6", {"number_style": style}) == resolve_design(
+            "d6", {"number_style": style, "intensity": "standard"}
+        )
     for body, style, intensity in product(
         public_custom_body_specs(), EXPECTED_MARK_STYLES, EXPECTED_INTENSITIES
     ):

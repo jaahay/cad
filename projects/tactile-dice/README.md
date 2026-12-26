@@ -67,12 +67,12 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 - **Edge treatment** — Plain or Channels.
 - **Corner treatment** — Plain or Pockets.
 - **Face treatment** — Plain or Nested Steps.
-- **Number style** — Recessed pips, Bubbles, Buttons, Paws, and raised or recessed Hearts, Flowers, Stars, Beans and Shells.
+- **Number style** — Recessed pips, Bubbles, Buttons, Paws, plus raised or recessed motifs from the list below.
 - **Tactile intensity** — Gentle, Standard, or Bold.
 
 The CAD-facing dimensions behind those choices stay internal. For example, users choose **Channels**, not a groove width in millimeters. Compatibility is likewise handled by the grammar: **Pockets** are hidden for the very round Mochi and Spherocube bases because they would add little useful geometry, and **Nested Steps** are hidden there because the current panel proportions would shrink the nominal 24 mm envelope.
 
-The first grammar exposes **20 body configurations × 14 number styles × 3 intensities = 840 build-your-own selections**. Standard intensity remains the original/default mark geometry.
+The first grammar exposes **20 body configurations × 30 number styles × 3 intensities = 1,800 build-your-own selections**. Standard intensity remains the original/default mark geometry.
 
 A neutral print handoff looks like:
 
@@ -108,7 +108,7 @@ Choose a baseline die from a preset or build your own, then choose exactly one t
 - **Edge treatment** — compare Plain and Channels.
 - **Corner treatment** — compare Plain and Pockets.
 - **Face treatment** — compare Plain and Nested Steps.
-- **Number style** — compare all fourteen number styles.
+- **Number style** — compare all thirty number styles (a large batch; use individual handoffs for a smaller trial).
 - **Tactile intensity** — compare Gentle, Standard, and Bold.
 - **Surprise one trait** — pick one of the available traits to explore.
 
@@ -172,6 +172,17 @@ Number styles:
 - **Stars** — five rounded tips, raised or recessed
 - **Beans** — one smooth kidney-shaped outline, raised or recessed
 - **Shells** — a simple scallop-shell outline without separate ridges, raised or recessed
+- **Reeds** — softly rounded bamboo-like stems
+- **Leaves** — simple tapered leaf silhouettes
+- **Droplets** — rounded teardrops
+- **Diamonds** — softened diamond silhouettes
+- **Fish** — a rounded body and broad connected tail, without separate eyes or scales
+- **Acorns** — broad shoulders and tapered bases
+- **Clouds** — soft continuous cloud outlines
+- **Crescents** — broad rounded open concavities
+
+All of these motif outlines are available raised or recessed. They are solid, continuous
+profiles without internal decorative holes or tiny disconnected islands.
 
 The motif options are prototype hypotheses, not validated physical designs. For a
 small comparison, export only a few individual handoffs on the same body and

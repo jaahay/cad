@@ -251,6 +251,43 @@ def motif_mark(
             s = math.sin(t)
             x = (1.30 + 0.52 * s) * math.cos(t)
             y = 1.55 * s + 0.13 * max(0.0, s) ** 2 * math.cos(5 * x)
+        elif motif == "reed":
+            # A quiet bamboo-like stem with rounded ends and a gentle waist.
+            s = math.sin(t)
+            x = 0.76 * math.cos(t) * (1.0 + 0.9 * s ** 2)
+            y = 1.85 * s
+        elif motif == "leaf":
+            c = math.cos(t)
+            x = 1.10 * c * (0.35 + 0.65 * c ** 2)
+            y = 1.82 * math.sin(t)
+        elif motif == "droplet":
+            s = math.sin(t)
+            x = (1.20 - 0.45 * s) * math.cos(t)
+            y = 1.75 * s
+        elif motif == "diamond":
+            c, s = math.cos(t), math.sin(t)
+            x = 1.65 * c * (0.35 + 0.65 * abs(c))
+            y = 1.65 * s * (0.35 + 0.65 * abs(s))
+        elif motif == "fish":
+            # A wide body, connected tail and no separate eye or scales.
+            c = math.cos(t)
+            waist = 0.50 * math.exp(-((c - 0.48) / 0.22) ** 2)
+            tail = 0.90 * math.exp(-((c - 0.92) / 0.24) ** 2)
+            x = 1.80 * c
+            y = math.sin(t) * (1.03 - waist + tail)
+        elif motif == "acorn":
+            s = math.sin(t)
+            shoulder = 0.24 * math.exp(-((s - 0.4) / 0.22) ** 2)
+            x = (1.20 + 0.35 * s + shoulder) * math.cos(t)
+            y = 1.68 * s
+        elif motif == "cloud":
+            s = math.sin(t)
+            x = 1.78 * math.cos(t)
+            y = 1.03 * s + 0.26 * max(0.0, s) * math.cos(4.7 * x)
+        elif motif == "crescent":
+            # Open concavity at the right, rather than an enclosed void.
+            x = 1.15 * math.cos(t) - 0.80 * math.cos(2 * t) + 0.40
+            y = 1.75 * math.sin(t)
         else:
             raise ValueError(f"Unknown motif: {motif}")
 

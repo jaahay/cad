@@ -27,10 +27,24 @@ from .parameters import (
 
 MOTIF_STYLES = {
     style: (motif, recessed)
-    for motif in ("heart", "flower", "star", "bean", "shell")
+    for family, motif in (
+        ("hearts", "heart"),
+        ("flowers", "flower"),
+        ("stars", "star"),
+        ("beans", "bean"),
+        ("shells", "shell"),
+        ("reeds", "reed"),
+        ("leaves", "leaf"),
+        ("droplets", "droplet"),
+        ("diamonds", "diamond"),
+        ("fish", "fish"),
+        ("acorns", "acorn"),
+        ("clouds", "cloud"),
+        ("crescents", "crescent"),
+    )
     for style, recessed in (
-        (f"{motif}s", False),
-        (f"recessed-{motif}s", True),
+        (family, False),
+        (f"recessed-{family}", True),
     )
 }
 MARK_STYLES = ("pips", "bubbles", "buttons", "paws", *MOTIF_STYLES)
