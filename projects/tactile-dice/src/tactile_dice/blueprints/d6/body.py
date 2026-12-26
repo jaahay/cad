@@ -69,7 +69,9 @@ _EDGE_BUILDERS = {
     "wide-channels": partial(apply_edge_channels, offsets=(8.1,), width=1.8, depth=0.75),
     "scallops": apply_edge_scallops,
     "ribs": apply_edge_ribs,
-    "soft-ridges": partial(apply_edge_channels, offsets=(7.7, 9.1), width=0.8, depth=0.55),
+    # The outer groove starts at 9.1 mm, beyond Balanced's 9 mm flat
+    # face limit. Preserve the 8.75–9 mm land outside the nested panel.
+    "soft-ridges": partial(apply_edge_channels, offsets=(7.7, 9.5), width=0.8, depth=0.55),
 }
 
 
