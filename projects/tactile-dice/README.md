@@ -65,7 +65,7 @@ size trial. Restart the explorer after changing Python sources.
 
 Start from one of the six familiar presets, or choose **Build your own** and compose the body from semantic traits:
 
-- **Base character** — Balanced, Mochi, Spherocube, or Faceted.
+- **Base character** — Balanced, Mochi, Spherocube, Faceted, Pillow, Pebble, or Barrel.
 - **Edge treatment** — Plain or Channels.
 - **Corner treatment** — Plain or Pockets.
 - **Face treatment** — Plain or Nested Steps.
@@ -74,7 +74,7 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 
 The CAD-facing dimensions behind those choices stay internal. For example, users choose **Channels**, not a groove width in millimeters. Compatibility is likewise handled by the grammar: **Pockets** are hidden for the very round Mochi and Spherocube bases because they would add little useful geometry, and **Nested Steps** are hidden there because the current panel proportions would shrink the nominal 24 mm envelope.
 
-The first grammar exposes **20 body configurations × 98 number styles × 3 intensities = 5,880 build-your-own selections**. Standard intensity remains the original/default mark geometry.
+The grammar exposes compatible body traits with any count style and tactile intensity. Standard intensity remains the default mark geometry.
 
 A neutral print handoff looks like:
 
@@ -161,7 +161,20 @@ The six original bodies remain available as **presets**:
 
 Each preset uses the same composable body engine. In particular, **Corner Pockets** is the Balanced base with the Pockets treatment.
 
-Build-your-own bodies use the bounded Base + Edge + Corner + Face grammar above. Raw radii, groove depths, pocket dimensions, and panel depths are deliberately not user-facing controls.
+Build-your-own bodies use the bounded Base + Edge + Corner + Face grammar above.
+
+Three experimental base characters extend the original silhouettes:
+
+- **Pillow** — a softly rounded body with shallow spherical crowns on all six faces.
+- **Pebble** — deeper rounding and a gentle face crown; preserves the six nominal count-bearing regions.
+- **Barrel** — each face has a shallow cylindrical crown with cyclic orientation; no raw curvature controls.
+
+The existing Faceted base is the chamfered alternative. The new crowns keep the
+24 mm nominal unmarked body, but a centered recessed mark can remove the exact
+tangent point. Nested Steps are unavailable on these curved faces; corner pockets
+are unavailable on the new crowns, and the current channels are too shallow to
+be meaningful on Pebble. These are experimental silhouettes; compare grip, count
+recognition, rolling and edge-down support removal before choosing a default. Raw radii, groove depths, pocket dimensions, and panel depths are deliberately not user-facing controls.
 
 Number styles:
 
