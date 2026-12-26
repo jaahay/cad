@@ -19,6 +19,8 @@ from .parameters import (
     PAW_TOE_HEIGHT,
     PIP_DEPTH,
     PIP_OFFSET,
+    PIP_SPHERE_RADIUS,
+    SIZE,
     PIPS,
 )
 
@@ -57,7 +59,20 @@ def validate_mark_style(mark_style: str) -> None:
         )
 
 
-def add_face_marks(
+def cut_pips(
+    body: cq.Shape, *, size: float = SIZE, pitch: float = PIP_OFFSET,
+    radius: float = PIP_SPHERE_RADIUS, depth: float = PIP_DEPTH,
+) -> cq.Shape:
+    validate_definition()
+    for face, value in FACE_VALUES.items():
+        for x, y in PIPS[value]:
+            body = body.cut(pip_sphere(
+                face, x * pitch, y * pitch, depth, size=size, radius=radius,
+            ))
+    return body
+
+
+def _add_face_marks(
     body: cq.Shape,
     face: str,
     value: int,
@@ -68,9 +83,7 @@ def add_face_marks(
         u = horizontal * PIP_OFFSET
         v = vertical * PIP_OFFSET
 
-        if mark_style == "pips":
-            body = body.cut(pip_sphere(face, u, v, PIP_DEPTH * tactile_scale))
-        elif mark_style == "bubbles":
+        if mark_style == "bubbles":
             body = body.fuse(
                 bubble_sphere(face, u, v, BUBBLE_HEIGHT * tactile_scale)
             )
@@ -117,11 +130,13 @@ def finish_die(
     mark_style: str = "pips",
     intensity: str = "standard",
 ) -> cq.Shape:
-    validate_definition()
     validate_mark_style(mark_style)
     validate_intensity(intensity)
     scale = intensity_scale(intensity)
+    if mark_style == "pips":
+        return cut_pips(body, depth=PIP_DEPTH * scale)
+    validate_definition()
 
     for face, value in FACE_VALUES.items():
-        body = add_face_marks(body, face, value, mark_style, scale)
+        body = _add_face_marks(body, face, value, mark_style, scale)
     return body

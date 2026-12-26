@@ -20,16 +20,44 @@ From the repository root:
 ./dice
 ```
 
-The designer opens with two workflows:
+The designer opens with three workflows:
 
 ```text
 Tactile Dice
-Make one die or compare a controlled set of variants.
+Make one die, compare variants or explore in 3D.
 
 What would you like to make?
   1) Make one die        Create a neutral print handoff.
   2) Prototype batch     Compare one controlled change on one plate.
+  3) Explore in 3D       Try changes in the VS Code OCP viewer.
 ```
+
+### Explore in 3D
+
+[Start the OCP viewer in VS Code](../../README.md#live-cad-preview-in-vs-code)
+on port 3939. Stop any Live Preview watcher first so it won't replace your view.
+Run **Tasks → Run Task → CAD: Explore Tactile Dice** or run `./dice --explore`
+in the VS Code terminal. Keep the terminal and viewer visible together.
+
+1. Rotate the starting Mochi die in the viewer. Use the numbered terminal menu
+   to change its marks or choose **Surprise me**. Each surprise changes one
+   compatible trait. Detailed marks can take a while to build.
+   For a trait such as **Number style**, select several alternatives in turn.
+   A shows the starting die (or your pin). B previews each choice. Choose
+   **Keep this change** to commit one edit or **B** on the keyboard to cancel the
+   entire trial. Presets and surprises apply immediately.
+2. Choose **Pin for comparison**. A stays fixed while you edit B. Try
+   **Pick a shape → Corner Pockets** to compare the corner cutouts.
+   **Undo** and **Redo** revisit committed edits. **Use A** copies the pinned design into B.
+3. **Save favorite** stores one selection in `~/.tactile-dice/favorite.json`
+   outside the generated build folder. Saving again asks before replacing it. Use
+   **Open favorite** to recall it even after restarting.
+4. **Make print files** exports the current die only (B when comparing), with
+   the same neutral handoff and breakaway support as **Make one die**. The
+   comparison offsets never enter the export. Q exits without further exports.
+
+The explorer uses the regular 24 mm designs. Smaller dice remain a separate
+size trial. Restart the explorer after changing Python sources.
 
 ### Make one die
 
