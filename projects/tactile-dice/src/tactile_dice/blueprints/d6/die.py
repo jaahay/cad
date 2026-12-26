@@ -25,16 +25,15 @@ from .parameters import (
 )
 
 
-MARK_STYLES = (
-    "pips",
-    "bubbles",
-    "buttons",
-    "paws",
-    "hearts",
-    "recessed-hearts",
-    "flowers",
-    "recessed-flowers",
-)
+MOTIF_STYLES = {
+    style: (motif, recessed)
+    for motif in ("heart", "flower", "star", "bean", "shell")
+    for style, recessed in (
+        (f"{motif}s", False),
+        (f"recessed-{motif}s", True),
+    )
+}
+MARK_STYLES = ("pips", "bubbles", "buttons", "paws", *MOTIF_STYLES)
 
 
 def validate_definition() -> None:
@@ -101,14 +100,8 @@ def _add_face_marks(
                     PAW_TOE_HEIGHT * tactile_scale,
                 )
             )
-        elif mark_style in (
-            "hearts",
-            "recessed-hearts",
-            "flowers",
-            "recessed-flowers",
-        ):
-            recessed = mark_style.startswith("recessed-")
-            motif = "heart" if mark_style.endswith("hearts") else "flower"
+        elif mark_style in MOTIF_STYLES:
+            motif, recessed = MOTIF_STYLES[mark_style]
 
             relief = (
                 PIP_DEPTH if recessed else BUTTON_HEIGHT
