@@ -76,6 +76,33 @@ def face_normal(face: str) -> tuple[float, float, float]:
         raise ValueError(face) from exc
 
 
+def crowned_cube(edge_radius: float, crown_radius: float, *, cylindrical: bool = False) -> cq.Shape:
+    """Round edges, then give each nominal face a shallow convex crown.
+
+    Spherical crowns curve in both face directions. Cylindrical ones curve
+    across only one tangent axis, with the same cyclic orientation on all
+    six faces. The crown is tangent at the nominal face center, keeping the
+    24 mm body envelope and conventional pip locations.
+    """
+    body = rounded_cube(edge_radius)
+    for face in FACES:
+        center = face_point(face, 0.0, 0.0, HALF - crown_radius)
+        if cylindrical:
+            axis = {
+                "X": (0.0, 0.0, 1.0),
+                "Y": (1.0, 0.0, 0.0),
+                "Z": (0.0, 1.0, 0.0),
+            }[face[-1]]
+            origin = tuple(c - a * (HALF + 1.0) for c, a in zip(center, axis))
+            crown = cq.Solid.makeCylinder(
+                crown_radius, SIZE + 2.0, cq.Vector(*origin), cq.Vector(*axis),
+            )
+        else:
+            crown = wp_solid(cq.Workplane("XY").sphere(crown_radius).translate(center))
+        body = body.intersect(crown)
+    return body
+
+
 def ring_cutter(axis: str, pos: float, width: float, depth: float) -> cq.Shape:
     """Create a rectangular ring that cuts only the outer skin of a die."""
     outer_size = SIZE + 2.0

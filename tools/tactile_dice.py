@@ -207,7 +207,7 @@ def choose_custom_body(module) -> str | None:
         if trait == "base":
             options = tuple(module.base_options())
         elif trait == "edge":
-            options = tuple(module.edge_options())
+            options = tuple(module.edge_options(selected["base"]))
         elif trait == "corner":
             options = tuple(module.corner_options(selected["base"]))
         elif trait == "face":
