@@ -72,7 +72,7 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 
 The CAD-facing dimensions behind those choices stay internal. For example, users choose **Channels**, not a groove width in millimeters. Compatibility is likewise handled by the grammar: **Pockets** are hidden for the very round Mochi and Spherocube bases because they would add little useful geometry, and **Nested Steps** are hidden there because the current panel proportions would shrink the nominal 24 mm envelope.
 
-The first grammar exposes **20 body configurations × 50 number styles × 3 intensities = 3,000 build-your-own selections**. Standard intensity remains the original/default mark geometry.
+The first grammar exposes **20 body configurations × 98 number styles × 3 intensities = 5,880 build-your-own selections**. Standard intensity remains the original/default mark geometry.
 
 A neutral print handoff looks like:
 
@@ -183,6 +183,10 @@ Number styles:
 - **Teddy bears, Kittens, Bunnies, Puppies and Foxes** — gentle animal-head silhouettes with distinctive ears and cheeks
 - **Ducklings, Whales and Turtles** — familiar little creatures with integrated beaks, fins or flippers
 - **Balloons and Rockets** — soft caricatures with no thin strings, windows or separate details
+- **Comets, Ringed planets, Novas and Suns** — celestial shapes with broad, rounded features
+- **Mountains, Waves, Flames, Lightning, Evergreens, Feathers, Mushrooms and Cacti** — nature and outdoor silhouettes
+- **Music notes, Chess knights, Controllers, Paper planes, Cameras, Books, Guitars and Skateboards** — familiar interests and objects
+- **Compass arrows, Hourglasses, Shields and Crystals** — restrained graphic silhouettes
 
 All of these motif outlines are available raised or recessed. They are solid, continuous
 profiles without internal decorative holes or tiny disconnected islands.
