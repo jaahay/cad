@@ -4,7 +4,8 @@ import pytest
 
 from tactile_dice.blueprints.d6.body import BodySpec, PRESET_SPECS
 from tactile_dice.blueprints.d6.design import INTENSITY_SCALES
-from tactile_dice.blueprints.d6.parameters import FACE_VALUES, OPPOSITE_FACES, PIPS, SIZE
+from tactile_dice.blueprints.d6.geometry import motif_mark
+from tactile_dice.blueprints.d6.parameters import FACE_VALUES, OPPOSITE_FACES, PIP_OFFSET, PIPS, SIZE
 from tactile_dice.manufacturing import (
     build_showcase_print,
     canonical_one_two_edge_midpoint,
@@ -48,6 +49,12 @@ EXPECTED_MARK_STYLES = (
     "recessed-hearts",
     "flowers",
     "recessed-flowers",
+    "stars",
+    "recessed-stars",
+    "beans",
+    "recessed-beans",
+    "shells",
+    "recessed-shells",
 )
 
 EXPECTED_INTENSITIES = (
@@ -88,6 +95,12 @@ def test_project_contract_and_standard_d6_definition() -> None:
         "Recessed hearts",
         "Flowers",
         "Recessed flowers",
+        "Stars",
+        "Recessed stars",
+        "Beans",
+        "Recessed beans",
+        "Shells",
+        "Recessed shells",
     ]
     assert [label for _, label, _ in intensity_options()] == [
         "Gentle",
@@ -217,7 +230,7 @@ def test_custom_design_is_one_valid_nominal_die(
     box = die.BoundingBox()
     extents = (box.xlen, box.ylen, box.zlen)
     assert max(extents) - min(extents) < 0.05
-    if mark_style in ("pips", "recessed-hearts", "recessed-flowers"):
+    if mark_style == "pips" or mark_style.startswith("recessed-"):
         assert all(length == pytest.approx(SIZE, abs=0.01) for length in extents)
     else:
         assert all(SIZE < length < SIZE + 2.1 for length in extents)
@@ -256,11 +269,7 @@ def test_representative_preset_is_a_valid_single_die(
     extents = (box.xlen, box.ylen, box.zlen)
     assert max(extents) - min(extents) < 0.05
 
-    if mark_style in (
-        "pips",
-        "recessed-hearts",
-        "recessed-flowers",
-    ):
+    if mark_style == "pips" or mark_style.startswith("recessed-"):
         assert all(
             length == pytest.approx(SIZE, abs=0.01)
             for length in extents
@@ -277,6 +286,20 @@ def test_representative_preset_is_a_valid_single_die(
     showcase_box = showcase.BoundingBox()
     assert showcase_box.zmin == pytest.approx(0.0, abs=0.01)
     assert showcase_box.zlen > SIZE
+
+
+@pytest.mark.parametrize("motif", ("star", "bean", "shell"))
+@pytest.mark.parametrize("recessed", (False, True))
+def test_new_motif_is_one_solid_with_space_between_counts(motif, recessed):
+    mark = motif_mark("+Z", 0.0, 0.0, motif, 0.65, recessed)
+    assert mark.isValid()
+    assert len(mark.Solids()) == 1
+    footprint = mark.BoundingBox()
+    # Leave at least one 0.4 mm nozzle width between neighboring marks.
+    assert footprint.xlen <= PIP_OFFSET - 0.4
+    assert footprint.ylen <= PIP_OFFSET - 0.4
+    # The outline includes its center, not a hole at its count location.
+    assert mark.isInside((0.0, 0.0, SIZE / 2), 1e-6)
 
 
 def test_showcase_rotation_puts_the_one_two_edge_down() -> None:
