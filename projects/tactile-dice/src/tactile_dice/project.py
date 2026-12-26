@@ -44,6 +44,12 @@ MARK_OPTIONS = {
     "recessed-flowers": (
         "Recessed flowers", "Flower-shaped impressions."
     ),
+    "stars": ("Stars", "Rounded five-point stars."),
+    "recessed-stars": ("Recessed stars", "Star-shaped impressions."),
+    "beans": ("Beans", "Smooth rounded kidney shapes."),
+    "recessed-beans": ("Recessed beans", "Smooth bean-shaped impressions."),
+    "shells": ("Shells", "Rounded scallop-shell silhouettes."),
+    "recessed-shells": ("Recessed shells", "Shell-shaped impressions."),
 }
 
 INTENSITY_OPTIONS = {
