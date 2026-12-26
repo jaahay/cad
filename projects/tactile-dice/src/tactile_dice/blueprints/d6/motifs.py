@@ -292,13 +292,6 @@ _CURATED_OUTLINES = {
         (1.10, -0.58), (1.20, -1.04), (0.92, -1.48), (0.50, -1.67),
         (0.00, -1.70),
     )),
-    "skateboard": (
-        (-1.77, 0.40), (-1.50, 0.67), (-1.15, 0.45), (1.15, 0.45),
-        (1.50, 0.67), (1.77, 0.40), (1.60, 0.02), (1.18, -0.18),
-        (1.16, -0.55), (0.90, -0.75), (0.60, -0.55), (0.58, -0.18),
-        (-0.58, -0.18), (-0.60, -0.55), (-0.90, -0.75), (-1.16, -0.55),
-        (-1.18, -0.18), (-1.60, 0.02),
-    ),
     "compass-arrow": _symmetric_profile((
         (0.00, 1.85), (0.24, 1.60), (1.26, -0.15), (1.34, -0.42),
         (1.05, -0.50), (0.52, -0.23), (0.45, -1.45), (0.00, -1.62),
@@ -396,6 +389,14 @@ def motif_outline(motif: str) -> tuple[tuple[float, float], ...]:
             s = math.sin(t)
             x = 1.78 * math.cos(t)
             y = 1.03 * s + 0.26 * max(0.0, s) * math.cos(4.7 * x)
+        elif motif == "skateboard":
+            # A smoothly upturned deck and two broad integrated wheel bulges.
+            # Uniform samples avoid the spline overshoot of long straight spans.
+            c, s = math.cos(t), math.sin(t)
+            wheel = (math.exp(-((c - 0.55) / 0.18) ** 2)
+                     + math.exp(-((c + 0.55) / 0.18) ** 2))
+            x = 1.78 * c
+            y = 0.36 * s + 0.18 * c ** 2 - 0.48 * max(0.0, -s) * wheel
         elif motif == "crescent":
             # Open concavity at the right, rather than an enclosed void.
             x = 1.15 * math.cos(t) - 0.80 * math.cos(2 * t) + 0.40
