@@ -41,6 +41,16 @@ MOTIF_STYLES = {
         ("acorns", "acorn"),
         ("clouds", "cloud"),
         ("crescents", "crescent"),
+        ("bear-faces", "bear"),
+        ("cat-faces", "cat"),
+        ("bunny-faces", "bunny"),
+        ("puppy-faces", "puppy"),
+        ("fox-faces", "fox"),
+        ("ducklings", "duckling"),
+        ("whales", "whale"),
+        ("turtles", "turtle"),
+        ("balloons", "balloon"),
+        ("rockets", "rocket"),
     )
     for style, recessed in (
         (family, False),

@@ -71,6 +71,26 @@ EXPECTED_MARK_STYLES = (
     "recessed-clouds",
     "crescents",
     "recessed-crescents",
+    "bear-faces",
+    "recessed-bear-faces",
+    "cat-faces",
+    "recessed-cat-faces",
+    "bunny-faces",
+    "recessed-bunny-faces",
+    "puppy-faces",
+    "recessed-puppy-faces",
+    "fox-faces",
+    "recessed-fox-faces",
+    "ducklings",
+    "recessed-ducklings",
+    "whales",
+    "recessed-whales",
+    "turtles",
+    "recessed-turtles",
+    "balloons",
+    "recessed-balloons",
+    "rockets",
+    "recessed-rockets",
 )
 
 EXPECTED_INTENSITIES = (
@@ -133,6 +153,26 @@ def test_project_contract_and_standard_d6_definition() -> None:
         "Recessed clouds",
         "Crescents",
         "Recessed crescents",
+        "Teddy bears",
+        "Recessed teddy bears",
+        "Kittens",
+        "Recessed kittens",
+        "Bunnies",
+        "Recessed bunnies",
+        "Puppies",
+        "Recessed puppies",
+        "Foxes",
+        "Recessed foxes",
+        "Ducklings",
+        "Recessed ducklings",
+        "Whales",
+        "Recessed whales",
+        "Turtles",
+        "Recessed turtles",
+        "Balloons",
+        "Recessed balloons",
+        "Rockets",
+        "Recessed rockets",
     ]
     assert [label for _, label, _ in intensity_options()] == [
         "Gentle",
@@ -323,6 +363,8 @@ def test_representative_preset_is_a_valid_single_die(
 @pytest.mark.parametrize("motif", (
     "star", "bean", "shell", "reed", "leaf", "droplet", "diamond",
     "fish", "acorn", "cloud", "crescent",
+    "bear", "cat", "bunny", "puppy", "fox", "duckling", "whale", "turtle",
+    "balloon", "rocket",
 ))
 @pytest.mark.parametrize("recessed", (False, True))
 def test_new_motif_is_one_solid_with_space_between_counts(motif, recessed):

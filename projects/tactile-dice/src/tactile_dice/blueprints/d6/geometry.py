@@ -1,8 +1,8 @@
 """Geometric primitives for the tactile d6."""
 
 import cadquery as cq
-import math
 
+from .motifs import motif_outline
 from .parameters import (
     BUBBLE_HEIGHT,
     BUBBLE_RADIUS,
@@ -217,81 +217,7 @@ def motif_mark(
     recessed: bool = False,
 ) -> cq.Shape:
     """Build one hole-free count mark from a continuous, rounded outline."""
-    points = []
-
-    for i in range(64):
-        t = 2.0 * math.pi * i / 64
-
-        if motif == "heart":
-            x = 1.8 * math.sin(t) ** 3
-            y = 0.11 * (
-                13 * math.cos(t)
-                - 5 * math.cos(2 * t)
-                - 2 * math.cos(3 * t)
-                - math.cos(4 * t)
-                + 1.5
-            )
-        elif motif == "flower":
-            radius = 1.45 + 0.38 * math.cos(5 * t)
-            x = radius * math.cos(t)
-            y = radius * math.sin(t)
-        elif motif == "star":
-            # Five rounded tips; the second harmonic narrows the tips
-            # relative to the softer, wider flower petals.
-            radius = 1.37 + 0.42 * math.cos(5 * t) + 0.12 * math.cos(10 * t)
-            x = radius * math.sin(t)
-            y = radius * math.cos(t)
-        elif motif == "bean":
-            # One smooth kidney outline, without internal dimples or holes.
-            x = 1.75 * math.cos(t)
-            y = 1.05 * math.sin(t) + 0.66 * math.cos(2 * t) + 0.20
-        elif motif == "shell":
-            # A narrow rounded hinge and broad, shallow-scalloped fan.
-            # No separate ribs or decorative islands.
-            s = math.sin(t)
-            x = (1.30 + 0.52 * s) * math.cos(t)
-            y = 1.55 * s + 0.13 * max(0.0, s) ** 2 * math.cos(5 * x)
-        elif motif == "reed":
-            # A quiet bamboo-like stem with rounded ends and a gentle waist.
-            s = math.sin(t)
-            x = 0.76 * math.cos(t) * (1.0 + 0.9 * s ** 2)
-            y = 1.85 * s
-        elif motif == "leaf":
-            c = math.cos(t)
-            x = 1.10 * c * (0.35 + 0.65 * c ** 2)
-            y = 1.82 * math.sin(t)
-        elif motif == "droplet":
-            s = math.sin(t)
-            x = (1.20 - 0.45 * s) * math.cos(t)
-            y = 1.75 * s
-        elif motif == "diamond":
-            c, s = math.cos(t), math.sin(t)
-            x = 1.65 * c * (0.35 + 0.65 * abs(c))
-            y = 1.65 * s * (0.35 + 0.65 * abs(s))
-        elif motif == "fish":
-            # A wide body, connected tail and no separate eye or scales.
-            c = math.cos(t)
-            waist = 0.50 * math.exp(-((c - 0.48) / 0.22) ** 2)
-            tail = 0.90 * math.exp(-((c - 0.92) / 0.24) ** 2)
-            x = 1.80 * c
-            y = math.sin(t) * (1.03 - waist + tail)
-        elif motif == "acorn":
-            s = math.sin(t)
-            shoulder = 0.24 * math.exp(-((s - 0.4) / 0.22) ** 2)
-            x = (1.20 + 0.35 * s + shoulder) * math.cos(t)
-            y = 1.68 * s
-        elif motif == "cloud":
-            s = math.sin(t)
-            x = 1.78 * math.cos(t)
-            y = 1.03 * s + 0.26 * max(0.0, s) * math.cos(4.7 * x)
-        elif motif == "crescent":
-            # Open concavity at the right, rather than an enclosed void.
-            x = 1.15 * math.cos(t) - 0.80 * math.cos(2 * t) + 0.40
-            y = 1.75 * math.sin(t)
-        else:
-            raise ValueError(f"Unknown motif: {motif}")
-
-        points.append((x, y))
+    points = list(motif_outline(motif))
 
     embed = 1.2
 
