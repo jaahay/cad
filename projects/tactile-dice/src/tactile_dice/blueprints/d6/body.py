@@ -13,6 +13,7 @@ from functools import partial
 
 import cadquery as cq
 
+from .surfaces import PANEL_DEPTH, decorate_face
 from .geometry import (
     CROWN_CYLINDER_AXES,
     apply_corner_pockets,
@@ -56,6 +57,10 @@ CORNER_OPTIONS = {
 
 FACE_OPTIONS = {
     "plain": ("Plain", "Keep the base faces."),
+    "frame": ("Recessed Frame", "One broad rounded groove."),
+    "cushioned": ("Cushioned Panel", "A softly rolled transition into the count field."),
+    "contour": ("Contour Frame", "Two concentric rounded grooves."),
+    "beveled": ("Beveled Panel", "Sloping sides with clipped corners."),
     "nested": ("Nested Steps", "Two shallow inset face levels."),
 }
 
@@ -129,6 +134,8 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
     if spec.face not in FACE_OPTIONS:
         raise ValueError(f"Unknown face treatment: {spec.face}")
 
+    if spec.face not in {"plain", "nested"} and spec.edge not in {"plain", "scallops", "ribs"}:
+        raise ValueError("Panel overlaps the selected perimeter grooves")
     if public:
         if spec.base not in BASE_OPTIONS:
             raise ValueError(f"Base character is not public: {spec.base}")
@@ -148,9 +155,9 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
         # the softest bodies and reduce their nominal 24 mm envelope. Keep the
         # treatment off those bases rather than silently retuning its CAD
         # dimensions per combination.
-        if spec.face == "nested" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"}:
+        if spec.face != "plain" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"}:
             raise ValueError(
-                f"{spec.base} is too rounded for the current nested face treatment"
+                f"{spec.base} is too rounded for the current panel geometry"
             )
 
 
@@ -213,6 +220,8 @@ def count_surface_plane(spec: BodySpec, face: str, u: float, v: float) -> cq.Pla
     """
     if spec.face == "nested":
         return face_plane(face, u, v, HALF - NESTED_INNER_DEPTH)
+    if spec.face in PANEL_DEPTH:
+        return face_plane(face, u, v, HALF - PANEL_DEPTH[spec.face])
     if spec.base in _CROWN_PROFILES:
         _, radius, cylindrical = _CROWN_PROFILES[spec.base]
         radial = cq.Vector(*face_point(face, u, v, 0.0))
@@ -235,6 +244,8 @@ def build_body_spec(spec: BodySpec) -> cq.Shape:
         body = apply_corner_pockets(body)
     if spec.face == "nested":
         body = apply_nested_steps(body)
+    elif spec.face != "plain":
+        body = decorate_face(body, spec.face)
 
     if not body.isValid() or len(body.Solids()) != 1:
         raise ValueError(f"Body specification did not produce one valid solid: {spec}")

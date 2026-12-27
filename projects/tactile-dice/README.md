@@ -68,7 +68,7 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 - **Base character** — Balanced, Mochi, Spherocube, Faceted, Pillow, Pebble, or Barrel.
 - **Edge treatment** — Plain, Channels, Wide Channels, Scallops, Ribs, or Soft Ridges.
 - **Corner treatment** — Plain or Pockets.
-- **Face treatment** — Plain or Nested Steps.
+- **Face treatment** — Plain, Nested Steps, Recessed Frame, Cushioned Panel, Contour Frame or Beveled Panel. On Balanced and Faceted, use `--face frame`, `cushioned`, `contour` or `beveled` with plain, scalloped or ribbed edges. The panel centers remain flat for the marks. The cushioned profile rounds the transition, while the bevel uses an angular slope.
 - **Number style** — Recessed pips, Paws, and other recessed motifs from the list below.
 - **Tactile intensity** — Gentle, Standard, or Bold.
 
@@ -108,7 +108,7 @@ Choose a baseline die from a preset or build your own, then choose exactly one t
 - **Base character** — compare compatible foundational silhouettes.
 - **Edge treatment** — compare compatible grooves, scoops and ridges.
 - **Corner treatment** — compare Plain and Pockets.
-- **Face treatment** — compare Plain and Nested Steps.
+- **Face treatment** — compare compatible panels and frames.
 - **Number style** — compare all number styles (a large batch; use individual handoffs for a smaller trial).
 - **Tactile intensity** — compare Gentle, Standard, and Bold.
 - **Surprise one trait** — pick one of the available traits to explore.
