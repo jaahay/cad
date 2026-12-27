@@ -28,7 +28,7 @@ BODY_OPTIONS = {
     "spherocube": ("Spherocube", "Very round and smooth."),
     "facet": ("Faceted", "Crisp angled edges."),
     "edge-channel": ("Edge Channels", "Grooves around the edges."),
-    "corner-pocket": ("Corner Pockets", "Scooped corners."),
+    "corner-pocket": ("Corner Pockets", "Scooped corner shoulders with preserved crests."),
     "nested-steps": ("Nested Steps", "Layered tactile faces."),
 }
 

@@ -49,7 +49,7 @@ in the VS Code terminal. Keep the terminal and viewer visible together.
    **Keep this change** to commit one edit or **B** on the keyboard to cancel the
    entire trial. Presets and surprises apply immediately.
 2. Choose **Pin for comparison**. A stays fixed while you edit B. Try
-   **Pick a shape → Corner Pockets** to compare the corner cutouts.
+   **Pick a shape → Corner Pockets** to compare the corner-shoulder scoops.
    **Undo** and **Redo** revisit committed edits. **Use A** copies the pinned design into B.
 3. **Save favorite** stores one selection in `~/.tactile-dice/favorite.json`
    outside the generated build folder. Saving again asks before replacing it. Use
@@ -155,10 +155,12 @@ The six original bodies remain available as **presets**:
 - **Spherocube** — very round and smooth
 - **Faceted** — crisp angled edges
 - **Edge Channels** — grooves around the edges
-- **Corner Pockets** — scooped corners
+- **Corner Pockets** — three recessed shoulders around each preserved convex corner
 - **Nested Steps** — layered tactile faces
 
-Each preset uses the same composable body engine. In particular, **Corner Pockets** is the Balanced base with the Pockets treatment.
+Each preset uses the same composable body engine. In particular, **Corner Pockets** is the Balanced base with the Pockets treatment. Each pocket sits near the end of an edge, clear of the numbered faces.
+The three scoops around each corner leave the convex tip intact. On a flat
+table, the straight edge on either side of each scoop bridges the opening.
 
 Build-your-own bodies use the bounded Base + Edge + Corner + Face grammar above.
 
@@ -182,7 +184,7 @@ Experimental edge treatments are independent of the base character:
 - **Soft Ridges** — two shallow channels with a low untouched strip between them.
 
 Only bases with enough surface area for the treatment expose it. The deepest
-rounding rules out some choices, and the current Faceted bevel does not support Scallops; no added edge features intrude on the nominal
+rounding rules out some choices. Scallops follow the physical edge surface, including the Faceted bevel; no added edge features intrude on the nominal
 count locations or the central edge-down support contact. Physical handling and
 printing remain the decisive tests. Raw radii, groove depths, pocket dimensions, and panel depths are deliberately not user-facing controls.
 
