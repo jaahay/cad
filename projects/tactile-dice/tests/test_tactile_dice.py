@@ -73,7 +73,7 @@ def test_project_contract_and_standard_d6_definition() -> None:
     assert tuple(slug for slug, _, _ in edge_options()) == (
         "plain", "channels", "wide-channels", "scallops", "ribs", "soft-ridges",
     )
-    assert tuple(slug for slug, _, _ in face_options()) == ("plain", "nested")
+    assert tuple(slug for slug, _, _ in face_options()) == ("plain", "frame", "cushioned", "contour", "beveled", "nested")
     assert [label for _, label, _ in body_options()] == [
         "Mochi",
         "Spherocube",
@@ -204,7 +204,7 @@ def test_faceted_edge_crest_is_unstable_in_both_tipping_directions() -> None:
 
 def test_public_body_grammar_is_bounded_and_meaningful() -> None:
     specs = public_custom_body_specs()
-    assert len(specs) == 68
+    assert len(specs) == 260
     assert {spec.base for spec in specs} == {slug for slug, _, _ in base_options()}
     assert tuple(slug for slug, _, _ in edge_options("pebble")) == ("plain",)
     assert all(spec.edge == "plain" for spec in specs if spec.base == "pebble")
@@ -233,7 +233,7 @@ def test_public_body_grammar_is_bounded_and_meaningful() -> None:
     assert tuple(slug for slug, _, _ in face_options("mochi")) == ("plain",)
     assert tuple(slug for slug, _, _ in face_options("balanced")) == (
         "plain",
-        "nested",
+        "frame", "cushioned", "contour", "beveled", "nested",
     )
 
 
@@ -242,11 +242,11 @@ def test_public_body_grammar_is_bounded_and_meaningful() -> None:
 # coverage still checks every legal selection without redundant CAD builds.
 EDGE_GEOMETRY_SAMPLES = tuple(
     spec for spec in public_custom_body_specs()
-    if spec.edge in {"plain", "channels"}
+    if spec.texture == "plain" and spec.face in {"plain", "nested"} and (spec.edge in {"plain", "channels"}
     or (spec.corner == "plain" and spec.face == "plain")
     or (spec.base == "faceted" and spec.edge == "scallops")
     or (spec.corner == "pockets" and spec.face == "nested"
-        and spec.base in {"balanced", "faceted"})
+        and spec.base in {"balanced", "faceted"}))
 )
 
 
@@ -567,3 +567,45 @@ def test_resolved_identity_and_catalog_without_cad_builds():
 def test_invalid_design_selection(parameters):
     with pytest.raises(ValueError):
         resolve_design("d6", parameters)
+
+
+@pytest.mark.parametrize("face", ("frame", "cushioned", "contour", "beveled"))
+def test_panel_preserves_all_counts_and_support(face):
+    name = make_custom_body_slug("balanced", face=face, corner="pockets")
+    die = build_design(name, "paws", "gentle")["die"]
+    assert die.isValid() and len(die.Solids()) == 1
+    assert_local_count_depths(name, die, "gentle")
+    assert build_showcase_print(die).isValid()
+    assert not die.Solids()[0].isInside((7.8 if face == "beveled" else 8.3, 0, 11.95), 1e-6)
+    assert die.Solids()[0].isInside((8.9, 0, 11.95), 1e-6)
+
+
+@pytest.mark.parametrize("texture", ("satin", "ripples", "woven", "grain", "fluted", "hammered"))
+def test_textured_border_preserves_count_field(texture):
+    spec = BodySpec("faceted", face="nested", texture=texture)
+    body = unmarked_reference(spec.slug)
+    assert body.isValid()
+    assert body.Volume() < unmarked_reference(BodySpec("faceted", face="nested").slug).Volume() - 1
+    for face in FACE_VALUES:
+        assert body.isInside(face_point(face, 8.9, 0, 11.99), 1e-6)
+    die = build_design(spec.slug, "pips", "bold")["die"]
+    assert_local_count_depths(spec.slug, die, "bold")
+    assert build_showcase_print(die).isValid()
+
+
+def test_texture_rejects_occupied_borders():
+    for traits in ({"base": "mochi"}, {"edge": "channels"}, {"face": "frame"}):
+        with pytest.raises(ValueError, match="flat border"):
+            resolve_design("d6", dict(traits, texture="woven"))
+
+
+@pytest.mark.parametrize("texture", ("satin", "woven", "grain", "fluted", "hammered"))
+def test_neighboring_texture_cutters_leave_a_nozzle_width(texture):
+    from tactile_dice.blueprints.d6.surfaces import _strip
+
+    # Each row is ordered by position. Check the actual curved boundaries,
+    # including angled stitches and the full spheres used in compound cuts.
+    row = _strip(texture)
+    assert len(row) >= 2
+    for left, right in zip(row, row[1:]):
+        assert left.distance(right) >= 0.4 - 1e-6

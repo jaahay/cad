@@ -9,10 +9,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import product
 from math import sqrt
-from functools import partial
+from functools import cache, partial
 
 import cadquery as cq
 
+from .surfaces import PANEL_DEPTH, apply_texture, decorate_face
 from .geometry import (
     CROWN_CYLINDER_AXES,
     apply_corner_pockets,
@@ -27,7 +28,7 @@ from .geometry import (
     crowned_cube,
     rounded_cube,
 )
-from .parameters import HALF, NESTED_INNER_DEPTH
+from .parameters import HALF, NESTED_INNER_DEPTH, NESTED_OUTER_DEPTH
 
 
 BASE_OPTIONS = {
@@ -54,8 +55,22 @@ CORNER_OPTIONS = {
     "pockets": ("Pockets", "Scooped corner shoulders with preserved crests."),
 }
 
+TEXTURE_OPTIONS = {
+    "plain": ("Plain", "Untextured surface."),
+    "satin": ("Satin", "Fine parallel strokes."),
+    "ripples": ("Ripples", "Undulating grooves."),
+    "woven": ("Woven", "Alternating diagonal stitches."),
+    "grain": ("Grain", "Staggered short impressions."),
+    "fluted": ("Fluted", "Regular transverse flutes."),
+    "hammered": ("Hammered", "Shallow rounded cups."),
+}
+
 FACE_OPTIONS = {
     "plain": ("Plain", "Keep the base faces."),
+    "frame": ("Recessed Frame", "One broad rounded groove."),
+    "cushioned": ("Cushioned Panel", "A softly rolled transition into the count field."),
+    "contour": ("Contour Frame", "Two concentric rounded grooves."),
+    "beveled": ("Beveled Panel", "Sloping sides with clipped corners."),
     "nested": ("Nested Steps", "Two shallow inset face levels."),
 }
 
@@ -95,10 +110,12 @@ class BodySpec:
     edge: str = "plain"
     corner: str = "plain"
     face: str = "plain"
+    texture: str = "plain"
 
     @property
     def slug(self) -> str:
-        return f"custom--{self.base}--{self.edge}--{self.corner}--{self.face}"
+        name = f"custom--{self.base}--{self.edge}--{self.corner}--{self.face}"
+        return name if self.texture == "plain" else f"{name}--{self.texture}"
 
     def as_dict(self) -> dict[str, str]:
         return {
@@ -106,6 +123,7 @@ class BodySpec:
             "edge": self.edge,
             "corner": self.corner,
             "face": self.face,
+            "texture": self.texture,
         }
 
 
@@ -126,9 +144,18 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
         raise ValueError(f"Unknown edge treatment: {spec.edge}")
     if spec.corner not in CORNER_OPTIONS:
         raise ValueError(f"Unknown corner treatment: {spec.corner}")
+    if spec.texture not in TEXTURE_OPTIONS:
+        raise ValueError(f"Unknown texture: {spec.texture}")
+    if spec.texture != "plain" and (
+        spec.base not in {"balanced", "faceted"} or spec.face not in {"plain", "nested"}
+        or spec.edge not in {"plain", "scallops", "ribs"}
+    ):
+        raise ValueError("Texture needs a free flat border on Balanced or Faceted")
     if spec.face not in FACE_OPTIONS:
         raise ValueError(f"Unknown face treatment: {spec.face}")
 
+    if spec.face not in {"plain", "nested"} and spec.edge not in {"plain", "scallops", "ribs"}:
+        raise ValueError("Panel overlaps the selected perimeter grooves")
     if public:
         if spec.base not in BASE_OPTIONS:
             raise ValueError(f"Base character is not public: {spec.base}")
@@ -148,9 +175,9 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
         # the softest bodies and reduce their nominal 24 mm envelope. Keep the
         # treatment off those bases rather than silently retuning its CAD
         # dimensions per combination.
-        if spec.face == "nested" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"}:
+        if spec.face != "plain" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"}:
             raise ValueError(
-                f"{spec.base} is too rounded for the current nested face treatment"
+                f"{spec.base} is too rounded for the current panel geometry"
             )
 
 
@@ -162,14 +189,15 @@ def is_public_body_spec(spec: BodySpec) -> bool:
     return True
 
 
+@cache
 def public_body_specs() -> tuple[BodySpec, ...]:
     candidates = (
-        BodySpec(base, edge, corner, face)
-        for base, edge, corner, face in product(
+        BodySpec(base, edge, corner, face, texture)
+        for base, edge, corner, face, texture in product(
             BASE_OPTIONS,
             EDGE_OPTIONS,
             CORNER_OPTIONS,
-            FACE_OPTIONS,
+            FACE_OPTIONS, TEXTURE_OPTIONS,
         )
     )
     return tuple(spec for spec in candidates if is_public_body_spec(spec))
@@ -180,17 +208,18 @@ def custom_body_slug(
     edge: str = "plain",
     corner: str = "plain",
     face: str = "plain",
+    texture: str = "plain",
 ) -> str:
-    spec = BodySpec(base, edge, corner, face)
+    spec = BodySpec(base, edge, corner, face, texture)
     validate_body_spec(spec, public=True)
     return spec.slug
 
 
 def parse_custom_body_slug(slug: str) -> BodySpec:
     parts = slug.split("--")
-    if len(parts) != 5 or parts[0] != "custom":
+    if len(parts) not in (5, 6) or parts[0] != "custom":
         raise ValueError(f"Not a custom tactile-dice body slug: {slug}")
-    spec = BodySpec(parts[1], parts[2], parts[3], parts[4])
+    spec = BodySpec(*parts[1:])
     validate_body_spec(spec, public=True)
     return spec
 
@@ -213,6 +242,8 @@ def count_surface_plane(spec: BodySpec, face: str, u: float, v: float) -> cq.Pla
     """
     if spec.face == "nested":
         return face_plane(face, u, v, HALF - NESTED_INNER_DEPTH)
+    if spec.face in PANEL_DEPTH:
+        return face_plane(face, u, v, HALF - PANEL_DEPTH[spec.face])
     if spec.base in _CROWN_PROFILES:
         _, radius, cylindrical = _CROWN_PROFILES[spec.base]
         radial = cq.Vector(*face_point(face, u, v, 0.0))
@@ -235,6 +266,12 @@ def build_body_spec(spec: BodySpec) -> cq.Shape:
         body = apply_corner_pockets(body)
     if spec.face == "nested":
         body = apply_nested_steps(body)
+    elif spec.face != "plain":
+        body = decorate_face(body, spec.face)
+
+    if spec.texture != "plain":
+        inset = NESTED_OUTER_DEPTH if spec.face == "nested" else 0.0
+        body = apply_texture(body, spec.texture, inset)
 
     if not body.isValid() or len(body.Solids()) != 1:
         raise ValueError(f"Body specification did not produce one valid solid: {spec}")
@@ -251,4 +288,6 @@ def body_spec_label(spec: BodySpec) -> str:
         labels.append(CORNER_OPTIONS[spec.corner][0])
     if spec.face != "plain":
         labels.append(FACE_OPTIONS[spec.face][0])
+    if spec.texture != "plain":
+        labels.append(TEXTURE_OPTIONS[spec.texture][0])
     return " + ".join(labels)

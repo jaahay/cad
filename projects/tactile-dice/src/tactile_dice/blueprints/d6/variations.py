@@ -10,13 +10,14 @@ from .design import DesignSpec, INTENSITY_DEPTHS
 from .die import MARK_STYLES
 
 
-BODY_TRAITS = ("base", "edge", "corner", "face")
+BODY_TRAITS = ("base", "edge", "corner", "face", "texture")
 TRAITS = (*BODY_TRAITS, "numbers", "intensity")
 TRAIT_LABELS = {
     "base": "Base character",
     "edge": "Edge treatment",
     "corner": "Corner treatment",
     "face": "Face treatment",
+    "texture": "Surface texture",
     "numbers": "Number style",
     "intensity": "Tactile intensity",
 }

@@ -19,6 +19,7 @@ def describe(module, spec):
             ("edge", module.EDGE_OPTIONS, body.edge),
             ("corner", module.CORNER_OPTIONS, body.corner),
             ("face", module.FACE_OPTIONS, body.face),
+            ("texture", module.TEXTURE_OPTIONS, body.texture),
             ("numbers", module.MARK_OPTIONS, spec.number_style),
             ("intensity", module.INTENSITY_OPTIONS, spec.intensity),
         )

@@ -9,6 +9,7 @@ from .blueprints.d6.body import (
     CORNER_OPTIONS,
     EDGE_OPTIONS,
     FACE_OPTIONS,
+    TEXTURE_OPTIONS,
     PRESET_SPECS,
     BodySpec,
     body_spec_label,
@@ -84,15 +85,22 @@ def corner_options(base: str | None = None) -> tuple[tuple[str, str, str], ...]:
     return tuple(option for option in options if option[0] in allowed)
 
 
-def face_options(base: str | None = None) -> tuple[tuple[str, str, str], ...]:
+def face_options(base: str | None = None, edge: str | None = None) -> tuple[tuple[str, str, str], ...]:
     options = tuple(
         (slug, label, description)
         for slug, (label, description) in FACE_OPTIONS.items()
     )
     if base is None:
         return options
-    allowed = {spec.face for spec in public_body_specs() if spec.base == base}
+    allowed = {spec.face for spec in public_body_specs()
+               if spec.base == base and (edge is None or spec.edge == edge)}
     return tuple(option for option in options if option[0] in allowed)
+
+
+def texture_options(**selected):
+    allowed = {spec.texture for spec in public_body_specs()
+               if all(getattr(spec, key) == value for key, value in selected.items())}
+    return tuple((key, *info) for key, info in TEXTURE_OPTIONS.items() if key in allowed)
 
 
 def mark_options() -> tuple[tuple[str, str, str], ...]:
@@ -118,8 +126,9 @@ def make_custom_body_slug(
     edge: str = "plain",
     corner: str = "plain",
     face: str = "plain",
+    texture: str = "plain",
 ) -> str:
-    return custom_body_slug(base, edge, corner, face)
+    return custom_body_slug(base, edge, corner, face, texture)
 
 
 def is_body_name(body_name: str) -> bool:
@@ -158,7 +167,7 @@ def build_body(body_name: str) -> cq.Shape:
 def resolve_design(blueprint: str, parameters: dict[str, str]) -> dict[str, str]:
     if blueprint != "d6":
         raise ValueError(f"Unknown tactile-dice blueprint: {blueprint}")
-    traits = {"base", "edge", "corner", "face"}
+    traits = {"base", "edge", "corner", "face", "texture"}
     unknown = parameters.keys() - traits - {"body", "number_style", "intensity"}
     if unknown:
         raise ValueError(f"Unknown d6 parameters: {', '.join(sorted(unknown))}")
@@ -170,6 +179,7 @@ def resolve_design(blueprint: str, parameters: dict[str, str]) -> dict[str, str]
             parameters.get("edge", "plain"),
             parameters.get("corner", "plain"),
             parameters.get("face", "plain"),
+            parameters.get("texture", "plain"),
         )
     else:
         body = parameters.get("body", "mochi-soft")

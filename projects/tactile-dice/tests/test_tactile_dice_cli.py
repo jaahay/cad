@@ -99,7 +99,7 @@ def test_cli_help_uses_trait_language_and_output_modes() -> None:
     assert "--marks" not in result.stdout
     assert "--intensity" in result.stdout
     assert "--handoff" in result.stdout
-    assert "--batch {base,edge,corner,face,numbers,intensity,surprise}" in normalized_help
+    assert "--batch {base,edge,corner,face,texture,numbers,intensity,surprise}" in normalized_help
     assert "one trait" in normalized_help
     assert "one axis" not in normalized_help
 
