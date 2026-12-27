@@ -60,25 +60,20 @@ def _rest_samples(points):
     return sorted(rows, key=lambda row: (len(row["downward_faces"]), row["downward_faces"]))
 
 
-def assess_die(die, unmarked, size_mm):
-    """Assess ideal uniform-density geometry, without print supports."""
+def screen_die(die, size_mm):
+    """Screen one finished solid, without rebuilding its unmarked body."""
     if size_mm <= 0 or not die.isValid() or len(die.Solids()) != 1:
         raise ValueError("Expected one valid finished die with positive nominal size")
     volume = die.Volume()
-    body_volume = unmarked.Volume()
     center = np.array(die.Center().toTuple())
-    body_center = np.array(unmarked.Center().toTuple())
     offset = float(np.linalg.norm(center))
     # Mesh a separate copy so a coarser export cannot change the samples.
     vertices, _ = die.copy(mesh=False).tessellate(MESH_TOLERANCE_MM, 0.08)
     points = np.array([vertex.toTuple() for vertex in vertices]) - center
-    return {
+    report = {
         "nominal_size_mm": size_mm,
-        "body_volume_mm3": body_volume,
         "finished_volume_mm3": volume,
-        "mark_removed_fraction": (body_volume - volume) / body_volume,
         "center_of_mass_mm": center.tolist(),
-        "unmarked_center_of_mass_mm": body_center.tolist(),
         "offset_mm": offset,
         "offset_fraction_of_size": offset / size_mm,
         "offset_review_suggested": offset / size_mm >= REVIEW_OFFSET_FRACTION,
@@ -97,6 +92,40 @@ def assess_die(die, unmarked, size_mm):
             "finishing, friction and rolling dynamics are unmeasured."
         ),
     }
+    report["quality_notes"] = quality_notes(report)
+    return report
+
+
+def quality_notes(report):
+    """Explain potentially consequential findings without asserting fairness."""
+    notes = []
+    if report["offset_review_suggested"]:
+        notes.append(f"Mass offset {report['offset_mm']:.3f} mm "
+                     f"({100 * report['offset_fraction_of_size']:.2f}% of size); review balance.")
+    faces = [row["downward_faces"][0] for row in report["rest_samples"]
+             if row["kind"] == "face" and row["finding"] != "restoring"]
+    if faces:
+        values = ", ".join(map(str, faces))
+        notes.append(f"Restoring behavior not established with faces {values} down; check face landings.")
+    for kind in ("edge", "corner"):
+        count = sum(row["finding"] != "downhill" for row in report["rest_samples"]
+                    if row["kind"] == kind)
+        if count:
+            notes.append(f"{count} {kind} orientations lack a clear downhill tilt; "
+                         "check for cocked rolls.")
+    return notes
+
+
+def assess_die(die, unmarked, size_mm):
+    """Include the unmarked reference for detailed development comparisons."""
+    report = screen_die(die, size_mm)
+    body_volume = unmarked.Volume()
+    report.update({
+        "body_volume_mm3": body_volume,
+        "unmarked_center_of_mass_mm": list(unmarked.Center().toTuple()),
+        "mark_removed_fraction": (body_volume - report["finished_volume_mm3"]) / body_volume,
+    })
+    return report
 
 
 def summarize_rolls(counts, *, cocked=0, off_tray=0):

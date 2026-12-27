@@ -128,7 +128,7 @@ def test_custom_batch_interactive_menu_filters_available_traits():
     ("--base", "balanced", "--edge", "channels"),
     ("--body", "edge-channel"),
 ])
-def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_path, body_args):
+def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_path, body_args, capsys):
     # Intercept only CAD export. Exercise parsing, batch planning, candidate
     # directories, plate copies, and the actual summary writer.
     import tactile_dice.project
@@ -144,6 +144,8 @@ def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_pat
         path = output / "print" / "showcase.stl"
         path.parent.mkdir(parents=True)
         path.write_bytes(body.encode())
+        notes = ["Check rests."] if "pockets" in body else []
+        (output / "manifest.json").write_text(json.dumps({"quality_screen": {"quality_notes": notes}}))
         return output
 
     monkeypatch.setattr(cli, "create_handoff", fake_handoff)
@@ -157,6 +159,8 @@ def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_pat
     assert variant["design"]["body"] == "custom--balanced--channels--pockets--plain"
     assert variant["design"]["number_style"] == "pips"
     assert variant["design"]["intensity"] == "standard"
+    assert variant["quality_notes"] == ["Check rests."]
+    assert "CAD quality: Check rests." in capsys.readouterr().out
     for candidate in (baseline, variant):
         plate = manifest.parent / candidate["plate_stl"]
         assert plate.read_bytes() == candidate["design"]["body"].encode()
@@ -223,3 +227,46 @@ def test_roll_counts_cli():
     assert report["readable_rolls"] == 180
     assert report["attempts"] == 182
     assert run_cli("--roll-counts", *["0"]*6).returncode == 2
+
+
+def test_handoff_and_raw_export_screen_the_built_solid(monkeypatch, tmp_path, capsys):
+    import importlib.util
+    import cadquery as cq
+    from tactile_dice import project
+    from unittest.mock import Mock
+
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    import export_project
+    spec = importlib.util.spec_from_file_location("tactile_dice_cli", CLI)
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(export_project, "repo_root", lambda: tmp_path)
+    cube = cq.Workplane("XY").box(16, 16, 16).val().translate((0.09, 0, 0))
+    build = Mock(return_value={"die": cube})
+    monkeypatch.setattr(project, "build", build)
+    def fake_export(parts, destination):
+        assert parts["die"] is cube
+        destination.mkdir(parents=True, exist_ok=True)
+        return destination
+    monkeypatch.setattr(cli, "export_parts", fake_export)
+    monkeypatch.setattr(export_project, "export_parts", fake_export)
+    monkeypatch.setattr(cli, "export_showcase_stl", lambda die, destination, **kwargs:
+                        destination / "print" / "showcase.stl")
+
+    output = cli.create_handoff(project, "mochi-soft", "pips", size="16")
+    manifest = json.loads((output / "manifest.json").read_text())
+    assert manifest["quality_screen"]["offset_review_suggested"]
+    assert "CAD quality: Mass offset" in capsys.readouterr().out
+    assert build.call_count == 1
+
+    cli.create_handoff(project, "mochi-soft", "pips", size="16",
+                       prepared=(cube, manifest["quality_screen"]))
+    assert "CAD quality: Mass offset" in capsys.readouterr().out
+    assert build.call_count == 1
+
+    output = cli.export_design(project, "mochi-soft", "pips", size="16")
+    report = json.loads((output / "quality.json").read_text())
+    assert report["offset_review_suggested"]
+    assert "CAD quality: Mass offset" in capsys.readouterr().out
+    assert build.call_count == 2

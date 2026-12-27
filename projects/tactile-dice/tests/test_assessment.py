@@ -61,3 +61,19 @@ def test_roll_intervals_and_exclusions():
 def test_invalid_rolls(counts, exclusions):
     with pytest.raises(ValueError):
         summarize_rolls(counts, **exclusions)
+
+
+def test_screen_flags_concerns_without_unmarked_reference():
+    from tactile_dice.assessment import screen_die
+
+    cube = cq.Workplane("XY").box(16, 16, 16).val()
+    report = screen_die(cube, 16)
+    assert not report["quality_notes"]
+    assert "body_volume_mm3" not in report
+    shifted = screen_die(cube.translate((0.09, 0, 0)), 16)
+    assert any("Mass offset" in note for note in shifted["quality_notes"])
+    sphere = cq.Workplane("XY").sphere(8).val()
+    round_report = screen_die(sphere, 16)
+    assert any("face landings" in note for note in round_report["quality_notes"])
+    assert any("edge orientations" in note for note in round_report["quality_notes"])
+    assert any("corner orientations" in note for note in round_report["quality_notes"])

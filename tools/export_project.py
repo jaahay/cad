@@ -56,9 +56,11 @@ def export_parts(parts: dict[str, object], output: Path) -> Path:
     return output
 
 
-def export_design(module, slug: str, blueprint: str, parameters: dict[str, str]) -> Path:
+def export_design(module, slug: str, blueprint: str, parameters: dict[str, str], *, inspect_parts=None) -> Path:
     resolved = module.resolve_design(blueprint, parameters)
     parts = module.build(blueprint, **resolved)
+    if inspect_parts is not None:
+        inspect_parts(parts)
     output = repo_root() / "build" / slug / blueprint
     if resolved:
         canonical = json.dumps(resolved, sort_keys=True, separators=(",", ":"))

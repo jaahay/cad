@@ -123,10 +123,11 @@ def test_surprise_trait_can_be_reproduced_and_only_selects_available_traits() ->
 
 
 def test_single_handoff_manifest_records_intensity_and_is_neutral(tmp_path) -> None:
-    manifest_path = write_handoff_manifest(tmp_path, BASELINE)
+    manifest_path = write_handoff_manifest(tmp_path, BASELINE, {"quality_notes": ["Check rests."]})
     payload = json.loads(manifest_path.read_text(encoding="utf-8"))
 
     assert payload["format"] == HANDOFF_FORMAT
+    assert payload["quality_screen"]["quality_notes"] == ["Check rests."]
     assert payload["design"]["body"] == "mochi-soft"
     assert payload["design"]["number_style"] == "hearts"
     assert payload["design"]["intensity"] == "standard"
@@ -166,6 +167,7 @@ def test_batch_summary_and_plate_copy_preserve_candidate_identity(tmp_path) -> N
         design=BASELINE,
         handoff_dir=f"candidates/A-{BASELINE.slug}",
         plate_stl=f"plate/{plate_stl.name}",
+        quality_notes=("Check rests.",),
     )
 
     batch_path, readme_path = write_batch_summary(
@@ -186,6 +188,7 @@ def test_batch_summary_and_plate_copy_preserve_candidate_identity(tmp_path) -> N
     readme = readme_path.read_text(encoding="utf-8")
     assert "Tactile intensity" in readme
     assert "Surprise one trait" in readme
+    assert "A: Check rests." in readme
     assert ".3mf" not in readme
 
 
@@ -205,7 +208,7 @@ def test_size_batch_preserves_other_traits_and_scales_support(tmp_path):
     batch = variation_specs(baseline, "size")
     assert [v.size for v in batch] == ["20", "24", "16"]
     assert all(replace(v, size="20") == baseline for v in batch)
-    write_handoff_manifest(tmp_path, replace(BASELINE, spec=batch[-1]))
+    write_handoff_manifest(tmp_path, replace(BASELINE, spec=batch[-1]), {"quality_notes": []})
     payload = json.loads((tmp_path / "manifest.json").read_text())
     assert payload["manufacturing"]["nominal_body_size_mm"] == 16
     assert payload["manufacturing"]["showcase"]["support"]["rail_mm"][0] == 4

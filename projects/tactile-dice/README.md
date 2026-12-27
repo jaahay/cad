@@ -315,8 +315,17 @@ surface. The trial keeps its original control order regardless of the designer d
 
 ## Mass balance and rolling assessment
 
-Use the same designer choices to assess the finished, support-free CAD solid
-without exporting files. With no traits specified, the first command uses the
+The normal designer automatically screens a finished, support-free solid when
+previewed or exported. It displays advisory notes only for potentially
+consequential mass offsets or inconclusive/unfavorable rest samples. A preview
+reuses its cached result, each print handoff stores the screen in its manifest,
+and prototype batches collect candidate notes in their summary. Raw dice
+exports save a `quality.json` report. These notes do not remove options, prevent
+export or certify fairness. Actual manufacturability and rolling behavior
+remain subject to physical printing and testing.
+
+For detailed development comparisons, use the same designer choices to assess
+the finished, support-free CAD solid without exporting files. With no traits specified, the first command uses the
 default 16 mm Mochi with standard pips.
 
 ```powershell

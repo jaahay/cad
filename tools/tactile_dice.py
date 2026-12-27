@@ -316,6 +316,15 @@ def design_ref(module, body: str, number_style: str, intensity: str, size: str):
     )
 
 
+def quality_screen(die, size):
+    return import_module("tactile_dice.assessment").screen_die(die, int(size))
+
+
+def print_quality_notes(screen, *, prefix="CAD quality"):
+    for note in screen["quality_notes"]:
+        print(f"  {prefix}: {note}")
+
+
 def export_design(
     module,
     body: str,
@@ -325,10 +334,17 @@ def export_design(
     size: str,
     announce: bool = True,
 ) -> Path:
+    screen = {}
+
+    def inspect(parts):
+        screen.update(quality_screen(parts["die"], size))
+
     output = export_resolved_design(
         module, PROJECT_SLUG, "d6",
         module.DesignSpec(body, number_style, intensity, size).as_dict(),
+        inspect_parts=inspect,
     )
+    (output / "quality.json").write_text(json.dumps(screen, indent=2) + "\n", encoding="utf-8")
     if announce:
         design = design_ref(module, body, number_style, intensity, size)
         print()
@@ -342,6 +358,7 @@ def export_design(
         print()
         print("Editable CAD:")
         print(f"  {(output / 'step' / 'die.step').relative_to(repo_root())}")
+        print_quality_notes(screen)
 
     return output
 
@@ -355,15 +372,21 @@ def create_handoff(
     size: str,
     output: Path | None = None,
     announce: bool = True,
+    prepared=None,
 ) -> Path:
     api = handoff_api()
     design = design_ref(module, body, number_style, intensity, size)
     destination = output or (repo_root() / "build" / PROJECT_SLUG / "handoffs" / design.slug)
 
-    parts = module.build_design_spec(design.spec)
+    if prepared is None:
+        parts = module.build_design_spec(design.spec)
+        screen = quality_screen(parts["die"], size)
+    else:
+        die, screen = prepared
+        parts = {"die": die}
     export_parts(parts, destination)
     showcase_path = export_showcase_stl(parts["die"], destination, size=int(size))
-    api.write_handoff_manifest(destination, design)
+    api.write_handoff_manifest(destination, design, screen)
 
     if announce:
         print()
@@ -384,6 +407,7 @@ def create_handoff(
         print()
         print("Handoff manifest:")
         print(f"  {(destination / 'manifest.json').relative_to(repo_root())}")
+        print_quality_notes(screen)
 
     return destination
 
@@ -430,6 +454,7 @@ def create_prototype_batch(
             output=candidate_dir,
             announce=False,
         )
+        screening = json.loads((candidate_dir / "manifest.json").read_text(encoding="utf-8"))
         plate_stl = api.copy_plate_stl(
             candidate_dir / "print" / "showcase.stl",
             output / "plate",
@@ -442,6 +467,7 @@ def create_prototype_batch(
                 design=design,
                 handoff_dir=f"candidates/{candidate_name}",
                 plate_stl=f"plate/{plate_stl.name}",
+                quality_notes=tuple(screening["quality_screen"]["quality_notes"]),
             )
         )
 
@@ -473,6 +499,7 @@ def create_prototype_batch(
                 f"{candidate.design.number_label} + "
                 f"{candidate.design.intensity_label} · {candidate.design.spec.size} mm"
             )
+            print_quality_notes({"quality_notes": candidate.quality_notes})
 
     return output
 
@@ -680,12 +707,15 @@ def export_size_trial(module) -> Path:
         name = f"{handoff_api().candidate_label(index)}-{size:g}mm"
         folder = output / "candidates" / name
         die = module.build_design("mochi-soft", "pips", size=key)["die"]
+        screen = quality_screen(die, size)
+        print_quality_notes(screen, prefix=name)
         export_parts({"die": die}, folder)
         path = export_showcase_stl(die, folder, size=size)
         shutil.copy2(path, plate / f"{name}.stl")
         candidates.append({
             "name": name, "nominal_body_size_mm": size,
-            "volume_mm3": die.Volume(), "showcase": api.showcase_manifest(size),
+            "volume_mm3": screen["finished_volume_mm3"], "showcase": api.showcase_manifest(size),
+            "quality_screen": screen,
         })
     manifest = {"body": "mochi-soft", "number_style": "pips", "varied_trait": "size",
                 "candidates": candidates}
