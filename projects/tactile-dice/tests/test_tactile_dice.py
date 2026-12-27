@@ -1,5 +1,6 @@
 from functools import lru_cache
 from itertools import product
+from math import acos, degrees, sqrt
 
 import pytest
 
@@ -122,16 +123,58 @@ def test_corner_pockets_preset_is_the_balanced_composition() -> None:
 
 
 @pytest.mark.parametrize("base", ("balanced", "faceted"))
-def test_corner_pockets_remove_material_at_all_eight_corners(base: str) -> None:
+def test_corner_pockets_remove_material_without_removing_the_corner_crest(base: str) -> None:
     plain = build_body(make_custom_body_slug(base)).Solids()[0]
     pocketed = build_body(make_custom_body_slug(base, corner="pockets")).Solids()[0]
     assert pocketed.Volume() < plain.Volume() - 1.0
-    for sx, sy, sz in product((-1, 1), repeat=3):
-        outer = (sx * 10.5, sy * 10.5, sz * 10.5)
-        inner = (sx * 9.9, sy * 9.9, sz * 9.9)
-        assert plain.isInside(outer, 1e-6)
-        assert not pocketed.isInside(outer, 1e-6)
-        assert pocketed.isInside(inner, 1e-6)
+    for signs in product((-1, 1), repeat=3):
+        # Three recessed shoulders on the adjacent faces of each corner.
+        for axis in range(3):
+            point = [sign * 7.9 for sign in signs]
+            point[axis] = signs[axis] * 11.5
+            assert plain.isInside(tuple(point), 1e-6)
+            assert not pocketed.isInside(tuple(point), 1e-6)
+            point[axis] = signs[axis] * 10.9
+            assert pocketed.isInside(tuple(point), 1e-6)
+        assert pocketed.isInside(tuple(sign * 10.5 for sign in signs), 1e-6)
+
+
+@pytest.mark.parametrize("base", ("balanced", "faceted"))
+@pytest.mark.parametrize("edge, face", (("plain", "plain"), ("scallops", "nested")))
+def test_corner_down_crest_remains_unstable(base, edge, face):
+    # Body symmetry makes all eight corners and three axes equivalent.
+    plain = build_body(make_custom_body_slug(base, edge=edge, face=face))
+    pocketed = build_body(make_custom_body_slug(base, edge=edge, corner="pockets", face=face))
+    angle = degrees(acos(1 / sqrt(3)))
+
+    def heights(body):
+        return [body.rotate((0, 0, 0), (1, -1, 0), angle + delta).BoundingBox().zmax
+                for delta in (-5, 0, 5)]
+
+    before = heights(plain)
+    after = heights(pocketed)
+    assert after == pytest.approx(before, abs=0.005)
+    # Center of mass of the symmetric unmarked body is the origin;
+    # tipping either direction lowers it, so corner-down is not a minimum.
+    assert after[1] > max(after[0], after[2]) + 0.03
+
+
+def test_faceted_scallops_cut_the_edge_shoulders_and_preserve_the_crest():
+    plain = build_body("facet").Solids()[0]
+    scalloped = build_body(make_custom_body_slug("faceted", edge="scallops")).Solids()[0]
+    # The bevel crest lies at (10.8 + 0.4/sqrt(2)) on each transverse axis.
+    # At 0.5 mm inward from that crest the scoop removes material.
+    diagonal = 10.8 + 0.4 / sqrt(2)
+    for axis in range(3):
+        for first, second in product((-1, 1), repeat=2):
+            point = [first * (diagonal - 0.5 / sqrt(2)),
+                     second * (diagonal - 0.5 / sqrt(2))]
+            point.insert(axis, 0.0)
+            assert scalloped.isInside(tuple(point), 1e-6)
+            for position in (-5.2, 5.2):
+                point[axis] = position
+                assert plain.isInside(tuple(point), 1e-6)
+                assert not scalloped.isInside(tuple(point), 1e-6)
 
 
 def test_faceted_edge_crest_is_unstable_in_both_tipping_directions() -> None:
@@ -149,7 +192,7 @@ def test_faceted_edge_crest_is_unstable_in_both_tipping_directions() -> None:
 
 def test_public_body_grammar_is_bounded_and_meaningful() -> None:
     specs = public_custom_body_specs()
-    assert len(specs) == 64
+    assert len(specs) == 68
     assert {spec.base for spec in specs} == {slug for slug, _, _ in base_options()}
     assert tuple(slug for slug, _, _ in edge_options("pebble")) == ("plain",)
     assert all(spec.edge == "plain" for spec in specs if spec.base == "pebble")
@@ -157,7 +200,7 @@ def test_public_body_grammar_is_bounded_and_meaningful() -> None:
         "plain", "channels", "wide-channels",
     )
     assert tuple(slug for slug, _, _ in edge_options("faceted")) == (
-        "plain", "channels", "wide-channels", "ribs", "soft-ridges",
+        "plain", "channels", "wide-channels", "scallops", "ribs", "soft-ridges",
     )
     assert tuple(slug for slug, _, _ in edge_options("pillow")) == (
         "plain", "channels", "wide-channels", "scallops", "ribs",
@@ -189,6 +232,7 @@ EDGE_GEOMETRY_SAMPLES = tuple(
     spec for spec in public_custom_body_specs()
     if spec.edge in {"plain", "channels"}
     or (spec.corner == "plain" and spec.face == "plain")
+    or (spec.base == "faceted" and spec.edge == "scallops")
     or (spec.corner == "pockets" and spec.face == "nested"
         and spec.base in {"balanced", "faceted"})
 )
@@ -332,6 +376,7 @@ def test_new_silhouette_composes_with_counts_and_showcase(base, style, intensity
 @pytest.mark.parametrize(("base", "edge", "style"), (
     ("balanced", "wide-channels", "pips"),
     ("pillow", "scallops", "hearts"),
+    ("faceted", "scallops", "pips"),
     ("barrel", "ribs", "leaves"),
     ("faceted", "soft-ridges", "bunny-faces"),
 ))

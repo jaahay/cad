@@ -1,5 +1,8 @@
 """Geometric primitives for the tactile d6."""
 
+from itertools import product
+from math import sqrt
+
 import cadquery as cq
 
 from .motifs import motif_outline
@@ -180,11 +183,21 @@ def edge_feature_centers(positions: tuple[float, ...]):
 
 
 def apply_edge_scallops(body: cq.Shape) -> cq.Shape:
-    """Pair of smooth edge scoops, leaving the center of every edge intact."""
-    cutters = [
-        wp_solid(cq.Workplane("XY").sphere(2.4).translate(center))
-        for _, center in edge_feature_centers((-5.2, 5.2))
-    ]
+    """Place paired scoops at a fixed radial depth below the actual edge."""
+    radius, depth = 2.4, 0.85
+    cutters = []
+    for axis, nominal in edge_feature_centers((-5.2, 5.2)):
+        origin = cq.Vector(*(value if i == axis else 0.0
+                             for i, value in enumerate(nominal)))
+        direction = cq.Vector(*(0.0 if i == axis else (1 if value > 0 else -1) / sqrt(2)
+                                for i, value in enumerate(nominal)))
+        ray = cq.Edge.makeLine(origin, origin + direction.multiply(SIZE))
+        # The input is the uncut convex base, so the outward endpoint of
+        # the intersection gives the physical edge surface on this ray.
+        vertices = body.intersect(ray).Vertices()
+        distance = max((vertex.Center() - origin).dot(direction) for vertex in vertices)
+        center = origin + direction.multiply(distance + radius - depth)
+        cutters.append(wp_solid(cq.Workplane("XY").sphere(radius).translate(center.toTuple())))
     return body.cut(*cutters)
 
 
@@ -202,21 +215,21 @@ def apply_edge_ribs(body: cq.Shape) -> cq.Shape:
 
 
 def apply_corner_pockets(body: cq.Shape) -> cq.Shape:
-    radius = 3.1
-    # The old center at HALF + 1.15 missed Balanced entirely. A shallow
-    # intersection at all eight corners removes material without touching
-    # the midpoint of any physical edge or the count-bearing face centers.
-    center = HALF + 0.1
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            for sz in (-1, 1):
-                sphere = wp_solid(
-                    cq.Workplane("XY")
-                    .sphere(radius)
-                    .translate((sx * center, sy * center, sz * center))
-                )
-                body = body.cut(sphere)
-    return body
+    """Recess the three face shoulders of each corner, preserving its crest.
+
+    Cutting the diagonal apex creates a concave rim on which a die can
+    stand. These scoops stay within the flat count-bearing faces of both
+    eligible bases (the smaller flat half-width is 9 mm). Retaining the
+    perimeter and convex corner avoids creating a new diagonal support.
+    """
+    radius, offset, shoulder = 1.05, 0.05, 7.9
+    cutters = []
+    for signs in product((-1, 1), repeat=3):
+        for axis in range(3):
+            center = [sign * shoulder for sign in signs]
+            center[axis] = signs[axis] * (HALF + offset)
+            cutters.append(wp_solid(cq.Workplane("XY").sphere(radius).translate(center)))
+    return body.cut(*cutters)
 
 
 def face_panel_cutter(face: str, size: float, depth: float) -> cq.Shape:
