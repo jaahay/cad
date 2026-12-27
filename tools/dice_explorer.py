@@ -20,6 +20,7 @@ def describe(module, spec):
             ("corner", module.CORNER_OPTIONS, body.corner),
             ("face", module.FACE_OPTIONS, body.face),
             ("texture", module.TEXTURE_OPTIONS, body.texture),
+            ("size", module.SIZE_OPTIONS, spec.size),
             ("numbers", module.MARK_OPTIONS, spec.number_style),
             ("intensity", module.INTENSITY_OPTIONS, spec.intensity),
         )
@@ -33,9 +34,11 @@ def summary(module, spec):
 
 def load_favorite(module, path):
     data = json.loads(path.read_text(encoding="utf-8"))
-    if (not isinstance(data, dict) or set(data) != {"body", "number_style", "intensity"}
+    if (not isinstance(data, dict) or set(data) - {"size"} != {"body", "number_style", "intensity"}
             or not all(isinstance(value, str) for value in data.values())):
         raise ValueError("Incomplete favorite")
+    # Favorites saved before size selection were all 24 mm.
+    data.setdefault("size", "24")
     return DesignSpec(**module.resolve_design("d6", data))
 
 
@@ -162,7 +165,7 @@ def explore(module, choose, handoff, *, back, favorite=None, show=None):
                 print("Saved", favorite)
                 continue
             if action == "export":
-                handoff(module, current.body, current.number_style, current.intensity)
+                handoff(module, current.body, current.number_style, current.intensity, size=current.size)
                 continue
             if action == "preset":
                 body = choose("Pick a shape", module.body_options(), allow_back=True)

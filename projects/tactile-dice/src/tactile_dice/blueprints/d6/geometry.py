@@ -1,5 +1,6 @@
 """Geometric primitives for the tactile d6."""
 
+from functools import lru_cache
 from math import sqrt
 
 import cadquery as cq
@@ -203,10 +204,10 @@ def apply_edge_scallops(body: cq.Shape) -> cq.Shape:
     return _edge_scoops(body, position=5.2, radius=2.4, depth=0.75)
 
 
-def apply_edge_ribs(body: cq.Shape) -> cq.Shape:
+def apply_edge_ribs(body: cq.Shape, *, outer=6.8) -> cq.Shape:
     """Rounded interrupted nicks leave finger-tracking ribs on the body edge."""
     cutters = []
-    for axis, center in edge_feature_centers((-6.8, -3.8, 3.8, 6.8)):
+    for axis, center in edge_feature_centers((-outer, -3.8, 3.8, outer)):
         dimensions = [4.6, 4.6, 4.6]
         dimensions[axis] = 1.1
         cutter = wp_solid(
@@ -220,7 +221,7 @@ def apply_corner_pockets(body: cq.Shape) -> cq.Shape:
     """Scoop the three edge ends approaching each corner, leaving the apex intact.
 
     The opening spans less than 0.79 mm either side of its center, between
-    the last rib at 7.35 mm and the start of the corner round at 9 mm.
+    the last rib and the start of the corner round at 9 mm.
     The remaining straight edge bridges each recess on a flat table.
     """
     return _edge_scoops(body, position=8.18, radius=0.84, depth=0.55)
@@ -242,9 +243,9 @@ def face_panel_cutter(face: str, size: float, depth: float) -> cq.Shape:
     raise ValueError(face)
 
 
-def apply_nested_steps(body: cq.Shape) -> cq.Shape:
+def apply_nested_steps(body: cq.Shape, *, outer=NESTED_OUTER_PANEL) -> cq.Shape:
     for face in FACES:
-        body = body.cut(face_panel_cutter(face, NESTED_OUTER_PANEL, NESTED_OUTER_DEPTH))
+        body = body.cut(face_panel_cutter(face, outer, NESTED_OUTER_DEPTH))
         body = body.cut(face_panel_cutter(face, NESTED_INNER_PANEL, NESTED_INNER_DEPTH))
     return body
 
@@ -262,11 +263,23 @@ def pip_radius(depth: float, opening: float) -> float:
     return ((opening / 2) ** 2 + depth ** 2) / (2 * depth)
 
 
+@lru_cache(maxsize=None)
+def _fitted_outline(motif, limit):
+    points = motif_outline(motif)
+    if limit is None:
+        return points
+    # Periodic splines can extend past their control points (notably Book).
+    bounds = cq.Workplane("XY").spline(list(points), periodic=True).val().BoundingBox()
+    radius = max(abs(bounds.xmin), bounds.xmax, abs(bounds.ymin), bounds.ymax)
+    factor = min(1.0, limit / radius)
+    return tuple((x * factor, y * factor) for x, y in points)
+
+
 def motif_cutter(
-    face: str, surface: cq.Plane, motif: str, relief: float,
+    face: str, surface: cq.Plane, motif: str, relief: float, *, limit=None,
 ) -> cq.Shape:
     """Extrude a recessed outline outward from its local tangent floor."""
-    points = list(motif_outline(motif))
+    points = list(_fitted_outline(motif, limit))
 
     plane = cq.Plane(
         origin=surface.origin - surface.zDir.multiply(relief),

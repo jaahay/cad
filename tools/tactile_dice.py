@@ -38,6 +38,7 @@ BATCH_TRAIT_OPTIONS = (
     ("face", "Face treatment", "Compare face treatments."),
     ("texture", "Surface texture", "Compare surface textures."),
     ("numbers", "Number style", "Keep the other traits fixed and compare number styles."),
+    ("size", "Size", "Compare 24, 20 and 16 mm."),
     ("intensity", "Tactile intensity", "Compare Gentle, Standard, and Bold."),
     ("surprise", "Surprise one trait", "Pick one trait for us to explore."),
 )
@@ -66,10 +67,10 @@ def manufacturing_api():
     return import_module("tactile_dice.manufacturing")
 
 
-def export_showcase_stl(die, destination: Path, *, size: float | None = None) -> Path:
+def export_showcase_stl(die, destination: Path, *, size: float) -> Path:
     """Export the derived edge-down manufacturing model as one normalized STL."""
     api = manufacturing_api()
-    model = api.build_showcase_print(die, size=api.SIZE if size is None else size)
+    model = api.build_showcase_print(die, size=size)
     print_dir = destination / "print"
     print_dir.mkdir(parents=True, exist_ok=True)
     path = print_dir / "showcase.stl"
@@ -106,6 +107,7 @@ def print_options(module) -> None:
     for slug, label, description in module.mark_options():
         print(f"  {label:<18} {description}  [id: {slug}]")
     print()
+    print("Sizes (mm):", ", ".join(module.SIZE_OPTIONS))
     print("Tactile intensity:")
     for slug, label, description in module.intensity_options():
         print(f"  {label:<18} {description}  [id: {slug}]")
@@ -278,7 +280,6 @@ def confirm_design(
     print(f"  Shape:     {body_label}")
     print(f"  Numbers:   {number_label}")
     print(f"  Intensity: {intensity_label}")
-    print("  Size:      24 mm")
     print()
 
     while True:
@@ -302,41 +303,16 @@ def option_by_slug(
     raise ValueError(slug)
 
 
-def design_ref(module, body: str, number_style: str, intensity: str):
+def design_ref(module, body: str, number_style: str, intensity: str, size: str):
     api = handoff_api()
     body_label = module.body_label(body)
     number_label = option_by_slug(tuple(module.mark_options()), number_style)[1]
     intensity_label = option_by_slug(tuple(module.intensity_options()), intensity)[1]
     return api.DesignRef(
-        spec=module.DesignSpec(body, number_style, intensity),
+        spec=module.DesignSpec(body, number_style, intensity, size),
         shape_label=body_label,
         number_label=number_label,
         intensity_label=intensity_label,
-    )
-
-
-def handoff_directory(body: str, number_style: str, intensity: str) -> Path:
-    return (
-        repo_root()
-        / "build"
-        / PROJECT_SLUG
-        / "handoffs"
-        / f"{body}--{number_style}--{intensity}"
-    )
-
-
-def batch_directory(
-    body: str,
-    number_style: str,
-    intensity: str,
-    trait: str,
-) -> Path:
-    return (
-        repo_root()
-        / "build"
-        / PROJECT_SLUG
-        / "prototype-batches"
-        / f"{body}--{number_style}--{intensity}--vary-{trait}"
     )
 
 
@@ -346,18 +322,19 @@ def export_design(
     number_style: str,
     intensity: str = "standard",
     *,
+    size: str,
     announce: bool = True,
 ) -> Path:
     output = export_resolved_design(
         module, PROJECT_SLUG, "d6",
-        {"body": body, "number_style": number_style, "intensity": intensity},
+        module.DesignSpec(body, number_style, intensity, size).as_dict(),
     )
     if announce:
-        design = design_ref(module, body, number_style, intensity)
+        design = design_ref(module, body, number_style, intensity, size)
         print()
         print(
             f"Created: {design.shape_label} + {design.number_label} + "
-            f"{design.intensity_label}"
+            f"{design.intensity_label} · {size} mm"
         )
         print()
         print("STL:")
@@ -375,23 +352,24 @@ def create_handoff(
     number_style: str,
     intensity: str = "standard",
     *,
+    size: str,
     output: Path | None = None,
     announce: bool = True,
 ) -> Path:
     api = handoff_api()
-    design = design_ref(module, body, number_style, intensity)
-    destination = output or handoff_directory(body, number_style, intensity)
+    design = design_ref(module, body, number_style, intensity, size)
+    destination = output or (repo_root() / "build" / PROJECT_SLUG / "handoffs" / design.slug)
 
-    parts = module.build_design(body, number_style, intensity)
+    parts = module.build_design_spec(design.spec)
     export_parts(parts, destination)
-    showcase_path = export_showcase_stl(parts["die"], destination)
+    showcase_path = export_showcase_stl(parts["die"], destination, size=int(size))
     api.write_handoff_manifest(destination, design)
 
     if announce:
         print()
         print(
             f"Created print handoff: {design.shape_label} + "
-            f"{design.number_label} + {design.intensity_label}"
+            f"{design.number_label} + {design.intensity_label} · {size} mm"
         )
         print(f"  {destination.relative_to(repo_root())}")
         print()
@@ -417,14 +395,16 @@ def create_prototype_batch(
     intensity: str,
     requested_trait: str,
     *,
+    size: str,
     resolved_trait: str | None = None,
     announce: bool = True,
 ) -> Path:
     api = handoff_api()
-    baseline = design_ref(module, body, number_style, intensity)
+    baseline = design_ref(module, body, number_style, intensity, size)
     varied_trait = resolved_trait or variations().resolve_trait(baseline.spec, requested_trait)
     specs = variations().variation_specs(baseline.spec, varied_trait)
-    output = batch_directory(body, number_style, intensity, varied_trait)
+    output = (repo_root() / "build" / PROJECT_SLUG / "prototype-batches"
+              / f"{baseline.slug}--vary-{varied_trait}")
 
     if output.exists():
         shutil.rmtree(output)
@@ -436,7 +416,7 @@ def create_prototype_batch(
             module,
             candidate_spec.body,
             candidate_spec.number_style,
-            candidate_spec.intensity,
+            candidate_spec.intensity, candidate_spec.size,
         )
         candidate_name = f"{label}-{design.slug}"
         candidate_dir = output / "candidates" / candidate_name
@@ -446,6 +426,7 @@ def create_prototype_batch(
             candidate_spec.body,
             candidate_spec.number_style,
             candidate_spec.intensity,
+            size=candidate_spec.size,
             output=candidate_dir,
             announce=False,
         )
@@ -490,7 +471,7 @@ def create_prototype_batch(
                 f"  {candidate.label}) "
                 f"{candidate.design.shape_label} + "
                 f"{candidate.design.number_label} + "
-                f"{candidate.design.intensity_label}"
+                f"{candidate.design.intensity_label} · {candidate.design.spec.size} mm"
             )
 
     return output
@@ -528,8 +509,15 @@ def run_single_interactive(module) -> str:
                     return "quit"
                 if intensity == BACK:
                     break
+                size = choose("Choose die size", tuple(
+                    (key, *info) for key, info in module.SIZE_OPTIONS.items()
+                ), allow_back=True)
+                if size is None:
+                    return "quit"
+                if size == BACK:
+                    continue
 
-                body_label = module.body_label(body)
+                body_label = f"{module.body_label(body)} · {size} mm"
                 number_label = option_by_slug(number_styles, number_style)[1]
                 intensity_label = option_by_slug(intensities, intensity)[1]
                 action = confirm_design(
@@ -543,7 +531,7 @@ def run_single_interactive(module) -> str:
                 if action == "back":
                     continue
 
-                create_handoff(module, body, number_style, intensity)
+                create_handoff(module, body, number_style, intensity, size=size)
                 return "created"
 
 
@@ -579,8 +567,15 @@ def run_batch_interactive(module) -> str:
                     return "quit"
                 if intensity == BACK:
                     break
+                size = choose("Choose die size", tuple(
+                    (key, *info) for key, info in module.SIZE_OPTIONS.items()
+                ), allow_back=True)
+                if size is None:
+                    return "quit"
+                if size == BACK:
+                    continue
 
-                baseline = design_ref(module, body, number_style, intensity)
+                baseline = design_ref(module, body, number_style, intensity, size)
                 available = variations().available_traits(baseline.spec)
                 options = tuple(
                     option for option in BATCH_TRAIT_OPTIONS
@@ -613,7 +608,7 @@ def run_batch_interactive(module) -> str:
                     print(f"  Pieces:   {len(specs)}")
 
                     action = confirm_design(
-                        baseline.shape_label,
+                        f"{baseline.shape_label} · {size} mm",
                         baseline.number_label,
                         baseline.intensity_label,
                         "Create prototype batch?",
@@ -629,7 +624,7 @@ def run_batch_interactive(module) -> str:
                         number_style,
                         intensity,
                         requested_trait,
-                        resolved_trait=varied_trait,
+                        size=size, resolved_trait=varied_trait,
                     )
                     return "created"
 
@@ -674,18 +669,17 @@ def run_interactive(module) -> int:
 
 
 def export_size_trial(module) -> Path:
-    from tactile_dice.blueprints.d6.size_trial import SMALLER, build_smaller
 
     api = manufacturing_api()
     output = repo_root() / "build" / PROJECT_SLUG / "prototype-batches" / "mochi-pips-size"
     plate = output / "plate"
     plate.mkdir(parents=True, exist_ok=True)
     candidates = []
-    for index, profile in enumerate((None, *SMALLER)):
-        size = api.SIZE if profile is None else profile.size
+    for index, key in enumerate(("24", "20", "16")):
+        size = int(key)
         name = f"{handoff_api().candidate_label(index)}-{size:g}mm"
         folder = output / "candidates" / name
-        die = module.build_design("mochi-soft", "pips")["die"] if profile is None else build_smaller(profile)
+        die = module.build_design("mochi-soft", "pips", size=key)["die"]
         export_parts({"die": die}, folder)
         path = export_showcase_stl(die, folder, size=size)
         shutil.copy2(path, plate / f"{name}.stl")
@@ -723,6 +717,7 @@ def main(argv: list[str] | None = None) -> int:
         choices=tuple(option[0] for option in BATCH_TRAIT_OPTIONS),
         help="Create a baseline-first prototype batch changing one trait",
     )
+    parser.add_argument("--size", choices=("16", "20", "24"), help="Nominal die size in mm (default 16)")
     parser.add_argument("--size-trial", action="store_true",
                         help="Compare 24, 20 and 16 mm Mochi dice with recessed pips")
     parser.add_argument("--explore", action="store_true", help="Design in the OCP viewer")
@@ -758,13 +753,14 @@ def main(argv: list[str] | None = None) -> int:
             args.body
             or uses_custom_body
             or args.numbers
+            or args.size
             or args.intensity
             or args.handoff
             or args.batch
         ):
             parser.error(
                 "--list cannot be combined with body/custom-body arguments, "
-                "--numbers, --intensity, --handoff, or --batch"
+                "--numbers, --intensity, --size, --handoff, or --batch"
             )
         print_options(module)
         return 0
@@ -801,6 +797,7 @@ def main(argv: list[str] | None = None) -> int:
         not args.body
         and not uses_custom_body
         and not args.numbers
+        and not args.size
         and not args.intensity
         and not args.handoff
         and not args.batch
@@ -846,12 +843,13 @@ def main(argv: list[str] | None = None) -> int:
     else:
         number_style = args.numbers
 
+    size = args.size or module.DEFAULT_SIZE
     intensity = args.intensity or "standard"
 
     if args.batch:
         try:
             varied_trait = variations().resolve_trait(
-                module.DesignSpec(body, number_style, intensity), args.batch
+                module.DesignSpec(body, number_style, intensity, size), args.batch
             )
         except ValueError as exc:
             parser.error(str(exc))
@@ -861,12 +859,12 @@ def main(argv: list[str] | None = None) -> int:
             number_style,
             intensity,
             args.batch,
-            resolved_trait=varied_trait,
+            size=size, resolved_trait=varied_trait,
         )
     elif args.handoff:
-        create_handoff(module, body, number_style, intensity)
+        create_handoff(module, body, number_style, intensity, size=size)
     else:
-        export_design(module, body, number_style, intensity)
+        export_design(module, body, number_style, intensity, size=size)
 
     return 0
 

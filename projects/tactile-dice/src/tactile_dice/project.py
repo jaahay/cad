@@ -22,7 +22,12 @@ from .blueprints.d6.body import (
 from .blueprints.d6.design import DesignSpec, INTENSITY_DEPTHS, validate_intensity
 from .blueprints.d6.die import MARK_STYLES, finish_die, validate_definition
 from .blueprints.d6.motifs import MOTIF_OPTIONS
+from .blueprints.d6.size_trial import DEFAULT_SIZE, PROFILES
 
+SIZE_OPTIONS = {
+    key: (f"{key} mm", "Default" if key == DEFAULT_SIZE else "Nominal body size")
+    for key in sorted(PROFILES, key=int)
+}
 
 BODY_OPTIONS = {
     "mochi-soft": ("Mochi", "Soft and rounded."),
@@ -159,16 +164,20 @@ def validate_project() -> None:
         raise ValueError("Tactile Dice presets must match named body options")
 
 
-def build_body(body_name: str) -> cq.Shape:
+def build_body(body_name: str, size: str = DEFAULT_SIZE) -> cq.Shape:
     validate_project()
-    return build_body_spec(resolve_body_spec(body_name))
+    if size not in PROFILES:
+        raise ValueError(f"Unsupported die size {size!r}")
+    profile = PROFILES[size]
+    body = build_body_spec(resolve_body_spec(body_name), profile)
+    return body if profile.scale == 1 else body.scale(profile.scale)
 
 
 def resolve_design(blueprint: str, parameters: dict[str, str]) -> dict[str, str]:
     if blueprint != "d6":
         raise ValueError(f"Unknown tactile-dice blueprint: {blueprint}")
     traits = {"base", "edge", "corner", "face", "texture"}
-    unknown = parameters.keys() - traits - {"body", "number_style", "intensity"}
+    unknown = parameters.keys() - traits - {"body", "number_style", "intensity", "size"}
     if unknown:
         raise ValueError(f"Unknown d6 parameters: {', '.join(sorted(unknown))}")
     if traits.intersection(parameters):
@@ -188,7 +197,7 @@ def resolve_design(blueprint: str, parameters: dict[str, str]) -> dict[str, str]
         raise ValueError(f"Unknown tactile-dice mark style: {style}")
     intensity = parameters.get("intensity", "standard")
     validate_intensity(intensity)
-    return DesignSpec(resolve_body_spec(body).slug, style, intensity).as_dict()
+    return DesignSpec(resolve_body_spec(body).slug, style, intensity, parameters.get("size", DEFAULT_SIZE)).as_dict()
 
 
 def build_design_spec(spec: DesignSpec) -> dict[str, cq.Shape]:
@@ -199,13 +208,15 @@ def build_design(
     body_name: str,
     mark_style: str,
     intensity: str = "standard",
+    size: str = DEFAULT_SIZE,
 ) -> dict[str, cq.Shape]:
-    return build_design_spec(DesignSpec(body_name, mark_style, intensity))
+    return build_design_spec(DesignSpec(body_name, mark_style, intensity, size))
 
 
 def build(blueprint: str, **parameters: str) -> dict[str, cq.Shape]:
     spec = DesignSpec(**resolve_design(blueprint, parameters))
     body_spec = resolve_body_spec(spec.body)
     validate_project()
-    return {"die": finish_die(build_body_spec(body_spec), body_spec,
-                              spec.number_style, spec.intensity)}
+    profile = PROFILES[spec.size]
+    return {"die": finish_die(build_body_spec(body_spec, profile), body_spec,
+                              spec.number_style, spec.intensity, profile)}

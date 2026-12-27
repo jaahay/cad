@@ -6,18 +6,19 @@ from dataclasses import replace
 import random
 
 from .body import public_body_specs, resolve_body_spec
-from .design import DesignSpec, INTENSITY_DEPTHS
+from .design import DesignSpec, INTENSITY_DEPTHS, PROFILES
 from .die import MARK_STYLES
 
 
 BODY_TRAITS = ("base", "edge", "corner", "face", "texture")
-TRAITS = (*BODY_TRAITS, "numbers", "intensity")
+TRAITS = (*BODY_TRAITS, "numbers", "intensity", "size")
 TRAIT_LABELS = {
     "base": "Base character",
     "edge": "Edge treatment",
     "corner": "Corner treatment",
     "face": "Face treatment",
     "texture": "Surface texture",
+    "size": "Size",
     "numbers": "Number style",
     "intensity": "Tactile intensity",
 }
@@ -40,6 +41,8 @@ def _variants(baseline: DesignSpec, trait: str) -> tuple[DesignSpec, ...]:
                 for other in BODY_TRAITS if other != trait
             )
         )
+    if trait == "size":
+        return tuple(replace(baseline, size=s) for s in PROFILES if s != baseline.size)
     if trait == "numbers":
         return tuple(
             replace(baseline, number_style=style)

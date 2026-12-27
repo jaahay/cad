@@ -1,32 +1,28 @@
-"""Fixed Mochi comparison. These dimensions are experimental, in mm."""
+"""Physical d6 profiles in mm, including the original Mochi comparison."""
 
 from dataclasses import dataclass
+from math import sqrt
 
-import cadquery as cq
+from .parameters import SIZE
 
-from .die import cut_pips
-from .geometry import rounded_cube
+DEFAULT_SIZE = "16"
 
 
 @dataclass(frozen=True)
-class Trial:
-    size: float
-    fillet: float
+class SizeProfile:
+    mm: int
+    mochi_fillet: float
     pitch: float
-    cutter_radius: float
-    depth: float
+    opening: float
+    standard_depth: float
+
+    @property
+    def scale(self):
+        return self.mm / SIZE
 
 
-# Preserve a tactile recess and a flat land between adjacent pips on the six.
-SMALLER = (Trial(20, 3.2, 4.0, 2.0, 0.8), Trial(16, 2.5, 3.3, 1.6, 0.65))
-
-
-def build_smaller(profile: Trial) -> cq.Shape:
-    body = cut_pips(
-        rounded_cube(profile.fillet, size=profile.size),
-        size=profile.size, pitch=profile.pitch,
-        radius=profile.cutter_radius, depth=profile.depth,
-    )
-    if not body.isValid() or len(body.Solids()) != 1:
-        raise ValueError(f"Invalid {profile.size} mm trial die")
-    return body
+PROFILES = {
+    "24": SizeProfile(24, 3.8, 4.7, 3.75, 0.9),
+    "20": SizeProfile(20, 3.2, 4.0, 3.2, 0.8),
+    "16": SizeProfile(16, 2.5, 3.3, 2 * sqrt(2 * 1.6 * 0.65 - 0.65**2), 0.65),
+}
