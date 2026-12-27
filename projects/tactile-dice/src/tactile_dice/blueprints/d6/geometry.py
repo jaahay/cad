@@ -200,7 +200,7 @@ def _edge_scoops(body: cq.Shape, position: float, radius: float, depth: float) -
 
 def apply_edge_scallops(body: cq.Shape) -> cq.Shape:
     """Pair of scoops on each physical edge, clear of the central support."""
-    return _edge_scoops(body, position=5.2, radius=2.4, depth=0.85)
+    return _edge_scoops(body, position=5.2, radius=2.4, depth=0.75)
 
 
 def apply_edge_ribs(body: cq.Shape) -> cq.Shape:
