@@ -126,6 +126,10 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
             raise ValueError("Pebble is too round for the current edge treatments")
         if spec.edge in {"scallops", "ribs"} and spec.base == "spherocube":
             raise ValueError(f"{spec.edge} needs a more defined physical edge than Spherocube")
+        # The revised convex Faceted bevel produces an invalid solid
+        # with the current spherical scallop cutter.
+        if spec.edge == "scallops" and spec.base == "faceted":
+            raise ValueError("Scallops are not compatible with the current Faceted bevel")
         if spec.edge == "soft-ridges" and spec.base in {"spherocube", "pillow", "barrel"}:
             raise ValueError("Soft Ridges need a broad enough flat perimeter")
         if spec.corner == "pockets" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"}:
