@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import product
+from functools import partial
 
 import cadquery as cq
 
@@ -16,6 +17,7 @@ from .geometry import (
     apply_edge_channels,
     apply_nested_steps,
     chamfered_cube,
+    crowned_cube,
     rounded_cube,
 )
 
@@ -25,6 +27,9 @@ BASE_OPTIONS = {
     "mochi": ("Mochi", "Soft rounded foundation."),
     "spherocube": ("Spherocube", "Very round foundation."),
     "faceted": ("Faceted", "Crisp chamfered foundation."),
+    "pillow": ("Pillow", "Soft edges and gently convex faces."),
+    "pebble": ("Pebble", "Deeply softened, symmetric rounded body."),
+    "barrel": ("Barrel", "Controlled cylindrical face bulging."),
 }
 
 EDGE_OPTIONS = {
@@ -44,10 +49,13 @@ FACE_OPTIONS = {
 
 # Hidden implementation profiles. These are intentionally not CLI controls.
 _BASE_BUILDERS = {
-    "balanced": ("rounded", 3.0),
-    "mochi": ("rounded", 3.8),
-    "spherocube": ("rounded", 5.8),
-    "faceted": ("chamfered", 2.4),
+    "balanced": partial(rounded_cube, 3.0),
+    "mochi": partial(rounded_cube, 3.8),
+    "spherocube": partial(rounded_cube, 5.8),
+    "faceted": partial(chamfered_cube, 2.4),
+    "pillow": partial(crowned_cube, 4.2, 100.0),
+    "pebble": partial(crowned_cube, 6.6, 88.0),
+    "barrel": partial(crowned_cube, 2.8, 65.0, cylindrical=True),
 }
 
 
@@ -96,9 +104,11 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
     if public:
         if spec.base not in BASE_OPTIONS:
             raise ValueError(f"Base character is not public: {spec.base}")
-        # Deeply rounded bodies already remove most corner material. Hiding
-        # pockets there avoids combinations that would be visually negligible.
-        if spec.corner == "pockets" and spec.base in {"mochi", "spherocube"}:
+        # Do not offer edge/corner treatments that have negligible contact
+        # with the current rounded or crowned body surface.
+        if spec.edge != "plain" and spec.base == "pebble":
+            raise ValueError("Pebble is too round for the current edge channels")
+        if spec.corner == "pockets" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"}:
             raise ValueError(
                 f"{spec.base} is too rounded for a meaningful pocket treatment"
             )
@@ -106,7 +116,7 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
         # the softest bodies and reduce their nominal 24 mm envelope. Keep the
         # treatment off those bases rather than silently retuning its CAD
         # dimensions per combination.
-        if spec.face == "nested" and spec.base in {"mochi", "spherocube"}:
+        if spec.face == "nested" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"}:
             raise ValueError(
                 f"{spec.base} is too rounded for the current nested face treatment"
             )
@@ -163,13 +173,7 @@ def resolve_body_spec(body_name: str) -> BodySpec:
 
 def build_body_spec(spec: BodySpec) -> cq.Shape:
     validate_body_spec(spec)
-    kind, value = _BASE_BUILDERS[spec.base]
-    if kind == "rounded":
-        body = rounded_cube(value)
-    elif kind == "chamfered":
-        body = chamfered_cube(value)
-    else:
-        raise AssertionError(kind)
+    body = _BASE_BUILDERS[spec.base]()
 
     if spec.edge == "channels":
         body = apply_edge_channels(body)

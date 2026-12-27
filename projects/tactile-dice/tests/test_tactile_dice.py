@@ -78,6 +78,9 @@ def test_project_contract_and_standard_d6_definition() -> None:
         "mochi",
         "spherocube",
         "faceted",
+        "pillow",
+        "pebble",
+        "barrel",
     )
     assert tuple(slug for slug, _, _ in edge_options()) == ("plain", "channels")
     assert tuple(slug for slug, _, _ in face_options()) == ("plain", "nested")
@@ -132,14 +135,16 @@ def test_corner_pockets_preset_is_the_balanced_composition() -> None:
 
 def test_public_body_grammar_is_bounded_and_meaningful() -> None:
     specs = public_custom_body_specs()
-    assert len(specs) == 20
-    assert all(spec.base in {"balanced", "mochi", "spherocube", "faceted"} for spec in specs)
+    assert len(specs) == 25
+    assert {spec.base for spec in specs} == {slug for slug, _, _ in base_options()}
+    assert tuple(slug for slug, _, _ in edge_options("pebble")) == ("plain",)
+    assert all(spec.edge == "plain" for spec in specs if spec.base == "pebble")
     assert all(
-        not (spec.corner == "pockets" and spec.base in {"mochi", "spherocube"})
+        not (spec.corner == "pockets" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"})
         for spec in specs
     )
     assert all(
-        not (spec.face == "nested" and spec.base in {"mochi", "spherocube"})
+        not (spec.face == "nested" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"})
         for spec in specs
     )
     assert tuple(slug for slug, _, _ in corner_options("mochi")) == ("plain",)
@@ -172,6 +177,53 @@ def test_every_public_body_configuration_is_one_valid_nominal_solid(
     assert box.ylen == pytest.approx(SIZE, abs=0.01)
     assert box.zlen == pytest.approx(SIZE, abs=0.01)
     assert body_label(body_name)
+
+
+@pytest.mark.parametrize("base", ("pillow", "pebble", "barrel"))
+def test_new_silhouette_has_crowned_faces_with_clear_count_bearing_area(base):
+    body = build_body(make_custom_body_slug(base)).Solids()[0]
+    for face in FACE_VALUES:
+        assert body.isInside(face_point(face, 0, 0, SIZE / 2 - 0.02), 1e-6)
+        # A curved surface recedes away from the center but must still
+        # contain the deepest part of a gentle recessed count mark.
+        assert not body.isInside(face_point(face, PIP_OFFSET, PIP_OFFSET, SIZE / 2 - 0.05), 1e-6)
+        assert body.isInside(
+            face_point(face, PIP_OFFSET, PIP_OFFSET, SIZE / 2 - PIP_DEPTH * 0.85 + 0.1),
+            1e-6,
+        )
+
+
+@pytest.mark.parametrize(("base", "style", "intensity"), (
+    ("pillow", "pips", "gentle"),
+    ("pillow", "hearts", "bold"),
+    ("pebble", "pips", "gentle"),
+    ("pebble", "buttons", "gentle"),
+    ("barrel", "recessed-leaves", "gentle"),
+    ("barrel", "bunny-faces", "bold"),
+))
+def test_new_silhouette_composes_with_counts_and_showcase(base, style, intensity):
+    body_name = make_custom_body_slug(base)
+    die = build_design(body_name, style, intensity)["die"]
+    assert die.isValid()
+    assert len(die.Solids()) == 1
+    solid = die.Solids()[0]
+    scale = INTENSITY_SCALES[intensity]
+    recessed = style == "pips" or style.startswith("recessed-")
+    distance = (SIZE / 2 - PIP_DEPTH * scale + 0.10 if recessed
+                else SIZE / 2 + BUTTON_HEIGHT * scale / 2)
+    for face, value in FACE_VALUES.items():
+        for x, y in PIPS[value]:
+            point = face_point(face, PIP_OFFSET * x, PIP_OFFSET * y, distance)
+            assert solid.isInside(point, 1e-6) != recessed, (face, x, y)
+    # A recessed center mark may shave off the exact tangent point on a
+    # crowned face. Nominal body size stays fixed; do not force a false
+    # 24.000 mm bounding-box equality on the finished marked die.
+    box = die.BoundingBox()
+    assert all(SIZE - 0.2 < length < SIZE + 2.1
+               for length in (box.xlen, box.ylen, box.zlen))
+    showcase = build_showcase_print(die)
+    assert showcase.isValid() and len(showcase.Solids()) == 1
+    assert showcase.BoundingBox().zmin == pytest.approx(0.0, abs=0.01)
 
 
 def test_custom_body_composes_with_existing_number_and_intensity_system() -> None:
