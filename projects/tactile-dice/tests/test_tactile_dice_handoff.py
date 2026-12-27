@@ -186,3 +186,12 @@ def test_batch_summary_and_plate_copy_preserve_candidate_identity(tmp_path) -> N
     assert "Tactile intensity" in readme
     assert "Surprise one trait" in readme
     assert ".3mf" not in readme
+
+
+def test_texture_batch_preserves_decorated_baseline():
+    baseline = DesignSpec("custom--faceted--scallops--pockets--nested", "paws", "bold")
+    variants = variation_specs(baseline, "texture")
+    assert [resolve_body_spec(v.body).texture for v in variants] == [
+        "plain", "satin", "ripples", "woven", "grain", "fluted", "hammered",
+    ]
+    assert_one_trait_variation(baseline, "texture", available_traits(baseline))

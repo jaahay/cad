@@ -110,12 +110,12 @@ Choose a baseline die from a preset or build your own, then choose exactly one t
 - **Edge treatment** — compare compatible grooves, scoops and ridges.
 - **Corner treatment** — compare Plain and Pockets.
 - **Face treatment** — compare compatible panels and frames.
-- **Surface texture** — Plain, Satin, Ripples, Woven, Grain, Fluted or Hammered. Use `./dice --base balanced --texture woven --numbers paws --handoff` or `--batch texture` on an untextured baseline. The four shallow bands around each count field fit Plain and Nested Steps on Balanced and Faceted with plain, scalloped or ribbed edges. Other frames and perimeter channels occupy that space. Satin uses fine engraved lines. Woven uses alternating diagonal impressions. Fine details may soften on a 0.4 mm nozzle.
+- **Surface texture** — compare six textures with the plain control on a compatible body.
 - **Number style** — compare all number styles (a large batch; use individual handoffs for a smaller trial).
 - **Tactile intensity** — compare Gentle, Standard, and Bold.
 - **Surprise one trait** — pick one of the available traits to explore.
 
-Candidate **A** is always the baseline. Every other candidate changes only the selected visible trait; all five others remain fixed. The grammar excludes incompatible alternatives rather than silently changing another trait. The interactive menu and Surprise only offer traits that have at least one compatible alternative for the baseline. Scripted requests for unavailable traits fail before generating files.
+Candidate **A** is always the baseline. Every other candidate changes only the selected visible trait; all other traits remain fixed. The grammar excludes incompatible alternatives rather than silently changing another trait. The interactive menu and Surprise only offer traits that have at least one compatible alternative for the baseline. Scripted requests for unavailable traits fail before generating files.
 
 A batch looks like:
 
@@ -164,7 +164,7 @@ Each preset uses the same composable body engine. In particular, **Corner Pocket
 The three scoops around each corner leave the convex tip intact. On a flat
 table, the straight edge on either side of each scoop bridges the opening.
 
-Build-your-own bodies use the bounded Base + Edge + Corner + Face grammar above.
+Build-your-own bodies use the bounded Base + Edge + Corner + Face + Texture grammar above.
 
 Three experimental base characters extend the original silhouettes:
 
@@ -282,7 +282,7 @@ build/tactile-dice/d6/<design-id>/
 
 ## Repository blueprints
 
-The d6 blueprint defaults to Mochi with standard recessed pips. Choose a body preset or combine base, edge, corner and face traits. Custom traits default to Balanced and plain treatments. Equivalent preset and custom selections share a raw export directory. The designer retains descriptive names for handoffs and comparison batches.
+The d6 blueprint defaults to Mochi with standard recessed pips. Choose a body preset or combine base, edge, corner, face and texture traits. Custom traits default to Balanced and plain treatments. Equivalent preset and custom selections share a raw export directory. The designer retains descriptive names for handoffs and comparison batches.
 
 ```sh
 uv run python tools/export_project.py tactile-dice
