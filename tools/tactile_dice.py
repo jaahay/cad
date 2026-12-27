@@ -720,8 +720,29 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--size", choices=("16", "20", "24"), help="Nominal die size in mm (default 16)")
     parser.add_argument("--size-trial", action="store_true",
                         help="Compare 24, 20 and 16 mm Mochi dice with recessed pips")
+    parser.add_argument("--assess", action="store_true",
+                        help="Report ideal mass balance and sampled rests as JSON; no exports")
+    parser.add_argument("--roll-counts", type=int, nargs=6, metavar="COUNT",
+                        help="Summarize observed counts for faces 1 through 6")
+    parser.add_argument("--cocked", type=int, help="Number of cocked rolls")
+    parser.add_argument("--off-tray", type=int, help="Number of off-tray rolls")
     parser.add_argument("--explore", action="store_true", help="Design in the OCP viewer")
     args = parser.parse_args(argv)
+    if args.roll_counts is not None:
+        if any(value is not None and value is not False for key, value in vars(args).items()
+               if key not in {"roll_counts", "cocked", "off_tray"}):
+            parser.error("--roll-counts is independent of design options")
+        load_dice_project()
+        api = import_module("tactile_dice.assessment")
+        try:
+            result = api.summarize_rolls(args.roll_counts, cocked=args.cocked or 0,
+                                         off_tray=args.off_tray or 0)
+        except ValueError as exc:
+            parser.error(str(exc))
+        print(json.dumps(result, indent=2))
+        return 0
+    if args.cocked is not None or args.off_tray is not None:
+        parser.error("--cocked and --off-tray require --roll-counts")
     if args.explore:
         if any(value is not None and value is not False
                for key, value in vars(args).items() if key != "explore"):
@@ -757,10 +778,11 @@ def main(argv: list[str] | None = None) -> int:
             or args.intensity
             or args.handoff
             or args.batch
+            or args.assess
         ):
             parser.error(
                 "--list cannot be combined with body/custom-body arguments, "
-                "--numbers, --intensity, --size, --handoff, or --batch"
+                "--numbers, --intensity, --size, --handoff, --assess, or --batch"
             )
         print_options(module)
         return 0
@@ -790,6 +812,8 @@ def main(argv: list[str] | None = None) -> int:
             f"{', '.join(slug for slug, _, _ in intensities)}"
         )
 
+    if args.assess and args.handoff:
+        parser.error("--assess reports geometry without exporting a handoff")
     if args.handoff and args.batch:
         parser.error("--handoff and --batch are separate output modes")
 
@@ -801,6 +825,7 @@ def main(argv: list[str] | None = None) -> int:
         and not args.intensity
         and not args.handoff
         and not args.batch
+        and not args.assess
     ):
         return run_interactive(module)
 
@@ -816,6 +841,8 @@ def main(argv: list[str] | None = None) -> int:
             )
         except ValueError as exc:
             parser.error(str(exc))
+    elif args.assess and not args.body:
+        body = "mochi-soft"
     elif not args.body:
         if not interactive:
             parser.error("--body or build-your-own traits are required in non-interactive mode")
@@ -829,7 +856,9 @@ def main(argv: list[str] | None = None) -> int:
     else:
         body = args.body
 
-    if not args.numbers:
+    if args.assess and not args.numbers:
+        number_style = "pips"
+    elif not args.numbers:
         if not interactive:
             parser.error("--numbers is required in non-interactive mode")
         number_style = choose(
@@ -845,6 +874,30 @@ def main(argv: list[str] | None = None) -> int:
 
     size = args.size or module.DEFAULT_SIZE
     intensity = args.intensity or "standard"
+
+    if args.assess:
+        baseline = module.DesignSpec(body, number_style, intensity, size)
+        trait = None
+        specs = (baseline,)
+        if args.batch:
+            try:
+                trait = variations().resolve_trait(baseline, args.batch)
+                specs = variations().variation_specs(baseline, trait)
+            except ValueError as exc:
+                parser.error(str(exc))
+        api = import_module("tactile_dice.assessment")
+        # Reuse identical unmarked bodies in mark/intensity comparisons.
+        references = {}
+        results = []
+        for spec in specs:
+            key = (spec.body, spec.size)
+            if key not in references:
+                references[key] = module.build_body(*key)
+            die = module.build_design_spec(spec)["die"]
+            results.append({"design": spec.as_dict(),
+                            **api.assess_die(die, references[key], int(spec.size))})
+        print(json.dumps({"varied_trait": trait, "candidates": results}, indent=2))
+        return 0
 
     if args.batch:
         try:

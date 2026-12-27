@@ -312,3 +312,85 @@ not actual filament consumption.
 After removing the rails, measure opposite flat faces. Compare pip readability
 on the six, fingertip comfort, rail scars and how each die rolls on the same
 surface. The trial keeps its original control order regardless of the designer default.
+
+## Mass balance and rolling assessment
+
+Use the same designer choices to assess the finished, support-free CAD solid
+without exporting files. With no traits specified, the first command uses the
+default 16 mm Mochi with standard pips.
+
+```powershell
+./dice --assess
+./dice --assess --body mochi-soft --numbers paws --intensity bold --size 16
+./dice --assess --body mochi-soft --numbers pips --batch size
+```
+
+The JSON report includes the ideal solid volume before and after count cuts,
+signed center of mass in the canonical coordinates (+X=3, +Y=2, +Z=1), its
+displacement from the nominal center, and displacement divided by nominal
+side length. Uniform density is assumed. At or above 0.5% of side length
+(0.08 mm at 16 mm), review the geometry. At 1% consider revising it if practical.
+These are advisory design heuristics; no particular roll bias follows from
+them, and no choice is disabled.
+
+The rest screen evaluates the six faces, twelve edges and eight corners of
+the marked die. For each nominal downward orientation it compares the height
+of the center of mass with eight five-degree tilts in evenly spaced directions.
+Downward faces are the contact-side values (a face-down 1 means a face-up 6).
+A measured drop greater than 0.03 mm is labeled downhill. A rise greater than
+0.03 mm in every sampled direction is labeled restoring. Other results are
+inconclusive. Support heights use a 0.01 mm tessellation target; the height
+band is a practical numerical tolerance, not a certified error bound.
+A favorable screen can miss other equilibria, frictional effects and smaller
+tilts. Prioritize reliable face landings and investigate inconclusive rests.
+
+### Physical comparison
+
+Select the control and contrasting candidates using the CAD report. Print under
+the same settings, material, orientation and finishing, preferably with dense
+infill for comparisons. Remove the rails consistently. Alternate blocks of 60
+attempts per candidate, three blocks each, using the same flat tray and cup or
+tower. Record each readable top face and all cocked or off-tray attempts.
+Do not reroll excluded attempts silently. Keep separate tallies for each
+physical specimen.
+
+| Candidate | 1 | 2 | 3 | 4 | 5 | 6 | Cocked | Off tray |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Control | | | | | | | | |
+| Variant | | | | | | | | |
+
+Example of 180 readable rolls (illustration only):
+
+```powershell
+./dice --roll-counts 30 30 30 30 30 30 --cocked 0 --off-tray 0
+```
+
+The result reports per-face frequencies and individual approximate 95% Wilson
+intervals. Even 30 of 180 has an interval of about 12–23%, so this trial is useful
+for gross skew and cocked outcomes, not certification. Repeat with independently
+printed specimens if a discrepancy appears. Real infill, voids, rail scars,
+paint, surface friction and rolling dynamics are outside the ideal CAD model.
+Physical results remain pending under #29.
+
+### Initial geometric screen
+
+The initial comparison used CadQuery 2.7 locally. The values below are rounded
+CAD estimates, not measurements of printed specimens. All six face samples
+were restoring for each candidate.
+
+| Design | Size (mm) | Volume (mm³) | COM displacement (mm) | Edge/corner samples |
+| --- | ---: | ---: | ---: | --- |
+| Mochi standard pips | 16 | 3821 | 0.022 | All downhill |
+| Mochi standard pips | 20 | 7443 | 0.027 | All downhill |
+| Mochi standard pips | 24 | 12893 | 0.029 | All downhill |
+| Mochi gentle pips | 16 | 3833 | 0.015 | 2 inconclusive edges |
+| Mochi bold pips | 16 | 3808 | 0.029 | All downhill |
+| Mochi bold paws | 16 | 3796 | 0.045 | All downhill |
+| Mochi bold books | 16 | 3790 | 0.039 | All downhill |
+| Faceted standard pips | 16 | 3905 | 0.020 | All downhill |
+| Corner Pockets standard pips | 16 | 3901 | 0.021 | All downhill |
+| Pebble standard pips | 16 | 3315 | 0.023 | All inconclusive |
+| Barrel standard pips | 16 | 3701 | 0.024 | All downhill |
+
+No sampled offset reaches 0.5% of the side length. Pebble is a priority for
+physical rest checks, with gentle Mochi as another useful comparison.

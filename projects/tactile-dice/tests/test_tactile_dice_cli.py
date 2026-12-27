@@ -192,3 +192,34 @@ def test_size_trial_exports_supported_candidates(monkeypatch, tmp_path):
         supported = trimesh.load_mesh(manifest.parent / "plate" / f"{name}.stl")
         assert supported.is_volume and supported.body_count == 1
         assert supported.bounds[0, 2] == pytest.approx(0, abs=0.01)
+
+
+def test_assessment_mode_uses_default_and_does_not_export(monkeypatch, tmp_path, capsys):
+    import importlib.util
+    import cadquery as cq
+    from tactile_dice import project
+
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    spec = importlib.util.spec_from_file_location("tactile_dice_cli", CLI)
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
+    def cube(size):
+        return cq.Workplane("XY").box(int(size), int(size), int(size)).val()
+    monkeypatch.setattr(project, "build_body", lambda body, size: cube(size))
+    monkeypatch.setattr(project, "build_design_spec", lambda spec: {"die": cube(spec.size)})
+    monkeypatch.setattr(cli, "load_dice_project", lambda: (None, project))
+    assert cli.main(["--assess", "--batch", "size"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["varied_trait"] == "size"
+    assert [row["design"]["size"] for row in report["candidates"]] == ["16", "24", "20"]
+    assert not list(tmp_path.iterdir())
+
+
+def test_roll_counts_cli():
+    result = run_cli("--roll-counts", *["30"]*6, "--cocked", "2")
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report["readable_rolls"] == 180
+    assert report["attempts"] == 182
+    assert run_cli("--roll-counts", *["0"]*6).returncode == 2
