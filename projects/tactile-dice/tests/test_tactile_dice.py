@@ -3,9 +3,9 @@ from itertools import product
 
 import pytest
 
-from tactile_dice.blueprints.d6.body import BodySpec, PRESET_SPECS, count_surface_distance, resolve_body_spec
+from tactile_dice.blueprints.d6.body import BodySpec, PRESET_SPECS, count_surface_plane, resolve_body_spec
 from tactile_dice.blueprints.d6.design import INTENSITY_DEPTHS
-from tactile_dice.blueprints.d6.geometry import face_point, motif_cutter, pip_cutter, pip_radius
+from tactile_dice.blueprints.d6.geometry import face_plane, face_point, motif_cutter, pip_cutter, pip_radius
 from tactile_dice.blueprints.d6.motifs import MOTIF_FAMILIES
 from tactile_dice.blueprints.d6.parameters import (
     FACE_VALUES, OPPOSITE_FACES, PIP_OFFSET, PIP_OPENING_DIAMETER, PIPS, SIZE,
@@ -231,19 +231,49 @@ def assert_local_count_depths(body_name, die, intensity):
     for face, value in FACE_VALUES.items():
         for x, y in PIPS[value]:
             u, v = PIP_OFFSET * x, PIP_OFFSET * y
-            surface = count_surface_distance(spec, face, u, v)
-            # Independently check the predicted surface against the CAD solid.
-            assert reference.isInside(face_point(face, u, v, surface - 0.02), 1e-6)
-            assert not reference.isInside(face_point(face, u, v, surface + 0.02), 1e-6)
-            assert not solid.isInside(face_point(face, u, v, surface - depth + 0.02), 1e-6)
-            assert solid.isInside(face_point(face, u, v, surface - depth - 0.02), 1e-6)
+            surface = count_surface_plane(spec, face, u, v)
+            # Check both the surface prediction and depth along its normal.
+            assert reference.isInside(frame_point(surface, z=-0.02), 1e-6)
+            assert not reference.isInside(frame_point(surface, z=0.02), 1e-6)
+            assert not solid.isInside(frame_point(surface, z=-depth + 0.02), 1e-6)
+            assert solid.isInside(frame_point(surface, z=-depth - 0.02), 1e-6)
+
+
+def frame_point(plane, x=0.0, y=0.0, z=0.0):
+    return (plane.origin + plane.xDir.multiply(x) + plane.yDir.multiply(y)
+            + plane.zDir.multiply(z)).toTuple()
+
+
+@pytest.mark.parametrize("base", ("pillow", "pebble", "barrel"))
+def test_outer_count_frames_follow_crowned_surface(base):
+    spec = BodySpec(base=base)
+    body = unmarked_reference(spec.slug)
+    # A 1.875 mm tangent footprint on the smallest crown (65 mm)
+    # has at most 0.028 mm of sag. Check every face and quadrant against the
+    # actual solid, rather than just repeating the analytic formula.
+    for face in FACE_VALUES:
+        for u, v in product((-PIP_OFFSET, PIP_OFFSET), repeat=2):
+            plane = count_surface_plane(spec, face, u, v)
+            for x, y in ((1.875, 0), (-1.875, 0), (0, 1.875), (0, -1.875)):
+                assert body.isInside(frame_point(plane, x, y, -0.035), 1e-6)
+                assert not body.isInside(frame_point(plane, x, y, 0.005), 1e-6)
+
+
+@pytest.mark.parametrize("base", ("pillow", "pebble", "barrel"))
+def test_motif_floor_is_parallel_to_local_tangent(base):
+    surface = count_surface_plane(BodySpec(base=base), "+Z", PIP_OFFSET, PIP_OFFSET)
+    cutter = motif_cutter("+Z", surface, "heart", 0.65).Solids()[0]
+    # Probe several known interior points of the heart outline.
+    for x, y in ((0, 0), (0.5, 0), (-0.5, 0), (0, 0.5), (0, -0.5)):
+        assert cutter.isInside(frame_point(surface, x, y, -0.63), 1e-6)
+        assert not cutter.isInside(frame_point(surface, x, y, -0.67), 1e-6)
 
 
 @pytest.mark.parametrize("intensity", tuple(INTENSITY_DEPTHS))
 def test_pip_opening_is_independent_of_depth(intensity):
     depth = INTENSITY_DEPTHS[intensity]
     radius = pip_radius(depth, PIP_OPENING_DIAMETER)
-    cutter = pip_cutter("+Z", 0.0, 0.0, depth, radius=radius).Solids()[0]
+    cutter = pip_cutter(face_plane("+Z", 0.0, 0.0, SIZE / 2), depth, radius=radius).Solids()[0]
     half_opening = PIP_OPENING_DIAMETER / 2
     assert cutter.isInside((half_opening - 0.02, 0.0, SIZE / 2), 1e-6)
     assert not cutter.isInside((half_opening + 0.02, 0.0, SIZE / 2), 1e-6)
@@ -419,7 +449,7 @@ def test_representative_preset_is_a_valid_single_die(
 
 @pytest.mark.parametrize("motif", [motif for _, motif, _, _ in MOTIF_FAMILIES])
 def test_motif_cutter_is_one_solid_with_space_between_counts(motif):
-    mark = motif_cutter("+Z", 0.0, 0.0, motif, 1.15)
+    mark = motif_cutter("+Z", face_plane("+Z", 0.0, 0.0, SIZE / 2), motif, 1.15)
     assert mark.isValid()
     assert len(mark.Solids()) == 1
     footprint = mark.BoundingBox()

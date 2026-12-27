@@ -100,6 +100,19 @@ def face_normal(face: str) -> tuple[float, float, float]:
         raise ValueError(face) from exc
 
 
+def face_plane(
+    face: str, u: float, v: float, distance: float,
+    normal: cq.Vector | None = None,
+) -> cq.Plane:
+    """Place a face-local frame, projecting its horizontal axis onto the tangent."""
+    z_dir = cq.Vector(*face_normal(face)) if normal is None else normal.normalized()
+    x_dir = cq.Vector(*face_point(face, 1.0, 0.0, 0.0))
+    x_dir = (x_dir - z_dir.multiply(x_dir.dot(z_dir))).normalized()
+    return cq.Plane(
+        origin=face_point(face, u, v, distance), xDir=x_dir, normal=z_dir,
+    )
+
+
 def crowned_cube(edge_radius: float, crown_radius: float, *, cylindrical: bool = False) -> cq.Shape:
     """Round edges, then give each nominal face a shallow convex crown.
 
@@ -230,12 +243,11 @@ def apply_nested_steps(body: cq.Shape) -> cq.Shape:
 
 
 def pip_cutter(
-    face: str, u: float, v: float, depth: float, *,
-    surface: float = HALF, radius: float,
+    surface: cq.Plane, depth: float, *, radius: float,
 ) -> cq.Shape:
-    """A spherical recess with the specified depth at its center."""
-    center = face_point(face, u, v, surface + radius - depth)
-    return wp_solid(cq.Workplane("XY").sphere(radius).translate(center))
+    """A spherical recess measured inward along the local surface normal."""
+    center = surface.origin + surface.zDir.multiply(radius - depth)
+    return wp_solid(cq.Workplane("XY").sphere(radius).translate(center.toTuple()))
 
 
 def pip_radius(depth: float, opening: float) -> float:
@@ -244,23 +256,15 @@ def pip_radius(depth: float, opening: float) -> float:
 
 
 def motif_cutter(
-    face: str,
-    u: float,
-    v: float,
-    motif: str,
-    relief: float,
-    *, surface: float = HALF,
+    face: str, surface: cq.Plane, motif: str, relief: float,
 ) -> cq.Shape:
-    """Build one hole-free count recess cutter from a continuous, rounded outline."""
+    """Extrude a recessed outline outward from its local tangent floor."""
     points = list(motif_outline(motif))
 
-    distance = surface - relief
-    thickness = HALF + 1.0 - distance
-
     plane = cq.Plane(
-        origin=face_point(face, u, v, distance),
-        xDir=face_point(face, 1.0, 0.0, 0.0),
-        normal=face_normal(face),
+        origin=surface.origin - surface.zDir.multiply(relief),
+        xDir=surface.xDir,
+        normal=surface.zDir,
     )
 
     # Preserve the established face-local orientation.
@@ -275,5 +279,5 @@ def motif_cutter(
         cq.Workplane(plane)
         .spline(points, periodic=True)
         .close()
-        .extrude(thickness)
+        .extrude(relief + 1.0)
     )

@@ -227,7 +227,7 @@ Tactile intensity:
 - **Standard** — familiar default feel (0.90 mm)
 - **Bold** — deep, pronounced impressions (1.15 mm)
 
-Depth is measured at each count center from the underlying unmarked surface, including crowns and nested panels. The nominal projected pip opening stays 3.75 mm at every level; the actual opening on a curved face can vary slightly. Motif footprints are unchanged. The floor of a motif recess is flat, so relief varies slightly across its footprint on a curved face. These are design targets pending physical print comparison.
+Depth is measured inward along the local surface normal at each count center, including crowns and nested panels. Motif cutters follow the local tangent plane, preserving their outlines and face-local orientation. The pip opening in that tangent plane stays 3.75 mm at every level; the actual opening on a curved face can vary slightly. A flat motif floor still differs slightly from the curved surface: across a 3.75 mm circular footprint the crown sag is at most 0.028 mm on the current crowned faces. These are design targets pending physical print comparison.
 
 Every design keeps the same d6 rules:
 

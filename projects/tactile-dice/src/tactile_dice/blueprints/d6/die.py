@@ -4,9 +4,9 @@ from collections.abc import Callable
 
 import cadquery as cq
 
-from .body import BodySpec, count_surface_distance
+from .body import BodySpec, count_surface_plane
 from .design import intensity_depth
-from .geometry import motif_cutter, pip_cutter, pip_radius
+from .geometry import face_plane, motif_cutter, pip_cutter, pip_radius
 from .motifs import MOTIF_STYLES
 from .parameters import FACE_VALUES, OPPOSITE_FACES, PIP_OFFSET, PIP_OPENING_DIAMETER, PIPS
 
@@ -38,7 +38,7 @@ def validate_mark_style(mark_style: str) -> None:
 
 def _cut_counts(
     body: cq.Shape, mark_style: str, depth: float,
-    surface_at: Callable[[str, float, float], float],
+    surface_at: Callable[[str, float, float], cq.Plane],
     *, pitch: float, radius: float | None = None,
 ) -> cq.Shape:
     validate_definition()
@@ -50,10 +50,9 @@ def _cut_counts(
             u, v = x * pitch, y * pitch
             surface = surface_at(face, u, v)
             if mark_style == "pips":
-                cutter = pip_cutter(face, u, v, depth, surface=surface, radius=radius)
+                cutter = pip_cutter(surface, depth, radius=radius)
             else:
-                cutter = motif_cutter(face, u, v, MOTIF_STYLES[mark_style], depth,
-                                      surface=surface)
+                cutter = motif_cutter(face, surface, MOTIF_STYLES[mark_style], depth)
             body = body.cut(cutter)
     return body
 
@@ -63,7 +62,7 @@ def cut_pips(
     radius: float, depth: float,
 ) -> cq.Shape:
     """Fixed flat-face size comparison, using each trial's own dimensions."""
-    return _cut_counts(body, "pips", depth, lambda face, u, v: size / 2,
+    return _cut_counts(body, "pips", depth, lambda face, u, v: face_plane(face, u, v, size / 2),
                        pitch=pitch, radius=radius)
 
 
@@ -75,6 +74,6 @@ def finish_die(
 ) -> cq.Shape:
     return _cut_counts(
         body, mark_style, intensity_depth(intensity),
-        lambda face, u, v: count_surface_distance(spec, face, u, v),
+        lambda face, u, v: count_surface_plane(spec, face, u, v),
         pitch=PIP_OFFSET,
     )

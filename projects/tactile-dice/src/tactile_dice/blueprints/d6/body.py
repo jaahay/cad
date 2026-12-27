@@ -22,6 +22,8 @@ from .geometry import (
     apply_nested_steps,
     faceted_cube,
     face_point,
+    face_normal,
+    face_plane,
     crowned_cube,
     rounded_cube,
 )
@@ -205,24 +207,26 @@ def resolve_body_spec(body_name: str) -> BodySpec:
     return parse_custom_body_slug(body_name)
 
 
-def count_surface_distance(spec: BodySpec, face: str, u: float, v: float) -> float:
-    """Outward axial surface at a legal count center, before any count cuts.
+def count_surface_plane(spec: BodySpec, face: str, u: float, v: float) -> cq.Plane:
+    """Tangent frame on the unmarked surface at a legal count center.
 
-    All count centers lie within the flat/crowned count-bearing region and
-    inside the inner nested panel, clear of the corner and edge treatments.
-    This is a center reference; the surface can curve over the mark footprint.
+    The count centers are inside the flat/crowned count-bearing region and
+    the inner nested panel, clear of edge and corner treatments. Compute
+    spherical and cylindrical normals from the same crown profiles used
+    by the body construction.
     """
     if spec.face == "nested":
-        return HALF - NESTED_INNER_DEPTH
+        return face_plane(face, u, v, HALF - NESTED_INNER_DEPTH)
     if spec.base in _CROWN_PROFILES:
         _, radius, cylindrical = _CROWN_PROFILES[spec.base]
-        radial_sq = u * u + v * v
+        radial = cq.Vector(*face_point(face, u, v, 0.0))
         if cylindrical:
-            tangent = face_point(face, u, v, 0.0)
-            axis = CROWN_CYLINDER_AXES[face[-1]]
-            radial_sq -= sum(a * b for a, b in zip(tangent, axis)) ** 2
-        return HALF - (radius - sqrt(radius * radius - radial_sq))
-    return HALF
+            axis = cq.Vector(*CROWN_CYLINDER_AXES[face[-1]])
+            radial = radial - axis.multiply(radial.dot(axis))
+        axial = sqrt(radius * radius - radial.dot(radial))
+        normal = radial + cq.Vector(*face_normal(face)).multiply(axial)
+        return face_plane(face, u, v, HALF - radius + axial, normal)
+    return face_plane(face, u, v, HALF)
 
 
 def build_body_spec(spec: BodySpec) -> cq.Shape:
