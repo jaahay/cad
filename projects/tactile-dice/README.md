@@ -69,7 +69,7 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 - **Edge treatment** — Plain, Channels, Wide Channels, Scallops, Ribs, or Soft Ridges.
 - **Corner treatment** — Plain or Pockets.
 - **Face treatment** — Plain or Nested Steps.
-- **Number style** — Recessed pips, Bubbles, Buttons, Paws, plus raised or recessed motifs from the list below.
+- **Number style** — Recessed pips, Paws, and other recessed motifs from the list below.
 - **Tactile intensity** — Gentle, Standard, or Bold.
 
 The CAD-facing dimensions behind those choices stay internal. For example, users choose **Channels**, not a groove width in millimeters. Compatibility is likewise handled by the grammar: **Pockets** are hidden for the very round Mochi and Spherocube bases because they would add little useful geometry, and **Nested Steps** are hidden there because the current panel proportions would shrink the nominal 24 mm envelope.
@@ -98,7 +98,6 @@ Painting is optional and should stay similarly low-friction. For the next produc
 
 - **Unpainted** — the control; judge the print as-produced.
 - **Recessed paint fill** — dab acrylic paint into recessed pips/grooves and wipe the surrounding face clean.
-- **Raised-detail accent** — lightly dry-brush or otherwise accent paws, bubbles, terraces, or other raised features.
 
 No primer/full-body sanding pipeline is assumed. Future CAD should prefer clean support removal, printable surfaces, and features that can accept selective paint without depending on hand finishing.
 
@@ -183,21 +182,19 @@ Experimental edge treatments are independent of the base character:
 - **Soft Ridges** — two shallow channels with a low untouched strip between them.
 
 Only bases with enough surface area for the treatment expose it. The deepest
-rounding rules out some choices; no added edge features intrude on the nominal
+rounding rules out some choices, and the current Faceted bevel does not support Scallops; no added edge features intrude on the nominal
 count locations or the central edge-down support contact. Physical handling and
 printing remain the decisive tests. Raw radii, groove depths, pocket dimensions, and panel depths are deliberately not user-facing controls.
 
 Number styles:
 
 - **Recessed pips** — classic dice
-- **Bubbles** — smooth raised bumps
-- **Buttons** — broad flat bumps
-- **Paws** — chunky raised paw prints
-- **Hearts** — a rounded heart outline, raised or recessed
-- **Flowers** — five rounded petals in one continuous mark, raised or recessed
-- **Stars** — five rounded tips, raised or recessed
-- **Beans** — one smooth kidney-shaped outline, raised or recessed
-- **Shells** — a simple scallop-shell outline without separate ridges, raised or recessed
+- **Paws** — broad paw-print impressions with integrated toes
+- **Hearts** — a rounded heart outline
+- **Flowers** — five rounded petals in one continuous mark
+- **Stars** — five rounded tips
+- **Beans** — one smooth kidney-shaped outline
+- **Shells** — a simple scallop-shell outline without separate ridges
 - **Reeds** — softly rounded bamboo-like stems
 - **Leaves** — simple tapered leaf silhouettes
 - **Droplets** — rounded teardrops
@@ -214,21 +211,23 @@ Number styles:
 - **Music notes, Chess knights, Controllers, Paper planes, Cameras, Books, Guitars and Skateboards** — familiar interests and objects
 - **Compass arrows, Hourglasses, Shields and Crystals** — restrained graphic silhouettes
 
-All of these motif outlines are available raised or recessed. They are solid, continuous
+All count marks are recessed. The motif outlines are solid, continuous
 profiles without internal decorative holes or tiny disconnected islands.
 
 The motif options are prototype hypotheses, not validated physical designs. For a
 small comparison, export only a few individual handoffs on the same body and
-intensity (for example classic pips, raised star, raised bean, and raised shell).
+intensity (for example classic pips, stars, beans, and shells).
 Use the same print settings and compare count recognition, feel, finish and support
-removal before committing to a preferred motif or relief treatment. The complete
+removal before committing to a preferred motif or intensity. The complete
 number-style batch is available when a larger comparison is useful.
 
 Tactile intensity:
 
-- **Gentle** — low-profile tactile marks
-- **Standard** — the familiar default feel
-- **Bold** — extra-pronounced tactile marks
+- **Gentle** — shallow, subtle impressions (0.65 mm)
+- **Standard** — familiar default feel (0.90 mm)
+- **Bold** — deep, pronounced impressions (1.15 mm)
+
+Depth is measured inward along the local surface normal at each count center, including crowns and nested panels. Motif cutters follow the local tangent plane, preserving their outlines and face-local orientation. The pip opening in that tangent plane stays 3.75 mm at every level; the actual opening on a curved face can vary slightly. A flat motif floor still differs slightly from the curved surface: across a 3.75 mm circular footprint the crown sag is at most 0.028 mm on the current crowned faces. These are design targets pending physical print comparison.
 
 Every design keeps the same d6 rules:
 

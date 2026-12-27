@@ -4,7 +4,7 @@ import random
 import pytest
 
 from tactile_dice.blueprints.d6.body import PRESET_SPECS, public_body_specs, resolve_body_spec
-from tactile_dice.blueprints.d6.design import DesignSpec, INTENSITY_SCALES
+from tactile_dice.blueprints.d6.design import DesignSpec, INTENSITY_DEPTHS
 from tactile_dice.blueprints.d6.die import MARK_STYLES
 from tactile_dice.blueprints.d6.variations import (
     TRAITS, available_traits, resolve_trait, variation_specs,
@@ -22,9 +22,9 @@ from tactile_dice.handoff import (
 
 
 BASELINE = DesignRef(
-    spec=DesignSpec("mochi-soft", "bubbles", "standard"),
+    spec=DesignSpec("mochi-soft", "hearts", "standard"),
     shape_label="Mochi",
-    number_label="Bubbles",
+    number_label="Hearts",
     intensity_label="Standard",
 )
 
@@ -70,7 +70,7 @@ def assert_one_trait_variation(baseline, trait, available):
 )
 def test_body_variations_preserve_marks_and_intensity(body):
     # Compatibility depends only on body traits, not the mark catalogue.
-    baseline = DesignSpec(body, "recessed-hearts", "bold")
+    baseline = DesignSpec(body, "hearts", "bold")
     available = available_traits(baseline)
     for trait in TRAITS:
         assert_one_trait_variation(baseline, trait, available)
@@ -89,11 +89,11 @@ def test_number_variations_offer_every_other_style(style):
     assert all(v.body == baseline.body and v.intensity == baseline.intensity for v in variants)
 
 
-@pytest.mark.parametrize("intensity", INTENSITY_SCALES)
+@pytest.mark.parametrize("intensity", INTENSITY_DEPTHS)
 def test_intensity_variations_preserve_body_and_marks(intensity):
     baseline = DesignSpec("custom--faceted--channels--pockets--nested", "bunny-faces", intensity)
     assert_one_trait_variation(baseline, "intensity", available_traits(baseline))
-    assert {v.intensity for v in variation_specs(baseline, "intensity")} == set(INTENSITY_SCALES)
+    assert {v.intensity for v in variation_specs(baseline, "intensity")} == set(INTENSITY_DEPTHS)
 
 
 def test_availability_preserves_other_traits_and_uses_all_safe_alternatives():
@@ -113,7 +113,7 @@ def test_availability_preserves_other_traits_and_uses_all_safe_alternatives():
 
 def test_surprise_trait_can_be_reproduced_and_only_selects_available_traits() -> None:
     for body in (BASELINE.spec.body, "custom--balanced--channels--pockets--nested"):
-        baseline = DesignSpec(body, "bubbles")
+        baseline = DesignSpec(body, "hearts")
         first = resolve_trait(baseline, "surprise", random.Random(27))
         second = resolve_trait(baseline, "surprise", random.Random(27))
         assert first == second
@@ -127,7 +127,7 @@ def test_single_handoff_manifest_records_intensity_and_is_neutral(tmp_path) -> N
 
     assert payload["format"] == HANDOFF_FORMAT
     assert payload["design"]["body"] == "mochi-soft"
-    assert payload["design"]["number_style"] == "bubbles"
+    assert payload["design"]["number_style"] == "hearts"
     assert payload["design"]["intensity"] == "standard"
     assert payload["files"] == {
         "stl": "stl/die.stl",
@@ -148,7 +148,6 @@ def test_single_handoff_manifest_records_intensity_and_is_neutral(tmp_path) -> N
     assert post["painting"]["recommended_experiments"] == [
         "unpainted",
         "recessed-paint-fill",
-        "raised-detail-accent",
     ]
     assert payload["manufacturing"]["slicer_project_generated"] is False
     assert ".3mf" not in manifest_path.read_text(encoding="utf-8")

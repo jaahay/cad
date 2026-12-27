@@ -6,7 +6,7 @@ from dataclasses import replace
 import random
 
 from .body import public_body_specs, resolve_body_spec
-from .design import DesignSpec, INTENSITY_SCALES
+from .design import DesignSpec, INTENSITY_DEPTHS
 from .die import MARK_STYLES
 
 
@@ -26,7 +26,7 @@ def _variants(baseline: DesignSpec, trait: str) -> tuple[DesignSpec, ...]:
     body = resolve_body_spec(baseline.body)
     if baseline.number_style not in MARK_STYLES:
         raise ValueError(f"unknown baseline number style: {baseline.number_style}")
-    if baseline.intensity not in INTENSITY_SCALES:
+    if baseline.intensity not in INTENSITY_DEPTHS:
         raise ValueError(f"unknown baseline intensity: {baseline.intensity}")
 
     if trait in BODY_TRAITS:
@@ -47,7 +47,7 @@ def _variants(baseline: DesignSpec, trait: str) -> tuple[DesignSpec, ...]:
     if trait == "intensity":
         return tuple(
             replace(baseline, intensity=intensity)
-            for intensity in INTENSITY_SCALES if intensity != baseline.intensity
+            for intensity in INTENSITY_DEPTHS if intensity != baseline.intensity
         )
     raise ValueError(f"unknown prototype-batch trait: {trait}")
 

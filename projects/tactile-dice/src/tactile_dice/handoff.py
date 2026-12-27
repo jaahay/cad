@@ -91,7 +91,6 @@ def write_handoff_manifest(output: Path, design: DesignRef) -> Path:
                     "recommended_experiments": [
                         "unpainted",
                         "recessed-paint-fill",
-                        "raised-detail-accent",
                     ],
                 },
             },

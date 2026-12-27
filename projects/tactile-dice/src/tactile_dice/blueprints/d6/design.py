@@ -5,10 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 
-INTENSITY_SCALES = {
-    "gentle": 0.85,
-    "standard": 1.0,
-    "bold": 1.30,
+INTENSITY_DEPTHS = {
+    "gentle": 0.65,
+    "standard": 0.90,
+    "bold": 1.15,
 }
 
 
@@ -33,13 +33,13 @@ class DesignSpec:
 
 
 def validate_intensity(intensity: str) -> None:
-    if intensity not in INTENSITY_SCALES:
+    if intensity not in INTENSITY_DEPTHS:
         raise ValueError(
             f"Unknown tactile intensity {intensity!r}; "
-            f"choose from: {', '.join(INTENSITY_SCALES)}"
+            f"choose from: {', '.join(INTENSITY_DEPTHS)}"
         )
 
 
-def intensity_scale(intensity: str) -> float:
+def intensity_depth(intensity: str) -> float:
     validate_intensity(intensity)
-    return INTENSITY_SCALES[intensity]
+    return INTENSITY_DEPTHS[intensity]

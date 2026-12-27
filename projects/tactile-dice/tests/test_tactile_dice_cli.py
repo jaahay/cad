@@ -36,6 +36,10 @@ def test_cli_lists_friendly_choices_and_script_ids() -> None:
     assert "[id: mochi-soft]" in result.stdout
     assert "Number styles:" in result.stdout
     assert "Paws" in result.stdout
+    assert "[id: hearts]" in result.stdout
+    assert "[id: recessed-hearts]" not in result.stdout
+    assert "[id: bubbles]" not in result.stdout
+    assert "[id: buttons]" not in result.stdout
     assert "Tactile intensity:" in result.stdout
     assert "Gentle" in result.stdout
     assert "[id: bold]" in result.stdout
