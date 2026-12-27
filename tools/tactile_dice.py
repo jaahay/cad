@@ -28,7 +28,7 @@ WORKFLOW_OPTIONS = (
 
 BODY_SOURCE_OPTIONS = (
     ("preset", "Start from a preset", "Pick one of the familiar named bodies."),
-    ("custom", "Build your own", "Compose base, edge, corner, and face traits."),
+    ("custom", "Build your own", "Compose base, edge, corner, face and texture traits."),
 )
 
 BATCH_TRAIT_OPTIONS = (
@@ -36,6 +36,7 @@ BATCH_TRAIT_OPTIONS = (
     ("edge", "Edge treatment", "Compare edge treatments."),
     ("corner", "Corner treatment", "Compare corner treatments."),
     ("face", "Face treatment", "Compare face treatments."),
+    ("texture", "Surface texture", "Compare surface textures."),
     ("numbers", "Number style", "Keep the other traits fixed and compare number styles."),
     ("intensity", "Tactile intensity", "Compare Gentle, Standard, and Bold."),
     ("surprise", "Surprise one trait", "Pick one trait for us to explore."),
@@ -95,6 +96,7 @@ def print_options(module) -> None:
         ("Edge treatment", module.edge_options()),
         ("Corner treatment", module.corner_options()),
         ("Face treatment", module.face_options()),
+        ("Surface texture", module.texture_options()),
     ):
         print(f"  {heading}:")
         for slug, label, description in options:
@@ -192,12 +194,13 @@ def choose(
 
 def choose_custom_body(module) -> str | None:
     """Interactively compose one public body specification."""
-    steps = ("base", "edge", "corner", "face")
+    steps = ("base", "edge", "corner", "face", "texture")
     titles = {
         "base": "Choose a base character",
         "edge": "Choose an edge treatment",
         "corner": "Choose a corner treatment",
         "face": "Choose a face treatment",
+        "texture": "Choose a surface texture",
     }
     selected: dict[str, str] = {}
     index = 0
@@ -210,6 +213,11 @@ def choose_custom_body(module) -> str | None:
             options = tuple(module.edge_options(selected["base"]))
         elif trait == "corner":
             options = tuple(module.corner_options(selected["base"]))
+        elif trait == "texture":
+            options = module.texture_options(**selected)
+            if len(options) == 1:
+                selected[trait] = "plain"
+                break
         elif trait == "face":
             options = tuple(module.face_options(selected["base"], selected["edge"]))
         else:
@@ -233,7 +241,7 @@ def choose_custom_body(module) -> str | None:
         selected["base"],
         selected["edge"],
         selected["corner"],
-        selected["face"],
+        selected["face"], selected["texture"],
     )
 
 
@@ -700,6 +708,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base", help="Build-your-own base-character id")
     parser.add_argument("--edge", help="Build-your-own edge-treatment id")
     parser.add_argument("--corner", help="Build-your-own corner-treatment id")
+    parser.add_argument("--texture", help="Build-your-own surface texture id")
     parser.add_argument("--face", help="Build-your-own face-treatment id")
     parser.add_argument("--numbers", help="Number-style id to use")
     parser.add_argument("--intensity", help="Tactile-intensity id to use")
@@ -741,7 +750,7 @@ def main(argv: list[str] | None = None) -> int:
     face_names = {slug for slug, _, _ in module.face_options()}
     number_names = {slug for slug, _, _ in number_styles}
     intensity_names = {slug for slug, _, _ in intensities}
-    custom_args = (args.base, args.edge, args.corner, args.face)
+    custom_args = (args.base, args.edge, args.corner, args.face, args.texture)
     uses_custom_body = any(value is not None for value in custom_args)
 
     if args.list:
@@ -761,7 +770,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.body and uses_custom_body:
-        parser.error("--body cannot be combined with --base/--edge/--corner/--face")
+        parser.error("--body cannot be combined with --base/--edge/--corner/--face/--texture")
     if args.body and not module.is_body_name(args.body):
         parser.error(
             f"unknown body {args.body!r}; choose a named preset or valid custom body"
@@ -806,6 +815,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.edge or "plain",
                 args.corner or "plain",
                 args.face or "plain",
+                args.texture or "plain",
             )
         except ValueError as exc:
             parser.error(str(exc))

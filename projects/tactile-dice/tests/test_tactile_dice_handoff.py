@@ -103,7 +103,7 @@ def test_availability_preserves_other_traits_and_uses_all_safe_alternatives():
     assert len(variation_specs(mochi, "edge")) == 6
 
     decorated = DesignSpec("custom--balanced--channels--pockets--nested", "paws")
-    assert available_traits(decorated) == TRAITS
+    assert available_traits(decorated) == tuple(t for t in TRAITS if t != "texture")
     assert tuple(v.body for v in variation_specs(decorated, "base")) == (
         decorated.body, "custom--faceted--channels--pockets--nested",
     )

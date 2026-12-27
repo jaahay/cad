@@ -40,3 +40,42 @@ def decorate_face(body, face):
     else:
         raise ValueError(face)
     return cut_faces(body, tool)
+
+
+def _strip(texture):
+    """A repeatable 13 x 1.6 mm band. Keep all relief below the face."""
+    def slot(x, y, length, width, depth, angle=0):
+        return (cq.Workplane("XY", origin=(x, y, -depth))
+                .slot2D(length, width, angle).extrude(depth + 0.5).val())
+
+    if texture == "satin":
+        return [slot(0, y, 13, 0.44, 0.16) for y in (-0.41, 0.41)]
+    if texture == "ripples":
+        points = [(i * 1.55, 0.37 * (-1)**i) for i in range(-4, 5)]
+        return [(cq.Workplane("XY", origin=(0, 0, -0.28))
+                 .spline(points).line(0, 0.55)
+                 .spline([(x, y + 0.55) for x, y in reversed(points[:-1])],
+                         includeCurrent=True).close().extrude(0.8).val()
+                 .translate((0, -0.275, 0)))]
+    if texture == "woven":
+        return [slot(i * 1.52, 0, 1.48, 0.64, 0.30, 48 * (-1)**i)
+                for i in range(-4, 5)]
+    if texture == "grain":
+        return [slot(i * 1.15, 0.28 * (-1)**i, 0.85, 0.5, 0.22, (i * 73) % 180)
+                for i in range(-5, 6)]
+    if texture == "fluted":
+        return [slot(i * 1.4, 0, 1.54, 0.74, 0.34, 90) for i in range(-4, 5)]
+    if texture == "hammered":
+        return [cq.Workplane("XY").sphere(1.15).val().translate((i * 1.74, 0, 0.85))
+                for i in range(-3, 4)]
+    raise ValueError(texture)
+
+
+def apply_texture(body, texture, inset):
+    # Repeat the same band on all four sides, clear of both the 6.75 mm
+    # inner panel boundary and the outer land that supports a face-down die.
+    strip = cq.Compound.makeCompound(_strip(texture)).translate((0, 7.75, -inset))
+    cutter = cq.Compound.makeCompound([
+        strip.rotate((0, 0, 0), (0, 0, 1), angle) for angle in range(0, 360, 90)
+    ])
+    return cut_faces(body, cutter)

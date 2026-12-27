@@ -69,6 +69,7 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 - **Edge treatment** — Plain, Channels, Wide Channels, Scallops, Ribs, or Soft Ridges.
 - **Corner treatment** — Plain or Pockets.
 - **Face treatment** — Plain, Nested Steps, Recessed Frame, Cushioned Panel, Contour Frame or Beveled Panel. On Balanced and Faceted, use `--face frame`, `cushioned`, `contour` or `beveled` with plain, scalloped or ribbed edges. The panel centers remain flat for the marks. The cushioned profile rounds the transition, while the bevel uses an angular slope.
+- **Surface texture** — Plain, Satin, Ripples, Woven, Grain, Fluted or Hammered. Use `./dice --base balanced --texture woven --numbers paws --handoff` or `--batch texture` on an untextured baseline. The four shallow bands around each count field fit Plain and Nested Steps on Balanced and Faceted with plain, scalloped or ribbed edges. Other frames and perimeter channels occupy that space. Satin uses fine engraved lines. Woven uses alternating diagonal impressions. Fine details may soften on a 0.4 mm nozzle.
 - **Number style** — Recessed pips, Paws, and other recessed motifs from the list below.
 - **Tactile intensity** — Gentle, Standard, or Bold.
 
@@ -109,6 +110,7 @@ Choose a baseline die from a preset or build your own, then choose exactly one t
 - **Edge treatment** — compare compatible grooves, scoops and ridges.
 - **Corner treatment** — compare Plain and Pockets.
 - **Face treatment** — compare compatible panels and frames.
+- **Surface texture** — Plain, Satin, Ripples, Woven, Grain, Fluted or Hammered. Use `./dice --base balanced --texture woven --numbers paws --handoff` or `--batch texture` on an untextured baseline. The four shallow bands around each count field fit Plain and Nested Steps on Balanced and Faceted with plain, scalloped or ribbed edges. Other frames and perimeter channels occupy that space. Satin uses fine engraved lines. Woven uses alternating diagonal impressions. Fine details may soften on a 0.4 mm nozzle.
 - **Number style** — compare all number styles (a large batch; use individual handoffs for a smaller trial).
 - **Tactile intensity** — compare Gentle, Standard, and Bold.
 - **Surprise one trait** — pick one of the available traits to explore.
