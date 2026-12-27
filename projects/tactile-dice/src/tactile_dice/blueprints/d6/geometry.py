@@ -36,8 +36,39 @@ def rounded_cube(radius: float, *, size: float = SIZE) -> cq.Shape:
     return wp_solid(cq.Workplane("XY").box(size, size, size).edges().fillet(radius))
 
 
-def chamfered_cube(chamfer: float) -> cq.Shape:
-    return wp_solid(cq.Workplane("XY").box(SIZE, SIZE, SIZE).edges().chamfer(chamfer))
+def faceted_cube(bevel: float = 2.4, rise: float = 0.4) -> cq.Shape:
+    """A crisp bevel-like outline with convex edge bands rather than flats.
+
+    The circular arcs bow outward by rise at the midpoint of each former
+    chamfer. Intersect three orthogonal copies of the profile, then use a
+    rounded cube to soften the triple intersections at the eight corners.
+    The flat counting faces remain; there is no diagonal planar resting face.
+    """
+    h = HALF
+    land = h - bevel
+    diagonal = (h + land) / 2 + rise / 2**0.5
+    profile = wp_solid(
+        cq.Workplane("XY")
+        .moveTo(-land, -h)
+        .lineTo(land, -h)
+        .threePointArc((diagonal, -diagonal), (h, -land))
+        .lineTo(h, land)
+        .threePointArc((diagonal, diagonal), (land, h))
+        .lineTo(-land, h)
+        .threePointArc((-diagonal, diagonal), (-h, land))
+        .lineTo(-h, -land)
+        .threePointArc((-diagonal, -diagonal), (-land, -h))
+        .close()
+        .extrude(HALF + 1.0, both=True)
+    )
+    body = rounded_cube(bevel + 0.3)
+    for tool in (
+        profile,
+        profile.rotate((0, 0, 0), (1, 0, 0), 90),
+        profile.rotate((0, 0, 0), (0, 1, 0), 90),
+    ):
+        body = body.intersect(tool)
+    return body
 
 
 def box_shape(x: float, y: float, z: float, translation=(0, 0, 0)) -> cq.Shape:
@@ -170,7 +201,10 @@ def apply_edge_ribs(body: cq.Shape) -> cq.Shape:
 
 def apply_corner_pockets(body: cq.Shape) -> cq.Shape:
     radius = 3.1
-    center = HALF + 1.15
+    # The old center at HALF + 1.15 missed Balanced entirely. A shallow
+    # intersection at all eight corners removes material without touching
+    # the midpoint of any physical edge or the count-bearing face centers.
+    center = HALF + 0.1
     for sx in (-1, 1):
         for sy in (-1, 1):
             for sz in (-1, 1):

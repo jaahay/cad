@@ -135,6 +135,32 @@ def test_corner_pockets_preset_is_the_balanced_composition() -> None:
     assert preset.Volume() == pytest.approx(composed.Volume(), rel=1e-10)
 
 
+@pytest.mark.parametrize("base", ("balanced", "faceted"))
+def test_corner_pockets_remove_material_at_all_eight_corners(base: str) -> None:
+    plain = build_body(make_custom_body_slug(base)).Solids()[0]
+    pocketed = build_body(make_custom_body_slug(base, corner="pockets")).Solids()[0]
+    assert pocketed.Volume() < plain.Volume() - 1.0
+    for sx, sy, sz in product((-1, 1), repeat=3):
+        outer = (sx * 10.5, sy * 10.5, sz * 10.5)
+        inner = (sx * 9.9, sy * 9.9, sz * 9.9)
+        assert plain.isInside(outer, 1e-6)
+        assert not pocketed.isInside(outer, 1e-6)
+        assert pocketed.isInside(inner, 1e-6)
+
+
+def test_faceted_edge_crest_is_unstable_in_both_tipping_directions() -> None:
+    body = build_body("facet")
+    heights = {
+        angle: body.rotate((0, 0, 0), (1, 0, 0), angle).BoundingBox().zmax
+        for angle in (40, 45, 50)
+    }
+    # Original chamfer support height plus the 0.4 mm outward arc rise.
+    assert heights[45] == pytest.approx((24.0 - 2.4) / 2**0.5 + 0.4, abs=0.01)
+    for angle in (40, 50):
+        assert heights[angle] < heights[45] - 0.03
+    assert heights[40] == pytest.approx(heights[50], abs=0.01)
+
+
 def test_public_body_grammar_is_bounded_and_meaningful() -> None:
     specs = public_custom_body_specs()
     assert len(specs) == 68
