@@ -1,32 +1,17 @@
-"""Shared d6 semantics and tactile count finishing."""
+"""Shared d6 semantics and recessed count finishing."""
+
+from collections.abc import Callable
 
 import cadquery as cq
 
-from .design import intensity_scale, validate_intensity
-from .geometry import (
-    bubble_sphere,
-    button_cylinder,
-    motif_mark,
-    paw_mark,
-    pip_sphere,
-)
+from .body import BodySpec, count_surface_distance
+from .design import intensity_depth
+from .geometry import motif_cutter, pip_cutter, pip_radius
 from .motifs import MOTIF_STYLES
-from .parameters import (
-    BUBBLE_HEIGHT,
-    BUTTON_HEIGHT,
-    FACE_VALUES,
-    OPPOSITE_FACES,
-    PAW_PAD_HEIGHT,
-    PAW_TOE_HEIGHT,
-    PIP_DEPTH,
-    PIP_OFFSET,
-    PIP_SPHERE_RADIUS,
-    SIZE,
-    PIPS,
-)
+from .parameters import FACE_VALUES, OPPOSITE_FACES, PIP_OFFSET, PIP_OPENING_DIAMETER, PIPS
 
 
-MARK_STYLES = ("pips", "bubbles", "buttons", "paws", *MOTIF_STYLES)
+MARK_STYLES = ("pips", *MOTIF_STYLES)
 
 
 def validate_definition() -> None:
@@ -51,78 +36,45 @@ def validate_mark_style(mark_style: str) -> None:
         )
 
 
-def cut_pips(
-    body: cq.Shape, *, size: float = SIZE, pitch: float = PIP_OFFSET,
-    radius: float = PIP_SPHERE_RADIUS, depth: float = PIP_DEPTH,
+def _cut_counts(
+    body: cq.Shape, mark_style: str, depth: float,
+    surface_at: Callable[[str, float, float], float],
+    *, pitch: float, radius: float | None = None,
 ) -> cq.Shape:
     validate_definition()
+    validate_mark_style(mark_style)
+    if mark_style == "pips" and radius is None:
+        radius = pip_radius(depth, PIP_OPENING_DIAMETER)
     for face, value in FACE_VALUES.items():
         for x, y in PIPS[value]:
-            body = body.cut(pip_sphere(
-                face, x * pitch, y * pitch, depth, size=size, radius=radius,
-            ))
+            u, v = x * pitch, y * pitch
+            surface = surface_at(face, u, v)
+            if mark_style == "pips":
+                cutter = pip_cutter(face, u, v, depth, surface=surface, radius=radius)
+            else:
+                cutter = motif_cutter(face, u, v, MOTIF_STYLES[mark_style], depth,
+                                      surface=surface)
+            body = body.cut(cutter)
     return body
 
 
-def _add_face_marks(
-    body: cq.Shape,
-    face: str,
-    value: int,
-    mark_style: str,
-    tactile_scale: float,
+def cut_pips(
+    body: cq.Shape, *, size: float, pitch: float,
+    radius: float, depth: float,
 ) -> cq.Shape:
-    for horizontal, vertical in PIPS[value]:
-        u = horizontal * PIP_OFFSET
-        v = vertical * PIP_OFFSET
-
-        if mark_style == "bubbles":
-            body = body.fuse(
-                bubble_sphere(face, u, v, BUBBLE_HEIGHT * tactile_scale)
-            )
-        elif mark_style == "buttons":
-            body = body.fuse(
-                button_cylinder(face, u, v, BUTTON_HEIGHT * tactile_scale)
-            )
-        elif mark_style == "paws":
-            body = body.fuse(
-                paw_mark(
-                    face,
-                    u,
-                    v,
-                    PAW_PAD_HEIGHT * tactile_scale,
-                    PAW_TOE_HEIGHT * tactile_scale,
-                )
-            )
-        elif mark_style in MOTIF_STYLES:
-            motif, recessed = MOTIF_STYLES[mark_style]
-
-            relief = (
-                PIP_DEPTH if recessed else BUTTON_HEIGHT
-            ) * tactile_scale
-
-            mark = motif_mark(
-                face, u, v, motif, relief, recessed
-            )
-
-            body = body.cut(mark) if recessed else body.fuse(mark)
-        else:
-            raise AssertionError(mark_style)
-
-    return body
+    """Fixed flat-face size comparison, using each trial's own dimensions."""
+    return _cut_counts(body, "pips", depth, lambda face, u, v: size / 2,
+                       pitch=pitch, radius=radius)
 
 
 def finish_die(
     body: cq.Shape,
+    spec: BodySpec,
     mark_style: str = "pips",
     intensity: str = "standard",
 ) -> cq.Shape:
-    validate_mark_style(mark_style)
-    validate_intensity(intensity)
-    scale = intensity_scale(intensity)
-    if mark_style == "pips":
-        return cut_pips(body, depth=PIP_DEPTH * scale)
-    validate_definition()
-
-    for face, value in FACE_VALUES.items():
-        body = _add_face_marks(body, face, value, mark_style, scale)
-    return body
+    return _cut_counts(
+        body, mark_style, intensity_depth(intensity),
+        lambda face, u, v: count_surface_distance(spec, face, u, v),
+        pitch=PIP_OFFSET,
+    )

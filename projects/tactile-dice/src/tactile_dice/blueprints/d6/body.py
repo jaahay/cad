@@ -8,20 +8,24 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import product
+from math import sqrt
 from functools import partial
 
 import cadquery as cq
 
 from .geometry import (
+    CROWN_CYLINDER_AXES,
     apply_corner_pockets,
     apply_edge_channels,
     apply_edge_ribs,
     apply_edge_scallops,
     apply_nested_steps,
     faceted_cube,
+    face_point,
     crowned_cube,
     rounded_cube,
 )
+from .parameters import HALF, NESTED_INNER_DEPTH
 
 
 BASE_OPTIONS = {
@@ -53,15 +57,21 @@ FACE_OPTIONS = {
     "nested": ("Nested Steps", "Two shallow inset face levels."),
 }
 
+# Share crown geometry between body construction and count-center placement.
+_CROWN_PROFILES = {
+    "pillow": (4.2, 100.0, False),
+    "pebble": (6.6, 88.0, False),
+    "barrel": (2.8, 65.0, True),
+}
+
 # Hidden implementation profiles. These are intentionally not CLI controls.
 _BASE_BUILDERS = {
     "balanced": partial(rounded_cube, 3.0),
     "mochi": partial(rounded_cube, 3.8),
     "spherocube": partial(rounded_cube, 5.8),
     "faceted": faceted_cube,
-    "pillow": partial(crowned_cube, 4.2, 100.0),
-    "pebble": partial(crowned_cube, 6.6, 88.0),
-    "barrel": partial(crowned_cube, 2.8, 65.0, cylindrical=True),
+    **{base: partial(crowned_cube, edge, radius, cylindrical=cylindrical)
+       for base, (edge, radius, cylindrical) in _CROWN_PROFILES.items()},
 }
 
 _EDGE_BUILDERS = {
@@ -193,6 +203,26 @@ def resolve_body_spec(body_name: str) -> BodySpec:
         validate_body_spec(spec)
         return spec
     return parse_custom_body_slug(body_name)
+
+
+def count_surface_distance(spec: BodySpec, face: str, u: float, v: float) -> float:
+    """Outward axial surface at a legal count center, before any count cuts.
+
+    All count centers lie within the flat/crowned count-bearing region and
+    inside the inner nested panel, clear of the corner and edge treatments.
+    This is a center reference; the surface can curve over the mark footprint.
+    """
+    if spec.face == "nested":
+        return HALF - NESTED_INNER_DEPTH
+    if spec.base in _CROWN_PROFILES:
+        _, radius, cylindrical = _CROWN_PROFILES[spec.base]
+        radial_sq = u * u + v * v
+        if cylindrical:
+            tangent = face_point(face, u, v, 0.0)
+            axis = CROWN_CYLINDER_AXES[face[-1]]
+            radial_sq -= sum(a * b for a, b in zip(tangent, axis)) ** 2
+        return HALF - (radius - sqrt(radius * radius - radial_sq))
+    return HALF
 
 
 def build_body_spec(spec: BodySpec) -> cq.Shape:

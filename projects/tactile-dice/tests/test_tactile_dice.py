@@ -1,13 +1,14 @@
+from functools import lru_cache
 from itertools import product
 
 import pytest
 
-from tactile_dice.blueprints.d6.body import BodySpec, PRESET_SPECS
-from tactile_dice.blueprints.d6.design import INTENSITY_SCALES
-from tactile_dice.blueprints.d6.geometry import face_point, motif_mark
-from tactile_dice.blueprints.d6.motifs import MOTIF_FAMILIES, MOTIF_STYLES
+from tactile_dice.blueprints.d6.body import BodySpec, PRESET_SPECS, count_surface_distance, resolve_body_spec
+from tactile_dice.blueprints.d6.design import INTENSITY_DEPTHS
+from tactile_dice.blueprints.d6.geometry import face_point, motif_cutter, pip_cutter, pip_radius
+from tactile_dice.blueprints.d6.motifs import MOTIF_FAMILIES
 from tactile_dice.blueprints.d6.parameters import (
-    BUTTON_HEIGHT, FACE_VALUES, OPPOSITE_FACES, PIP_DEPTH, PIP_OFFSET, PIPS, SIZE,
+    FACE_VALUES, OPPOSITE_FACES, PIP_OFFSET, PIP_OPENING_DIAMETER, PIPS, SIZE,
 )
 from tactile_dice.manufacturing import (
     build_showcase_print,
@@ -43,22 +44,8 @@ EXPECTED_PRESETS = (
     "nested-steps",
 )
 
-EXPECTED_MARK_STYLES = (
-    "pips", "bubbles", "buttons", "paws",
-    *(style for family, _, _, _, _ in MOTIF_FAMILIES
-      for style in (family, f"recessed-{family}")),
-)
+EXPECTED_MARK_STYLES = ("pips", *(family for family, _, _, _ in MOTIF_FAMILIES))
 
-# Each outline is checked in both relief modes below. Full-die geometry
-# needs one case per motif family rather than a second build of the same
-# outline at every relief setting. Keep both modes for the original motifs.
-REPRESENTATIVE_MARK_STYLES = (
-    *EXPECTED_MARK_STYLES[:8],
-    *(f"recessed-{style}" if index % 2 else style
-      for index, style in enumerate(
-          s for s in EXPECTED_MARK_STYLES[8:] if not s.startswith("recessed-")
-      )),
-)
 
 EXPECTED_INTENSITIES = (
     "gentle",
@@ -94,22 +81,21 @@ def test_project_contract_and_standard_d6_definition() -> None:
         "Corner Pockets",
         "Nested Steps",
     ]
-    assert [label for _, label, _ in mark_options()][:8] == [
-        "Recessed pips", "Bubbles", "Buttons", "Paws",
-        "Hearts", "Recessed hearts", "Flowers", "Recessed flowers",
+    assert [label for _, label, _ in mark_options()][:5] == [
+        "Recessed pips", "Paws", "Hearts", "Flowers", "Stars",
     ]
-    assert EXPECTED_MARK_STYLES[:8] == (
-        "pips", "bubbles", "buttons", "paws",
-        "hearts", "recessed-hearts", "flowers", "recessed-flowers",
-    )
-    assert len({family for family, _, _, _, _ in MOTIF_FAMILIES}) == len(MOTIF_FAMILIES)
-    assert len({motif for _, motif, _, _, _ in MOTIF_FAMILIES}) == len(MOTIF_FAMILIES)
+    assert EXPECTED_MARK_STYLES[:5] == ("pips", "paws", "hearts", "flowers", "stars")
+    assert len(EXPECTED_MARK_STYLES) == 49
+    assert not {"bubbles", "buttons"} & set(EXPECTED_MARK_STYLES)
+    assert not any(style.startswith("recessed-") for style in EXPECTED_MARK_STYLES)
+    assert len({family for family, _, _, _ in MOTIF_FAMILIES}) == len(MOTIF_FAMILIES)
+    assert len({motif for _, motif, _, _ in MOTIF_FAMILIES}) == len(MOTIF_FAMILIES)
     assert [label for _, label, _ in intensity_options()] == [
         "Gentle",
         "Standard",
         "Bold",
     ]
-    assert INTENSITY_SCALES["standard"] == 1.0
+    assert INTENSITY_DEPTHS == {"gentle": 0.65, "standard": 0.90, "bold": 1.15}
     assert set(FACE_VALUES.values()) == set(range(1, 7))
     assert all(FACE_VALUES[a] + FACE_VALUES[b] == 7 for a, b in OPPOSITE_FACES)
     assert all(len(PIPS[value]) == value for value in range(1, 7))
@@ -232,6 +218,48 @@ def test_every_public_body_configuration_is_one_valid_nominal_solid(
         assert body.Volume() < plain.Volume() - 0.5, "Edge treatment removes no meaningful material"
 
 
+@lru_cache(maxsize=None)
+def unmarked_reference(body_name):
+    return build_body(body_name).Solids()[0]
+
+
+def assert_local_count_depths(body_name, die, intensity):
+    spec = resolve_body_spec(body_name)
+    reference = unmarked_reference(body_name)
+    solid = die.Solids()[0]
+    depth = INTENSITY_DEPTHS[intensity]
+    for face, value in FACE_VALUES.items():
+        for x, y in PIPS[value]:
+            u, v = PIP_OFFSET * x, PIP_OFFSET * y
+            surface = count_surface_distance(spec, face, u, v)
+            # Independently check the predicted surface against the CAD solid.
+            assert reference.isInside(face_point(face, u, v, surface - 0.02), 1e-6)
+            assert not reference.isInside(face_point(face, u, v, surface + 0.02), 1e-6)
+            assert not solid.isInside(face_point(face, u, v, surface - depth + 0.02), 1e-6)
+            assert solid.isInside(face_point(face, u, v, surface - depth - 0.02), 1e-6)
+
+
+@pytest.mark.parametrize("intensity", tuple(INTENSITY_DEPTHS))
+def test_pip_opening_is_independent_of_depth(intensity):
+    depth = INTENSITY_DEPTHS[intensity]
+    radius = pip_radius(depth, PIP_OPENING_DIAMETER)
+    cutter = pip_cutter("+Z", 0.0, 0.0, depth, radius=radius).Solids()[0]
+    half_opening = PIP_OPENING_DIAMETER / 2
+    assert cutter.isInside((half_opening - 0.02, 0.0, SIZE / 2), 1e-6)
+    assert not cutter.isInside((half_opening + 0.02, 0.0, SIZE / 2), 1e-6)
+
+
+@pytest.mark.parametrize("style", ("pips", "hearts"))
+def test_intensity_changes_depth_without_adding_material(style):
+    body_name = "nested-steps"
+    volumes = []
+    for intensity in INTENSITY_DEPTHS:
+        die = build_design(body_name, style, intensity)["die"]
+        assert_local_count_depths(body_name, die, intensity)
+        volumes.append(die.Volume())
+    assert build_body(body_name).Volume() > volumes[0] > volumes[1] > volumes[2]
+
+
 @pytest.mark.parametrize("base", ("pillow", "pebble", "barrel"))
 def test_new_silhouette_has_crowned_faces_with_clear_count_bearing_area(base):
     body = build_body(make_custom_body_slug(base)).Solids()[0]
@@ -241,7 +269,7 @@ def test_new_silhouette_has_crowned_faces_with_clear_count_bearing_area(base):
         # contain the deepest part of a gentle recessed count mark.
         assert not body.isInside(face_point(face, PIP_OFFSET, PIP_OFFSET, SIZE / 2 - 0.05), 1e-6)
         assert body.isInside(
-            face_point(face, PIP_OFFSET, PIP_OFFSET, SIZE / 2 - PIP_DEPTH * 0.85 + 0.1),
+            face_point(face, PIP_OFFSET, PIP_OFFSET, SIZE / 2 - INTENSITY_DEPTHS['gentle'] + 0.1),
             1e-6,
         )
 
@@ -250,8 +278,8 @@ def test_new_silhouette_has_crowned_faces_with_clear_count_bearing_area(base):
     ("pillow", "pips", "gentle"),
     ("pillow", "hearts", "bold"),
     ("pebble", "pips", "gentle"),
-    ("pebble", "buttons", "gentle"),
-    ("barrel", "recessed-leaves", "gentle"),
+    ("pebble", "paws", "gentle"),
+    ("barrel", "leaves", "gentle"),
     ("barrel", "bunny-faces", "bold"),
 ))
 def test_new_silhouette_composes_with_counts_and_showcase(base, style, intensity):
@@ -259,20 +287,12 @@ def test_new_silhouette_composes_with_counts_and_showcase(base, style, intensity
     die = build_design(body_name, style, intensity)["die"]
     assert die.isValid()
     assert len(die.Solids()) == 1
-    solid = die.Solids()[0]
-    scale = INTENSITY_SCALES[intensity]
-    recessed = style == "pips" or style.startswith("recessed-")
-    distance = (SIZE / 2 - PIP_DEPTH * scale + 0.10 if recessed
-                else SIZE / 2 + BUTTON_HEIGHT * scale / 2)
-    for face, value in FACE_VALUES.items():
-        for x, y in PIPS[value]:
-            point = face_point(face, PIP_OFFSET * x, PIP_OFFSET * y, distance)
-            assert solid.isInside(point, 1e-6) != recessed, (face, x, y)
+    assert_local_count_depths(body_name, die, intensity)
     # A recessed center mark may shave off the exact tangent point on a
     # crowned face. Nominal body size stays fixed; do not force a false
     # 24.000 mm bounding-box equality on the finished marked die.
     box = die.BoundingBox()
-    assert all(SIZE - 0.2 < length < SIZE + 2.1
+    assert all(SIZE - 0.2 < length <= SIZE + 0.01
                for length in (box.xlen, box.ylen, box.zlen))
     showcase = build_showcase_print(die)
     assert showcase.isValid() and len(showcase.Solids()) == 1
@@ -282,20 +302,13 @@ def test_new_silhouette_composes_with_counts_and_showcase(base, style, intensity
 @pytest.mark.parametrize(("base", "edge", "style"), (
     ("balanced", "wide-channels", "pips"),
     ("pillow", "scallops", "hearts"),
-    ("barrel", "ribs", "recessed-leaves"),
+    ("barrel", "ribs", "leaves"),
     ("faceted", "soft-ridges", "bunny-faces"),
 ))
 def test_experimental_edges_compose_with_count_marks_and_showcase(base, edge, style):
     die = build_design(make_custom_body_slug(base, edge=edge), style, "bold")["die"]
     assert die.isValid() and len(die.Solids()) == 1
-    solid = die.Solids()[0]
-    recessed = style == "pips" or style.startswith("recessed-")
-    distance = (SIZE / 2 - PIP_DEPTH * 1.30 + 0.10 if recessed
-                else SIZE / 2 + BUTTON_HEIGHT * 1.30 / 2)
-    for face, value in FACE_VALUES.items():
-        for x, y in PIPS[value]:
-            assert solid.isInside(face_point(face, x * PIP_OFFSET, y * PIP_OFFSET, distance),
-                                  1e-6) != recessed
+    assert_local_count_depths(make_custom_body_slug(base, edge=edge), die, "bold")
     showcase = build_showcase_print(die)
     assert showcase.isValid() and len(showcase.Solids()) == 1
     assert showcase.BoundingBox().zmin == pytest.approx(0.0, abs=0.01)
@@ -333,9 +346,9 @@ def test_complex_custom_die_accepts_the_breakaway_showcase_handoff() -> None:
 @pytest.mark.parametrize(
     ("spec", "mark_style", "intensity"),
     [(BodySpec(), "pips", "standard"),
-     (BodySpec("faceted", "channels"), "recessed-hearts", "bold"),
+     (BodySpec("faceted", "channels"), "hearts", "bold"),
      (BodySpec("balanced", "plain", "pockets"), "flowers", "gentle"),
-     (BodySpec("faceted", "channels", "pockets", "nested"), "recessed-bunny-faces", "gentle"),
+     (BodySpec("faceted", "channels", "pockets", "nested"), "bunny-faces", "gentle"),
      (BodySpec("spherocube", "channels"), "planets", "bold")],
 )
 def test_custom_design_is_one_valid_nominal_die(
@@ -356,10 +369,8 @@ def test_custom_design_is_one_valid_nominal_die(
     box = die.BoundingBox()
     extents = (box.xlen, box.ylen, box.zlen)
     assert max(extents) - min(extents) < 0.05
-    if mark_style == "pips" or mark_style.startswith("recessed-"):
-        assert all(length == pytest.approx(SIZE, abs=0.01) for length in extents)
-    else:
-        assert all(SIZE < length < SIZE + 2.1 for length in extents)
+    assert all(length == pytest.approx(SIZE, abs=0.01) for length in extents)
+    assert_local_count_depths(body_name, die, intensity)
 
 
 def test_default_d6_is_one_valid_24_mm_die() -> None:
@@ -380,7 +391,7 @@ def test_default_d6_is_one_valid_24_mm_die() -> None:
     ("body_name", "mark_style", "intensity"),
     [(EXPECTED_PRESETS[i % len(EXPECTED_PRESETS)], style,
       EXPECTED_INTENSITIES[i % len(EXPECTED_INTENSITIES)])
-     for i, style in enumerate(REPRESENTATIVE_MARK_STYLES)],
+     for i, style in enumerate(EXPECTED_MARK_STYLES)],
 )
 def test_representative_preset_is_a_valid_single_die(
     body_name: str,
@@ -395,36 +406,8 @@ def test_representative_preset_is_a_valid_single_die(
     extents = (box.xlen, box.ylen, box.zlen)
     assert max(extents) - min(extents) < 0.05
 
-    if mark_style == "pips" or mark_style.startswith("recessed-"):
-        assert all(
-            length == pytest.approx(SIZE, abs=0.01)
-            for length in extents
-        )
-    else:
-        assert all(
-            SIZE < length < SIZE + 2.1
-            for length in extents
-        )
-
-    # A valid solid could still silently omit a mark, e.g. a cutter that
-    # never contacts a shaped face. Probe all 21 actual count positions.
-    if mark_style in MOTIF_STYLES:
-        _, recessed = MOTIF_STYLES[mark_style]
-        scale = INTENSITY_SCALES[intensity]
-        solid = die.Solids()[0]
-        if recessed:
-            unmarked = build_body(body_name).Solids()[0]
-            distance = SIZE / 2 - PIP_DEPTH * scale + 0.10
-        else:
-            distance = SIZE / 2 + BUTTON_HEIGHT * scale / 2
-        for face, value in FACE_VALUES.items():
-            for x, y in PIPS[value]:
-                point = face_point(face, x * PIP_OFFSET, y * PIP_OFFSET, distance)
-                if recessed:
-                    assert unmarked.isInside(point, 1e-6), (face, x, y)
-                    assert not solid.isInside(point, 1e-6), (face, x, y)
-                else:
-                    assert solid.isInside(point, 1e-6), (face, x, y)
+    assert all(length == pytest.approx(SIZE, abs=0.01) for length in extents)
+    assert_local_count_depths(body_name, die, intensity)
 
     showcase = build_showcase_print(die)
     assert showcase.isValid()
@@ -434,10 +417,9 @@ def test_representative_preset_is_a_valid_single_die(
     assert showcase_box.zlen > SIZE
 
 
-@pytest.mark.parametrize("motif", [motif for _, motif, _, _, _ in MOTIF_FAMILIES])
-@pytest.mark.parametrize("recessed", (False, True))
-def test_new_motif_is_one_solid_with_space_between_counts(motif, recessed):
-    mark = motif_mark("+Z", 0.0, 0.0, motif, 0.65, recessed)
+@pytest.mark.parametrize("motif", [motif for _, motif, _, _ in MOTIF_FAMILIES])
+def test_motif_cutter_is_one_solid_with_space_between_counts(motif):
+    mark = motif_cutter("+Z", 0.0, 0.0, motif, 1.15)
     assert mark.isValid()
     assert len(mark.Solids()) == 1
     footprint = mark.BoundingBox()
@@ -460,7 +442,7 @@ def test_showcase_rotation_puts_the_one_two_edge_down() -> None:
     assert opposite_edge[2] > 0.0
 
 
-@pytest.mark.parametrize("mark_style", ("pips", "bubbles", "buttons", "paws", "hearts", "recessed-hearts"))
+@pytest.mark.parametrize("mark_style", ("pips", "paws", "hearts"))
 def test_standard_intensity_remains_the_default_geometry(mark_style: str) -> None:
     default_die = build_design("mochi-soft", mark_style)["die"]
     standard_die = build_design("mochi-soft", mark_style, "standard")["die"]
@@ -493,6 +475,7 @@ def test_resolved_identity_and_catalog_without_cad_builds():
 @pytest.mark.parametrize("parameters", [
     {"body": "facet", "base": "mochi"}, {"base": "mochi", "corner": "pockets"},
     {"size": "30"}, {"intensity": "high"}, {"number_style": "unknown"},
+    {"number_style": "bubbles"}, {"number_style": "buttons"}, {"number_style": "recessed-hearts"},
 ])
 def test_invalid_design_selection(parameters):
     with pytest.raises(ValueError):

@@ -18,7 +18,7 @@ from .blueprints.d6.body import (
     public_body_specs,
     resolve_body_spec,
 )
-from .blueprints.d6.design import DesignSpec, INTENSITY_SCALES, validate_intensity
+from .blueprints.d6.design import DesignSpec, INTENSITY_DEPTHS, validate_intensity
 from .blueprints.d6.die import MARK_STYLES, finish_die, validate_definition
 from .blueprints.d6.motifs import MOTIF_OPTIONS
 
@@ -34,16 +34,13 @@ BODY_OPTIONS = {
 
 MARK_OPTIONS = {
     "pips": ("Recessed pips", "Classic dice."),
-    "bubbles": ("Bubbles", "Smooth raised bumps."),
-    "buttons": ("Buttons", "Broad flat bumps."),
-    "paws": ("Paws", "Chunky raised paw prints."),
     **MOTIF_OPTIONS,
 }
 
 INTENSITY_OPTIONS = {
-    "gentle": ("Gentle", "Low-profile tactile marks."),
+    "gentle": ("Gentle", "Shallow, subtle impressions."),
     "standard": ("Standard", "The familiar default feel."),
-    "bold": ("Bold", "Extra-pronounced tactile marks."),
+    "bold": ("Bold", "Deep, pronounced impressions."),
 }
 
 def blueprints() -> tuple[str, ...]:
@@ -145,7 +142,7 @@ def validate_project() -> None:
         raise ValueError(
             "Tactile Dice number-style metadata must match supported mark styles"
         )
-    if tuple(INTENSITY_OPTIONS) != tuple(INTENSITY_SCALES):
+    if tuple(INTENSITY_OPTIONS) != tuple(INTENSITY_DEPTHS):
         raise ValueError(
             "Tactile Dice intensity metadata must match supported intensity presets"
         )
@@ -198,4 +195,7 @@ def build_design(
 
 def build(blueprint: str, **parameters: str) -> dict[str, cq.Shape]:
     spec = DesignSpec(**resolve_design(blueprint, parameters))
-    return {"die": finish_die(build_body(spec.body), spec.number_style, spec.intensity)}
+    body_spec = resolve_body_spec(spec.body)
+    validate_project()
+    return {"die": finish_die(build_body_spec(body_spec), body_spec,
+                              spec.number_style, spec.intensity)}

@@ -40,11 +40,11 @@ def test_compare_edit_undo_favorite_and_export(monkeypatch, tmp_path):
     ], show)
     saved = load_favorite(project, favorite)
     assert saved.body == project.make_custom_body_slug("balanced", corner="pockets")
-    assert saved.number_style == "bubbles"
+    assert saved.number_style == "paws"
     assert build.call_count == 3
     assert len(show.call_args_list[1].args) == 2
     assert len(show.call_args.args) == 1
-    handoff.assert_called_once_with(project, saved.body, "bubbles", "standard")
+    handoff.assert_called_once_with(project, saved.body, "paws", "standard")
 
 
 def test_failed_preview_and_broken_favorite_keep_current(monkeypatch, tmp_path):
@@ -75,7 +75,7 @@ def test_try_many_keep_one_then_undo_and_redo(monkeypatch, tmp_path):
     assert build.call_count == 3
     assert [len(call.args) for call in show.call_args_list] == [1, 2, 2, 1, 1, 1]
     handoff.assert_called_once_with(project, project.make_custom_body_slug("mochi"),
-                                    "buttons", "standard")
+                                    "hearts", "standard")
 
 
 def test_cancel_restores_pin_and_preserves_redo(monkeypatch, tmp_path):
@@ -84,12 +84,12 @@ def test_cancel_restores_pin_and_preserves_redo(monkeypatch, tmp_path):
         "compare", "numbers", "0", "keep", "undo",
         "numbers", "1", "back", "export", "redo", "export", None,
     ], show)
-    assert [call.args[2] for call in handoff.call_args_list] == ["pips", "bubbles"]
+    assert [call.args[2] for call in handoff.call_args_list] == ["pips", "paws"]
     assert len(show.call_args.args) == 2
 
 
 @pytest.mark.parametrize("decision, expected", [
-    ("cancel", "pips"), ("back", "pips"), ("replace", "bubbles"),
+    ("cancel", "pips"), ("back", "pips"), ("replace", "paws"),
 ])
 def test_replace_favorite_is_deliberate(monkeypatch, tmp_path, decision, expected):
     favorite = tmp_path / "favorite.json"

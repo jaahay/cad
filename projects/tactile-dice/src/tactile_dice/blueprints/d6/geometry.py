@@ -4,28 +4,21 @@ import cadquery as cq
 
 from .motifs import motif_outline
 from .parameters import (
-    BUBBLE_HEIGHT,
-    BUBBLE_RADIUS,
-    BUTTON_EMBED,
-    BUTTON_HEIGHT,
-    BUTTON_RADIUS,
     HALF,
     NESTED_INNER_DEPTH,
     NESTED_INNER_PANEL,
     NESTED_OUTER_DEPTH,
     NESTED_OUTER_PANEL,
-    PAW_PAD_HEIGHT,
-    PAW_PAD_RADIUS,
-    PAW_TOE_HEIGHT,
-    PAW_TOE_OFFSETS,
-    PAW_TOE_RADIUS,
-    PIP_DEPTH,
-    PIP_SPHERE_RADIUS,
     SIZE,
 )
 
 
 FACES = ("+Z", "-Z", "+Y", "-Y", "+X", "-X")
+CROWN_CYLINDER_AXES = {
+    "X": (0.0, 0.0, 1.0),
+    "Y": (1.0, 0.0, 0.0),
+    "Z": (0.0, 1.0, 0.0),
+}
 
 
 def wp_solid(workplane: cq.Workplane) -> cq.Shape:
@@ -119,11 +112,7 @@ def crowned_cube(edge_radius: float, crown_radius: float, *, cylindrical: bool =
     for face in FACES:
         center = face_point(face, 0.0, 0.0, HALF - crown_radius)
         if cylindrical:
-            axis = {
-                "X": (0.0, 0.0, 1.0),
-                "Y": (1.0, 0.0, 0.0),
-                "Z": (0.0, 1.0, 0.0),
-            }[face[-1]]
+            axis = CROWN_CYLINDER_AXES[face[-1]]
             origin = tuple(c - a * (HALF + 1.0) for c, a in zip(center, axis))
             crown = cq.Solid.makeCylinder(
                 crown_radius, SIZE + 2.0, cq.Vector(*origin), cq.Vector(*axis),
@@ -240,94 +229,33 @@ def apply_nested_steps(body: cq.Shape) -> cq.Shape:
     return body
 
 
-def pip_sphere(
-    face: str,
-    u: float,
-    v: float,
-    depth: float = PIP_DEPTH,
-    *, size: float = SIZE, radius: float = PIP_SPHERE_RADIUS,
+def pip_cutter(
+    face: str, u: float, v: float, depth: float, *,
+    surface: float = HALF, radius: float,
 ) -> cq.Shape:
-    distance = size / 2 + radius - depth
-    center = face_point(face, u, v, distance)
+    """A spherical recess with the specified depth at its center."""
+    center = face_point(face, u, v, surface + radius - depth)
     return wp_solid(cq.Workplane("XY").sphere(radius).translate(center))
 
 
-def raised_sphere(
-    face: str,
-    u: float,
-    v: float,
-    radius: float,
-    height: float,
-) -> cq.Shape:
-    distance = HALF - radius + height
-    center = face_point(face, u, v, distance)
-    return wp_solid(cq.Workplane("XY").sphere(radius).translate(center))
+def pip_radius(depth: float, opening: float) -> float:
+    """Sphere radius from the sagitta and chord diameter of a spherical cap."""
+    return ((opening / 2) ** 2 + depth ** 2) / (2 * depth)
 
 
-def bubble_sphere(
-    face: str,
-    u: float,
-    v: float,
-    height: float = BUBBLE_HEIGHT,
-) -> cq.Shape:
-    return raised_sphere(face, u, v, BUBBLE_RADIUS, height)
-
-
-def paw_mark(
-    face: str,
-    u: float,
-    v: float,
-    pad_height: float = PAW_PAD_HEIGHT,
-    toe_height: float = PAW_TOE_HEIGHT,
-) -> cq.Shape:
-    """Create one connected raised paw: a broad pad with four toe lobes."""
-    mark = raised_sphere(face, u, v, PAW_PAD_RADIUS, pad_height)
-    for offset_u, offset_v in PAW_TOE_OFFSETS:
-        toe = raised_sphere(
-            face,
-            u + offset_u,
-            v + offset_v,
-            PAW_TOE_RADIUS,
-            toe_height,
-        )
-        mark = mark.fuse(toe)
-    return mark
-
-
-def button_cylinder(
-    face: str,
-    u: float,
-    v: float,
-    height: float = BUTTON_HEIGHT,
-) -> cq.Shape:
-    origin = face_point(face, u, v, HALF - BUTTON_EMBED)
-    normal = face_normal(face)
-    return cq.Solid.makeCylinder(
-        BUTTON_RADIUS,
-        BUTTON_EMBED + height,
-        cq.Vector(*origin),
-        cq.Vector(*normal),
-    )
-
-def motif_mark(
+def motif_cutter(
     face: str,
     u: float,
     v: float,
     motif: str,
     relief: float,
-    recessed: bool = False,
+    *, surface: float = HALF,
 ) -> cq.Shape:
-    """Build one hole-free count mark from a continuous, rounded outline."""
+    """Build one hole-free count recess cutter from a continuous, rounded outline."""
     points = list(motif_outline(motif))
 
-    embed = 1.2
-
-    if recessed:
-        distance = HALF - relief
-        thickness = relief + 1.0
-    else:
-        distance = HALF - embed
-        thickness = embed + relief
+    distance = surface - relief
+    thickness = HALF + 1.0 - distance
 
     plane = cq.Plane(
         origin=face_point(face, u, v, distance),
