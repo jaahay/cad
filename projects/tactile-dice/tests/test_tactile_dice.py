@@ -597,3 +597,15 @@ def test_texture_rejects_occupied_borders():
     for traits in ({"base": "mochi"}, {"edge": "channels"}, {"face": "frame"}):
         with pytest.raises(ValueError, match="flat border"):
             resolve_design("d6", dict(traits, texture="woven"))
+
+
+@pytest.mark.parametrize("texture", ("satin", "woven", "grain", "fluted", "hammered"))
+def test_neighboring_texture_cutters_leave_a_nozzle_width(texture):
+    from tactile_dice.blueprints.d6.surfaces import _strip
+
+    # Each row is ordered by position. Check the actual curved boundaries,
+    # including angled stitches and the full spheres used in compound cuts.
+    row = _strip(texture)
+    assert len(row) >= 2
+    for left, right in zip(row, row[1:]):
+        assert left.distance(right) >= 0.4 - 1e-6
