@@ -44,7 +44,7 @@ def test_compare_edit_undo_favorite_and_export(monkeypatch, tmp_path):
     assert build.call_count == 3
     assert len(show.call_args_list[1].args) == 2
     assert len(show.call_args.args) == 1
-    handoff.assert_called_once_with(project, saved.body, "paws", "standard", size="24")
+    handoff.assert_called_once_with(project, saved.body, "paws", "standard", size="16")
 
 
 def test_failed_preview_and_broken_favorite_keep_current(monkeypatch, tmp_path):
@@ -55,7 +55,7 @@ def test_failed_preview_and_broken_favorite_keep_current(monkeypatch, tmp_path):
         "numbers", "0", "load", "export", None,
     ], show)
     handoff.assert_called_once_with(project, project.make_custom_body_slug("mochi"),
-                                    "pips", "standard", size="24")
+                                    "pips", "standard", size="16")
 
 
 @pytest.mark.parametrize("body", project.public_custom_body_specs())
@@ -75,7 +75,7 @@ def test_try_many_keep_one_then_undo_and_redo(monkeypatch, tmp_path):
     assert build.call_count == 3
     assert [len(call.args) for call in show.call_args_list] == [1, 2, 2, 1, 1, 1]
     handoff.assert_called_once_with(project, project.make_custom_body_slug("mochi"),
-                                    "hearts", "standard", size="24")
+                                    "hearts", "standard", size="16")
 
 
 def test_cancel_restores_pin_and_preserves_redo(monkeypatch, tmp_path):
@@ -158,5 +158,5 @@ def test_size_survives_preset_save_and_export(monkeypatch, tmp_path):
     _, handoff = session(monkeypatch, favorite, [
         "size", "1", "keep", "preset", "facet", "save", "export", None,
     ], Mock())
-    assert load_favorite(project, favorite).size == "16"
-    assert handoff.call_args.kwargs["size"] == "16"
+    assert load_favorite(project, favorite).size == "20"
+    assert handoff.call_args.kwargs["size"] == "20"

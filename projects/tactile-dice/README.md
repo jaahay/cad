@@ -58,7 +58,7 @@ in the VS Code terminal. Keep the terminal and viewer visible together.
    the same neutral handoff and breakaway support as **Make one die**. The
    comparison offsets never enter the export. Q exits without further exports.
 
-Choose **Size** independently of the other traits. The default is 24 mm. Try `./dice --body mochi-soft --numbers paws --size 16 --handoff` or compare all three with `./dice --body mochi-soft --numbers paws --batch size`. Restart the explorer after changing Python sources.
+Choose **Size** independently of the other traits. The default is 16 mm. Try `./dice --body mochi-soft --numbers paws --size 16 --handoff` or compare all three with `./dice --body mochi-soft --numbers paws --batch size`. Restart the explorer after changing Python sources.
 
 ### Make one die
 
@@ -68,7 +68,7 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 - **Edge treatment** — Plain, Channels, Wide Channels, Scallops, Ribs, or Soft Ridges.
 - **Corner treatment** — Plain or Pockets.
 - **Face treatment** — Plain, Nested Steps, Recessed Frame, Cushioned Panel, Contour Frame or Beveled Panel. On Balanced and Faceted, use `--face frame`, `cushioned`, `contour` or `beveled` with plain, scalloped or ribbed edges. The panel centers remain flat for the marks. The cushioned profile rounds the transition, while the bevel uses an angular slope.
-- **Surface texture** — Plain, Satin, Ripples, Woven, Grain, Fluted or Hammered. Use `./dice --base balanced --texture woven --numbers paws --handoff` or `--batch texture` on an untextured baseline. The four shallow bands around each count field fit Plain and Nested Steps on Balanced and Faceted with plain, scalloped or ribbed edges. Other frames and perimeter channels occupy that space. Satin uses fine engraved lines. Woven uses alternating diagonal impressions. Fine details may soften on a 0.4 mm nozzle.
+- **Surface texture** — Plain, Satin, Ripples, Woven, Grain, Fluted or Hammered. Use `./dice --base balanced --texture woven --numbers paws --handoff` or `--batch texture` on an untextured baseline. The four shallow bands around each count field fit Plain and Nested Steps on Balanced and Faceted with plain, scalloped or ribbed edges. Other frames and perimeter channels occupy that space. Satin uses fine engraved lines. Woven uses alternating diagonal impressions. At 16 mm, Satin uses one line per side. Fine details such as motif tips and shallow textures may soften on a 0.4 mm nozzle. Use 20 or 24 mm for more definition.
 - **Number style** — Recessed pips, Paws, and other recessed motifs from the list below.
 - **Size** — 16, 20 or 24 mm.
 - **Tactile intensity** — Gentle, Standard, or Bold.
@@ -121,18 +121,18 @@ Candidate **A** is always the baseline. Every other candidate changes only the s
 A batch looks like:
 
 ```text
-build/tactile-dice/prototype-batches/mochi-soft--paws--standard--24mm--vary-intensity/
+build/tactile-dice/prototype-batches/mochi-soft--paws--standard--16mm--vary-intensity/
   batch.json
   README.md
   candidates/
-    A-mochi-soft--paws--standard--24mm/
+    A-mochi-soft--paws--standard--16mm/
       manifest.json
       step/die.step
       stl/die.stl
     B-.../
     C-.../
   plate/
-    A-mochi-soft--paws--standard--24mm.stl
+    A-mochi-soft--paws--standard--16mm.stl
     B-....stl
     C-....stl
 ```
@@ -283,7 +283,7 @@ build/tactile-dice/d6/<design-id>/
 
 ## Repository blueprints
 
-The d6 blueprint defaults to Mochi with standard recessed pips. Choose a body preset or combine base, edge, corner, face and texture traits. Custom traits default to Balanced and plain treatments. Equivalent preset and custom selections share a raw export directory. The designer retains descriptive names for handoffs and comparison batches.
+The d6 blueprint defaults to 16 mm Mochi with standard recessed pips. Choose a body preset or combine base, edge, corner, face and texture traits. Custom traits default to Balanced and plain treatments. Equivalent preset and custom selections share a raw export directory. The designer retains descriptive names for handoffs and comparison batches.
 
 ```sh
 uv run python tools/export_project.py tactile-dice
@@ -311,4 +311,4 @@ not actual filament consumption.
 
 After removing the rails, measure opposite flat faces. Compare pip readability
 on the six, fingertip comfort, rail scars and how each die rolls on the same
-surface. Keep the 24 mm default until physical feedback supports a change.
+surface. The trial keeps its original control order regardless of the designer default.

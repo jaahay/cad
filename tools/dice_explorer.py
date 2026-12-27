@@ -37,6 +37,8 @@ def load_favorite(module, path):
     if (not isinstance(data, dict) or set(data) - {"size"} != {"body", "number_style", "intensity"}
             or not all(isinstance(value, str) for value in data.values())):
         raise ValueError("Incomplete favorite")
+    # Favorites saved before size selection were all 24 mm.
+    data.setdefault("size", "24")
     return DesignSpec(**module.resolve_design("d6", data))
 
 

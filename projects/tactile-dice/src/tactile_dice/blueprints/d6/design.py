@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-
-from .size_trial import PROFILES
+from .size_trial import DEFAULT_SIZE, PROFILES
 
 
 INTENSITY_DEPTHS = {
@@ -22,8 +21,7 @@ class DesignSpec:
     body: str
     number_style: str
     intensity: str = "standard"
-
-    size: str = "24"
+    size: str = DEFAULT_SIZE
 
     def __post_init__(self):
         if self.size not in PROFILES:

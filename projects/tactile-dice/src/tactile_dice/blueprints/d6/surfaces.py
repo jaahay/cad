@@ -43,11 +43,28 @@ def decorate_face(body, face, scale=1.0):
     return cut_faces(body, tool)
 
 
-def _strip(texture, scale=1.0):
+def slot(x, y, length, width, depth, angle=0):
+    return (cq.Workplane("XY", origin=(x, y, -depth))
+            .slot2D(length, width, angle).extrude(depth + 0.5).val())
+
+
+def _terrace_strip(texture):
+    if texture == "woven":
+        return [slot(i * 1.64, 0, 1.12, 0.62, 0.36, 34 * (-1)**i) for i in range(-3, 4)]
+    if texture == "grain":
+        return [slot(i * 1.48, 0.07 * (-1)**i, 0.78, 0.61, 0.30, i * 73) for i in range(-4, 5)]
+    if texture == "fluted":
+        return [slot(i * 1.4, 0, 0.98, 0.64, 0.36, 90) for i in range(-4, 5)]
+    if texture == "hammered":
+        return [cq.Workplane("XY").sphere(0.55).val().translate((i * 2, 0, 0.26))
+                for i in range(-3, 4)]
+    if texture == "satin":
+        return [slot(0, 0, 13, 0.65, 0.24)]
+    return _strip(texture, ripple_height=0.14)
+
+
+def _strip(texture, scale=1.0, *, ripple_height=0.27):
     """A repeatable 13 x 1.6 mm band. Keep all relief below the face."""
-    def slot(x, y, length, width, depth, angle=0):
-        return (cq.Workplane("XY", origin=(x, y, -depth))
-                .slot2D(length, width, angle).extrude(depth + 0.5).val())
 
     # Reduce repeats on compact dice to keep cuts and intervening lands
     # wide enough for a 0.4 mm nozzle after conversion to physical units.
@@ -68,7 +85,7 @@ def _strip(texture, scale=1.0):
     if texture == "satin":
         return [slot(0, y, 13, 0.44, 0.16) for y in (-0.48, 0.48)]
     if texture == "ripples":
-        points = [(i * 1.55, 0.27 * (-1)**i) for i in range(-4, 5)]
+        points = [(i * 1.55, ripple_height * (-1)**i) for i in range(-4, 5)]
         return [(cq.Workplane("XY", origin=(0, 0, -0.28))
                  .spline(points).line(0, 0.72)
                  .spline([(x, y + 0.72) for x, y in reversed(points[:-1])],
@@ -91,7 +108,15 @@ def _strip(texture, scale=1.0):
 def apply_texture(body, texture, inset, scale=1.0):
     # Repeat the same band on all four sides, clear of both the 6.75 mm
     # inner panel boundary and the outer land that supports a face-down die.
-    strip = cq.Compound.makeCompound(_strip(texture, scale)).translate((0, 7.75, -inset))
+    center = 7.75
+    if inset and scale < 1:
+        # The compact terrace runs from 6.75 to 8.4. Shorten transverse
+        # cuts and center them so they cannot nick either step wall.
+        center = (6.75 + 8.4) / 2
+        row = _terrace_strip(texture)
+    else:
+        row = _strip(texture, scale)
+    strip = cq.Compound.makeCompound(row).translate((0, center, -inset))
     cutter = cq.Compound.makeCompound([
         strip.rotate((0, 0, 0), (0, 0, 1), angle) for angle in range(0, 360, 90)
     ])

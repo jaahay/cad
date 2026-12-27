@@ -114,8 +114,8 @@ def test_existing_named_bodies_are_presets_on_the_composable_engine() -> None:
 
 
 def test_corner_pockets_preset_is_the_balanced_composition() -> None:
-    preset = build_body("corner-pocket")
-    composed = build_body(make_custom_body_slug("balanced", corner="pockets"))
+    preset = reference_body("corner-pocket")
+    composed = reference_body(make_custom_body_slug("balanced", corner="pockets"))
 
     assert preset.isValid()
     assert len(preset.Solids()) == 1
@@ -124,8 +124,8 @@ def test_corner_pockets_preset_is_the_balanced_composition() -> None:
 
 @pytest.mark.parametrize("base", ("balanced", "faceted"))
 def test_corner_pockets_remove_material_without_removing_the_corner_crest(base: str) -> None:
-    plain = build_body(make_custom_body_slug(base)).Solids()[0]
-    pocketed = build_body(make_custom_body_slug(base, corner="pockets")).Solids()[0]
+    plain = reference_body(make_custom_body_slug(base)).Solids()[0]
+    pocketed = reference_body(make_custom_body_slug(base, corner="pockets")).Solids()[0]
     assert pocketed.Volume() < plain.Volume() - 1.0
     crest = 9 + 3 / sqrt(2) if base == "balanced" else 10.8 + 0.4 / sqrt(2)
     for signs in product((-1, 1), repeat=3):
@@ -151,7 +151,7 @@ def test_corner_pockets_remove_material_without_removing_the_corner_crest(base: 
 @pytest.mark.parametrize("base", ("balanced", "faceted"))
 @pytest.mark.parametrize("edge, face", (("plain", "plain"), ("scallops", "nested"), ("wide-channels", "nested")))
 def test_corner_down_crest_remains_unstable(base, edge, face):
-    pocketed = build_body(make_custom_body_slug(base, edge=edge, corner="pockets", face=face))
+    pocketed = reference_body(make_custom_body_slug(base, edge=edge, corner="pockets", face=face))
     solid = pocketed.Solids()[0]
     crest = 9 + 3 / sqrt(2) if base == "balanced" else 10.8 + 0.4 / sqrt(2)
     for depth, expected in ((0.50, False), (0.60, True)):
@@ -172,8 +172,8 @@ def test_corner_down_crest_remains_unstable(base, edge, face):
 
 
 def test_faceted_scallops_cut_the_edge_shoulders_and_preserve_the_crest():
-    plain = build_body("facet").Solids()[0]
-    scalloped = build_body(make_custom_body_slug("faceted", edge="scallops")).Solids()[0]
+    plain = reference_body("facet").Solids()[0]
+    scalloped = reference_body(make_custom_body_slug("faceted", edge="scallops")).Solids()[0]
     # The bevel crest lies at (10.8 + 0.4/sqrt(2)) on each transverse axis.
     # At 0.5 mm inward from that crest the scoop removes material.
     diagonal = 10.8 + 0.4 / sqrt(2)
@@ -190,7 +190,7 @@ def test_faceted_scallops_cut_the_edge_shoulders_and_preserve_the_crest():
 
 
 def test_faceted_edge_crest_is_unstable_in_both_tipping_directions() -> None:
-    body = build_body("facet")
+    body = reference_body("facet")
     heights = {
         angle: body.rotate((0, 0, 0), (1, 0, 0), angle).BoundingBox().zmax
         for angle in (40, 45, 50)
@@ -264,33 +264,47 @@ def test_every_public_body_configuration_is_one_valid_nominal_solid(
     assert body.isValid()
     assert len(body.Solids()) == 1
     box = body.BoundingBox()
-    assert box.xlen == pytest.approx(SIZE, abs=0.01)
-    assert box.ylen == pytest.approx(SIZE, abs=0.01)
-    assert box.zlen == pytest.approx(SIZE, abs=0.01)
+    assert box.xlen == pytest.approx(16, abs=0.01)
+    assert box.ylen == pytest.approx(16, abs=0.01)
+    assert box.zlen == pytest.approx(16, abs=0.01)
     assert body_label(body_name)
     if spec.edge not in {"plain", "channels"}:
         plain = build_body(make_custom_body_slug(spec.base,
                            corner=spec.corner, face=spec.face))
-        assert body.Volume() < plain.Volume() - 0.5, "Edge treatment removes no meaningful material"
+        assert body.Volume() < plain.Volume() - 0.15, "Edge treatment removes no meaningful material"
 
 
 @lru_cache(maxsize=None)
 def unmarked_reference(body_name):
-    return build_body(body_name).Solids()[0]
+    return reference_body(body_name).Solids()[0]
 
 
-def assert_local_count_depths(body_name, die, intensity):
+def reference_body(body_name):
+    return build_body(body_name, size="24")
+
+
+def assert_local_count_depths(body_name, die, intensity, style="pips"):
     spec = resolve_body_spec(body_name)
     reference = unmarked_reference(body_name)
     solid = die.Solids()[0]
-    depth = INTENSITY_DEPTHS[intensity]
+    # Body references use the construction frame. Probe the actual 16 mm
+    # solid at independently calculated physical positions and depths.
+    scale = 16 / SIZE
+    depth = INTENSITY_DEPTHS[intensity] * 0.65 / 0.90
+    pitch = PIP_OFFSET
+    if spec.base == "mochi" and spec.edge == "plain" and style == "pips":
+        pitch = 3.3 / scale
+    elif (spec.face != "plain" or spec.texture != "plain"
+          or spec.edge in {"channels", "wide-channels", "soft-ridges"}):
+        pitch = 4.30
     for face, value in FACE_VALUES.items():
         for x, y in PIPS[value]:
-            u, v = PIP_OFFSET * x, PIP_OFFSET * y
+            u, v = pitch * x, pitch * y
             surface = count_surface_plane(spec, face, u, v)
             # Check both the surface prediction and depth along its normal.
             assert reference.isInside(frame_point(surface, z=-0.02), 1e-6)
             assert not reference.isInside(frame_point(surface, z=0.02), 1e-6)
+            surface.origin = surface.origin.multiply(scale)
             assert not solid.isInside(frame_point(surface, z=-depth + 0.02), 1e-6)
             assert solid.isInside(frame_point(surface, z=-depth - 0.02), 1e-6)
 
@@ -348,7 +362,7 @@ def test_intensity_changes_depth_without_adding_material(style):
 
 @pytest.mark.parametrize("base", ("pillow", "pebble", "barrel"))
 def test_new_silhouette_has_crowned_faces_with_clear_count_bearing_area(base):
-    body = build_body(make_custom_body_slug(base)).Solids()[0]
+    body = reference_body(make_custom_body_slug(base)).Solids()[0]
     for face in FACE_VALUES:
         assert body.isInside(face_point(face, 0, 0, SIZE / 2 - 0.02), 1e-6)
         # A curved surface recedes away from the center but must still
@@ -373,12 +387,12 @@ def test_new_silhouette_composes_with_counts_and_showcase(base, style, intensity
     die = build_design(body_name, style, intensity)["die"]
     assert die.isValid()
     assert len(die.Solids()) == 1
-    assert_local_count_depths(body_name, die, intensity)
+    assert_local_count_depths(body_name, die, intensity, style)
     # A recessed center mark may shave off the exact tangent point on a
     # crowned face. Nominal body size stays fixed; do not force a false
-    # 24.000 mm bounding-box equality on the finished marked die.
+    # 16.000 mm bounding-box equality on the finished marked die.
     box = die.BoundingBox()
-    assert all(SIZE - 0.2 < length <= SIZE + 0.01
+    assert all(16 - 0.2 < length <= 16 + 0.01
                for length in (box.xlen, box.ylen, box.zlen))
     showcase = build_showcase_print(die)
     assert showcase.isValid() and len(showcase.Solids()) == 1
@@ -427,7 +441,7 @@ def test_complex_custom_die_accepts_the_breakaway_showcase_handoff() -> None:
     assert len(showcase.Solids()) == 1
     box = showcase.BoundingBox()
     assert box.zmin == pytest.approx(0.0, abs=0.01)
-    assert box.zlen > SIZE
+    assert box.zlen > 16
 
 
 @pytest.mark.parametrize(
@@ -456,11 +470,11 @@ def test_custom_design_is_one_valid_nominal_die(
     box = die.BoundingBox()
     extents = (box.xlen, box.ylen, box.zlen)
     assert max(extents) - min(extents) < 0.05
-    assert all(length == pytest.approx(SIZE, abs=0.01) for length in extents)
-    assert_local_count_depths(body_name, die, intensity)
+    assert all(length == pytest.approx(16, abs=0.01) for length in extents)
+    assert_local_count_depths(body_name, die, intensity, mark_style)
 
 
-def test_default_d6_is_one_valid_24_mm_die() -> None:
+def test_default_d6_is_one_valid_16_mm_die() -> None:
     parts = build("d6")
     assert set(parts) == {"die"}
 
@@ -469,9 +483,9 @@ def test_default_d6_is_one_valid_24_mm_die() -> None:
     assert len(die.Solids()) == 1
 
     box = die.BoundingBox()
-    assert box.xlen == pytest.approx(SIZE, abs=0.01)
-    assert box.ylen == pytest.approx(SIZE, abs=0.01)
-    assert box.zlen == pytest.approx(SIZE, abs=0.01)
+    assert box.xlen == pytest.approx(16, abs=0.01)
+    assert box.ylen == pytest.approx(16, abs=0.01)
+    assert box.zlen == pytest.approx(16, abs=0.01)
 
 
 @pytest.mark.parametrize(
@@ -493,15 +507,15 @@ def test_representative_preset_is_a_valid_single_die(
     extents = (box.xlen, box.ylen, box.zlen)
     assert max(extents) - min(extents) < 0.05
 
-    assert all(length == pytest.approx(SIZE, abs=0.01) for length in extents)
-    assert_local_count_depths(body_name, die, intensity)
+    assert all(length == pytest.approx(16, abs=0.01) for length in extents)
+    assert_local_count_depths(body_name, die, intensity, mark_style)
 
     showcase = build_showcase_print(die)
     assert showcase.isValid()
     assert len(showcase.Solids()) == 1
     showcase_box = showcase.BoundingBox()
     assert showcase_box.zmin == pytest.approx(0.0, abs=0.01)
-    assert showcase_box.zlen > SIZE
+    assert showcase_box.zlen > 16
 
 
 @pytest.mark.parametrize("motif", [motif for _, motif, _, _ in MOTIF_FAMILIES])
@@ -555,7 +569,7 @@ def test_resolved_identity_and_catalog_without_cad_builds():
     ):
         params = dict(body.as_dict(), number_style=style, intensity=intensity)
         resolved = resolve_design("d6", params)
-        assert resolved == dict(body=body.slug, number_style=style, intensity=intensity, size="24")
+        assert resolved == dict(body=body.slug, number_style=style, intensity=intensity, size="16")
         assert resolve_design("d6", resolved) == resolved
 
 
@@ -576,8 +590,9 @@ def test_panel_preserves_all_counts_and_support(face):
     assert die.isValid() and len(die.Solids()) == 1
     assert_local_count_depths(name, die, "gentle")
     assert build_showcase_print(die).isValid()
-    assert not die.Solids()[0].isInside((7.8 if face == "beveled" else 8.3, 0, 11.95), 1e-6)
-    assert die.Solids()[0].isInside((8.9, 0, 11.95), 1e-6)
+    x = 7.8 if face == "beveled" else 8.3
+    assert not die.Solids()[0].isInside((x * 16 / SIZE, 0, 7.97), 1e-6)
+    assert die.Solids()[0].isInside((8.9 * 16 / SIZE, 0, 7.97), 1e-6)
 
 
 @pytest.mark.parametrize("texture", ("satin", "ripples", "woven", "grain", "fluted", "hammered"))
@@ -644,3 +659,34 @@ def test_compact_texture_clearance(scale):
         row = _strip(texture, scale)
         for left, right in zip(row, row[1:]):
             assert left.distance(right) * scale >= 0.4 - 1e-6
+
+@pytest.mark.parametrize("motif", [motif for _, motif, _, _ in MOTIF_FAMILIES])
+def test_compact_panel_motif_clearance(motif):
+    mark = motif_cutter("+Z", face_plane("+Z", 0, 0, 12), motif, 1.15, limit=1.85)
+    box = mark.BoundingBox()
+    radius = max(abs(box.xmin), box.xmax, abs(box.ymin), box.ymax)
+    assert (4.3 - 2 * radius) * 16 / SIZE >= 0.4 - 1e-5
+    assert (6.75 - 4.3 - radius) * 16 / SIZE >= 0.4 - 1e-5
+
+
+@pytest.mark.parametrize("base", ("pillow", "barrel", "spherocube"))
+def test_compact_channel_has_a_recess_at_mid_face(base):
+    plain = build_body(BodySpec(base).slug).Solids()[0]
+    cut = build_body(BodySpec(base, edge="channels").slug).Solids()[0]
+    for face in FACE_VALUES:
+        for u, v in ((0, 7.8), (7.8, 0)):
+            point = tuple(x * 16 / SIZE for x in face_point(face, u, v, 11.1))
+            assert plain.isInside(point, 1e-6)
+            assert not cut.isInside(point, 1e-6)
+
+
+def test_compact_terrace_textures_fit_between_steps():
+    from tactile_dice.blueprints.d6.surfaces import _terrace_strip
+
+    for texture in ("satin", "ripples", "woven", "grain", "fluted", "hammered"):
+        row = _terrace_strip(texture)
+        for cut in row:
+            box = cut.BoundingBox()
+            assert max(abs(box.ymin), box.ymax) <= 0.56
+        for left, right in zip(row, row[1:]):
+            assert left.distance(right) * 16 / SIZE >= 0.4 - 1e-6

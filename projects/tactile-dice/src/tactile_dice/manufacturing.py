@@ -8,6 +8,7 @@ import cadquery as cq
 
 from .blueprints.d6.geometry import box_shape
 from .blueprints.d6.parameters import HALF, SIZE
+from .blueprints.d6.size_trial import DEFAULT_SIZE
 
 
 SHOWCASE_ROTATION_AXIS = (1.0, 0.0, 0.0)
@@ -34,7 +35,7 @@ def rotate_showcase_point(
     return (x, y * c - z * s, y * s + z * c)
 
 
-def showcase_support(size: float = SIZE) -> cq.Shape:
+def showcase_support(size: float = int(DEFAULT_SIZE)) -> cq.Shape:
     """Build a broad bed foot with one deliberately narrow breakaway rail."""
     foot = box_shape(
         SUPPORT_BASE_LENGTH * (size / SIZE),
@@ -63,7 +64,7 @@ def orient_showcase_die(die: cq.Shape) -> cq.Shape:
     return rotated.translate((0.0, 0.0, z_shift))
 
 
-def build_showcase_print(die: cq.Shape, *, size: float = SIZE) -> cq.Shape:
+def build_showcase_print(die: cq.Shape, *, size: float = int(DEFAULT_SIZE)) -> cq.Shape:
     """Attach a minimal sacrificial support base to an edge-down die."""
     oriented = orient_showcase_die(die)
     model = oriented.fuse(showcase_support(size))
@@ -72,7 +73,7 @@ def build_showcase_print(die: cq.Shape, *, size: float = SIZE) -> cq.Shape:
     return model
 
 
-def showcase_manifest(size: float = SIZE) -> dict[str, object]:
+def showcase_manifest(size: float = int(DEFAULT_SIZE)) -> dict[str, object]:
     return {
         "name": "edge-showcase",
         "downward_edge": list(SHOWCASE_DOWNWARD_EDGE),

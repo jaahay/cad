@@ -67,10 +67,10 @@ def manufacturing_api():
     return import_module("tactile_dice.manufacturing")
 
 
-def export_showcase_stl(die, destination: Path, *, size: float | None = None) -> Path:
+def export_showcase_stl(die, destination: Path, *, size: float) -> Path:
     """Export the derived edge-down manufacturing model as one normalized STL."""
     api = manufacturing_api()
-    model = api.build_showcase_print(die, size=api.SIZE if size is None else size)
+    model = api.build_showcase_print(die, size=size)
     print_dir = destination / "print"
     print_dir.mkdir(parents=True, exist_ok=True)
     path = print_dir / "showcase.stl"
@@ -280,7 +280,6 @@ def confirm_design(
     print(f"  Shape:     {body_label}")
     print(f"  Numbers:   {number_label}")
     print(f"  Intensity: {intensity_label}")
-    print("  Size:      24 mm")
     print()
 
     while True:
@@ -323,7 +322,7 @@ def export_design(
     number_style: str,
     intensity: str = "standard",
     *,
-    size: str = "24",
+    size: str,
     announce: bool = True,
 ) -> Path:
     output = export_resolved_design(
@@ -353,7 +352,7 @@ def create_handoff(
     number_style: str,
     intensity: str = "standard",
     *,
-    size: str = "24",
+    size: str,
     output: Path | None = None,
     announce: bool = True,
 ) -> Path:
@@ -396,7 +395,7 @@ def create_prototype_batch(
     intensity: str,
     requested_trait: str,
     *,
-    size: str = "24",
+    size: str,
     resolved_trait: str | None = None,
     announce: bool = True,
 ) -> Path:
@@ -676,7 +675,7 @@ def export_size_trial(module) -> Path:
     plate = output / "plate"
     plate.mkdir(parents=True, exist_ok=True)
     candidates = []
-    for index, key in enumerate(module.SIZE_OPTIONS):
+    for index, key in enumerate(("24", "20", "16")):
         size = int(key)
         name = f"{handoff_api().candidate_label(index)}-{size:g}mm"
         folder = output / "candidates" / name
@@ -718,7 +717,7 @@ def main(argv: list[str] | None = None) -> int:
         choices=tuple(option[0] for option in BATCH_TRAIT_OPTIONS),
         help="Create a baseline-first prototype batch changing one trait",
     )
-    parser.add_argument("--size", choices=("24", "20", "16"), help="Nominal die size in mm")
+    parser.add_argument("--size", choices=("16", "20", "24"), help="Nominal die size in mm (default 16)")
     parser.add_argument("--size-trial", action="store_true",
                         help="Compare 24, 20 and 16 mm Mochi dice with recessed pips")
     parser.add_argument("--explore", action="store_true", help="Design in the OCP viewer")
@@ -761,7 +760,7 @@ def main(argv: list[str] | None = None) -> int:
         ):
             parser.error(
                 "--list cannot be combined with body/custom-body arguments, "
-                "--numbers, --intensity, --handoff, or --batch"
+                "--numbers, --intensity, --size, --handoff, or --batch"
             )
         print_options(module)
         return 0
@@ -844,7 +843,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         number_style = args.numbers
 
-    size = args.size or "24"
+    size = args.size or module.DEFAULT_SIZE
     intensity = args.intensity or "standard"
 
     if args.batch:

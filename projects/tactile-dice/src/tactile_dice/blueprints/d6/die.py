@@ -40,12 +40,10 @@ def validate_mark_style(mark_style: str) -> None:
 def _cut_counts(
     body: cq.Shape, mark_style: str, depth: float,
     surface_at: Callable[[str, float, float], cq.Plane],
-    *, pitch: float, radius: float | None = None,
+    *, pitch: float, radius: float, limit: float | None,
 ) -> cq.Shape:
     validate_definition()
     validate_mark_style(mark_style)
-    if mark_style == "pips" and radius is None:
-        radius = pip_radius(depth, PIP_OPENING_DIAMETER)
     for face, value in FACE_VALUES.items():
         for x, y in PIPS[value]:
             u, v = x * pitch, y * pitch
@@ -53,7 +51,7 @@ def _cut_counts(
             if mark_style == "pips":
                 cutter = pip_cutter(surface, depth, radius=radius)
             else:
-                cutter = motif_cutter(face, surface, MOTIF_STYLES[mark_style], depth)
+                cutter = motif_cutter(face, surface, MOTIF_STYLES[mark_style], depth, limit=limit)
             body = body.cut(cutter)
     return body
 
@@ -67,14 +65,19 @@ def finish_die(
 ) -> cq.Shape:
     scale = profile.scale
     depth = intensity_depth(intensity) * (profile.standard_depth / intensity_depth("standard")) / scale
-    # Keep the original layout inside narrow panels. Plain Mochi uses
-    # the exact pitch and opening from the physical comparison profiles.
-    trial = spec.base == "mochi" and mark_style == "pips"
+    # Preserve the physical comparison profiles for Mochi pips.
+    trial = spec.base == "mochi" and spec.edge == "plain" and mark_style == "pips"
     pitch = profile.pitch / scale if trial else PIP_OFFSET
     opening = profile.opening / scale if trial else PIP_OPENING_DIAMETER
+    # Bound spline overshoot and leave a nozzle width both between counts
+    # and inside the 6.75 mm half-panel in the construction frame.
+    if scale < 1 and (spec.face != "plain" or spec.texture != "plain"
+                      or spec.edge in {"channels", "wide-channels", "soft-ridges"}):
+        pitch, opening = 4.30, 3.68
+    limit = (pitch - 0.4 / scale) / 2 if scale < 1 else None
     die = _cut_counts(
         body, mark_style, depth,
         lambda face, u, v: count_surface_plane(spec, face, u, v),
-        pitch=pitch, radius=pip_radius(depth, opening),
+        pitch=pitch, radius=pip_radius(depth, opening), limit=limit,
     )
     return die if scale == 1 else die.scale(scale)

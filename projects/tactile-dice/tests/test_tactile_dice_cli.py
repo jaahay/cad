@@ -140,6 +140,7 @@ def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_pat
     monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
 
     def fake_handoff(module, body, numbers, intensity, *, size, output, announce):
+        assert size == "16"
         path = output / "print" / "showcase.stl"
         path.parent.mkdir(parents=True)
         path.write_bytes(body.encode())

@@ -5,6 +5,8 @@ from math import sqrt
 
 from .parameters import SIZE
 
+DEFAULT_SIZE = "16"
+
 
 @dataclass(frozen=True)
 class SizeProfile:

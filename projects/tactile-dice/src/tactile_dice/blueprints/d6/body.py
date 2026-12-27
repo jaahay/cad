@@ -58,7 +58,7 @@ CORNER_OPTIONS = {
 
 TEXTURE_OPTIONS = {
     "plain": ("Plain", "Untextured surface."),
-    "satin": ("Satin", "Fine parallel strokes."),
+    "satin": ("Satin", "Fine linear engraving."),
     "ripples": ("Ripples", "Undulating grooves."),
     "woven": ("Woven", "Alternating diagonal stitches."),
     "grain": ("Grain", "Staggered short impressions."),
@@ -263,12 +263,25 @@ def build_body_spec(spec: BodySpec, profile=PROFILES["24"]) -> cq.Shape:
     body = (rounded_cube(profile.mochi_fillet / profile.scale)
             if spec.base == "mochi" else _BASE_BUILDERS[spec.base]())
 
-    if spec.edge != "plain":
+    compact = profile.scale < 1
+    if compact and spec.edge == "ribs" and spec.corner == "pockets":
+        # Pocket starts at 7.39. Keep the outer nick below 6.79.
+        body = apply_edge_ribs(body, outer=6.15)
+    elif compact and spec.edge in {"channels", "wide-channels"} and spec.base in {
+        "barrel", "pillow", "spherocube"
+    }:
+        # Ring floors are referenced to the nominal face. Allow for crown
+        # sag at the crossing and the earlier roll-off of Spherocube.
+        wide = spec.edge == "wide-channels"
+        body = apply_edge_channels(body, offsets=(8.1 if wide else 7.8,),
+                                   width=1.8 if wide else 1.35,
+                                   depth=1.2 if wide else 1.05)
+    elif spec.edge != "plain":
         body = _EDGE_BUILDERS[spec.edge](body)
     if spec.corner == "pockets":
         body = apply_corner_pockets(body)
     if spec.face == "nested":
-        body = apply_nested_steps(body)
+        body = apply_nested_steps(body, outer=16.8) if compact else apply_nested_steps(body)
     elif spec.face != "plain":
         body = decorate_face(body, spec.face, profile.scale)
 
