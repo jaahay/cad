@@ -15,8 +15,10 @@ import cadquery as cq
 from .geometry import (
     apply_corner_pockets,
     apply_edge_channels,
+    apply_edge_ribs,
+    apply_edge_scallops,
     apply_nested_steps,
-    chamfered_cube,
+    faceted_cube,
     crowned_cube,
     rounded_cube,
 )
@@ -26,7 +28,7 @@ BASE_OPTIONS = {
     "balanced": ("Balanced", "Classic rounded foundation."),
     "mochi": ("Mochi", "Soft rounded foundation."),
     "spherocube": ("Spherocube", "Very round foundation."),
-    "faceted": ("Faceted", "Crisp chamfered foundation."),
+    "faceted": ("Faceted", "Angular foundation with subtly convex bevels."),
     "pillow": ("Pillow", "Soft edges and gently convex faces."),
     "pebble": ("Pebble", "Deeply softened, symmetric rounded body."),
     "barrel": ("Barrel", "Controlled cylindrical face bulging."),
@@ -35,6 +37,10 @@ BASE_OPTIONS = {
 EDGE_OPTIONS = {
     "plain": ("Plain", "No added edge treatment."),
     "channels": ("Channels", "Shallow perimeter grooves."),
+    "wide-channels": ("Wide Channels", "Broader, deeper perimeter grooves."),
+    "scallops": ("Scallops", "Paired soft scoops along the twelve edges."),
+    "ribs": ("Ribs", "Interrupted rounded nicks leave finger-tracking ribs."),
+    "soft-ridges": ("Soft Ridges", "Paired shallow grooves leave a low ridge."),
 }
 
 CORNER_OPTIONS = {
@@ -52,10 +58,20 @@ _BASE_BUILDERS = {
     "balanced": partial(rounded_cube, 3.0),
     "mochi": partial(rounded_cube, 3.8),
     "spherocube": partial(rounded_cube, 5.8),
-    "faceted": partial(chamfered_cube, 2.4),
+    "faceted": faceted_cube,
     "pillow": partial(crowned_cube, 4.2, 100.0),
     "pebble": partial(crowned_cube, 6.6, 88.0),
     "barrel": partial(crowned_cube, 2.8, 65.0, cylindrical=True),
+}
+
+_EDGE_BUILDERS = {
+    "channels": apply_edge_channels,
+    "wide-channels": partial(apply_edge_channels, offsets=(8.1,), width=1.8, depth=0.75),
+    "scallops": apply_edge_scallops,
+    "ribs": apply_edge_ribs,
+    # The outer groove starts at 9.1 mm, beyond Balanced's 9 mm flat
+    # face limit. Preserve the 8.75–9 mm land outside the nested panel.
+    "soft-ridges": partial(apply_edge_channels, offsets=(7.7, 9.5), width=0.8, depth=0.55),
 }
 
 
@@ -107,7 +123,15 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
         # Do not offer edge/corner treatments that have negligible contact
         # with the current rounded or crowned body surface.
         if spec.edge != "plain" and spec.base == "pebble":
-            raise ValueError("Pebble is too round for the current edge channels")
+            raise ValueError("Pebble is too round for the current edge treatments")
+        if spec.edge in {"scallops", "ribs"} and spec.base == "spherocube":
+            raise ValueError(f"{spec.edge} needs a more defined physical edge than Spherocube")
+        # The revised convex Faceted bevel produces an invalid solid
+        # with the current spherical scallop cutter.
+        if spec.edge == "scallops" and spec.base == "faceted":
+            raise ValueError("Scallops are not compatible with the current Faceted bevel")
+        if spec.edge == "soft-ridges" and spec.base in {"spherocube", "pillow", "barrel"}:
+            raise ValueError("Soft Ridges need a broad enough flat perimeter")
         if spec.corner == "pockets" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"}:
             raise ValueError(
                 f"{spec.base} is too rounded for a meaningful pocket treatment"
@@ -175,8 +199,8 @@ def build_body_spec(spec: BodySpec) -> cq.Shape:
     validate_body_spec(spec)
     body = _BASE_BUILDERS[spec.base]()
 
-    if spec.edge == "channels":
-        body = apply_edge_channels(body)
+    if spec.edge != "plain":
+        body = _EDGE_BUILDERS[spec.edge](body)
     if spec.corner == "pockets":
         body = apply_corner_pockets(body)
     if spec.face == "nested":
