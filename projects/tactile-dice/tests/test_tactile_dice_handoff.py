@@ -43,6 +43,7 @@ def visible_traits(spec: DesignSpec) -> dict[str, str]:
         **resolve_body_spec(spec.body).as_dict(),
         "numbers": spec.number_style,
         "intensity": spec.intensity,
+        "size": spec.size,
     }
 
 
@@ -98,7 +99,7 @@ def test_intensity_variations_preserve_body_and_marks(intensity):
 
 def test_availability_preserves_other_traits_and_uses_all_safe_alternatives():
     mochi = BASELINE.spec
-    assert available_traits(mochi) == ("base", "edge", "numbers", "intensity")
+    assert available_traits(mochi) == ("base", "edge", "numbers", "intensity", "size")
     assert len(variation_specs(mochi, "base")) == 7
     assert len(variation_specs(mochi, "edge")) == 6
 
@@ -195,3 +196,16 @@ def test_texture_batch_preserves_decorated_baseline():
         "plain", "satin", "ripples", "woven", "grain", "fluted", "hammered",
     ]
     assert_one_trait_variation(baseline, "texture", available_traits(baseline))
+
+
+def test_size_batch_preserves_other_traits_and_scales_support(tmp_path):
+    from dataclasses import replace
+
+    baseline = replace(BASELINE.spec, size="20")
+    batch = variation_specs(baseline, "size")
+    assert [v.size for v in batch] == ["20", "24", "16"]
+    assert all(replace(v, size="20") == baseline for v in batch)
+    write_handoff_manifest(tmp_path, replace(BASELINE, spec=batch[-1]))
+    payload = json.loads((tmp_path / "manifest.json").read_text())
+    assert payload["manufacturing"]["nominal_body_size_mm"] == 16
+    assert payload["manufacturing"]["showcase"]["support"]["rail_mm"][0] == 4

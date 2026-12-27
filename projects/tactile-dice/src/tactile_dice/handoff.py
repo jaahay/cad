@@ -9,7 +9,6 @@ import shutil
 
 from .blueprints.d6.design import DesignSpec
 from .blueprints.d6.variations import TRAITS, TRAIT_LABELS
-from .blueprints.d6.parameters import SIZE
 from .manufacturing import showcase_manifest
 
 
@@ -77,10 +76,10 @@ def write_handoff_manifest(output: Path, design: DesignRef) -> Path:
             "print_stl": "print/showcase.stl",
         },
         "manufacturing": {
-            "nominal_body_size_mm": SIZE,
+            "nominal_body_size_mm": int(design.spec.size),
             "handoff": "neutral",
             "recommended_print_file": "print/showcase.stl",
-            "showcase": showcase_manifest(),
+            "showcase": showcase_manifest(int(design.spec.size)),
             "post_processing": {
                 "sanding": "none-by-default",
                 "support_removal": (
@@ -160,7 +159,7 @@ def write_batch_summary(
         (
             "Baseline: "
             f"**{baseline.shape_label} + {baseline.number_label} + "
-            f"{baseline.intensity_label}**"
+            f"{baseline.intensity_label} · {baseline.spec.size} mm**"
         ),
         f"Varied trait: **{TRAIT_LABELS[varied_trait]}**",
     ]
@@ -173,8 +172,8 @@ def write_batch_summary(
             "Select all STL files in `plate/` and open or drag them into your slicer together.",
             "This is a neutral handoff; no slicer project file is generated.",
             "",
-            "| Label | Shape | Numbers | Intensity | Plate STL |",
-            "| --- | --- | --- | --- | --- |",
+            "| Label | Shape | Numbers | Intensity | Size | Plate STL |",
+            "| --- | --- | --- | --- | --- | --- |",
         ]
     )
     for candidate in candidates:
@@ -183,7 +182,7 @@ def write_batch_summary(
             f"{candidate.label} | "
             f"{candidate.design.shape_label} | "
             f"{candidate.design.number_label} | "
-            f"{candidate.design.intensity_label} | "
+            f"{candidate.design.intensity_label} | {candidate.design.spec.size} mm | "
             f"`{candidate.plate_stl}` |"
         )
 

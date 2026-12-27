@@ -13,6 +13,7 @@ from functools import cache, partial
 
 import cadquery as cq
 
+from .size_trial import PROFILES
 from .surfaces import PANEL_DEPTH, apply_texture, decorate_face
 from .geometry import (
     CROWN_CYLINDER_AXES,
@@ -256,9 +257,11 @@ def count_surface_plane(spec: BodySpec, face: str, u: float, v: float) -> cq.Pla
     return face_plane(face, u, v, HALF)
 
 
-def build_body_spec(spec: BodySpec) -> cq.Shape:
+def build_body_spec(spec: BodySpec, profile=PROFILES["24"]) -> cq.Shape:
     validate_body_spec(spec)
-    body = _BASE_BUILDERS[spec.base]()
+    # Work in the common 24 mm construction frame until all cuts are complete.
+    body = (rounded_cube(profile.mochi_fillet / profile.scale)
+            if spec.base == "mochi" else _BASE_BUILDERS[spec.base]())
 
     if spec.edge != "plain":
         body = _EDGE_BUILDERS[spec.edge](body)
@@ -267,11 +270,11 @@ def build_body_spec(spec: BodySpec) -> cq.Shape:
     if spec.face == "nested":
         body = apply_nested_steps(body)
     elif spec.face != "plain":
-        body = decorate_face(body, spec.face)
+        body = decorate_face(body, spec.face, profile.scale)
 
     if spec.texture != "plain":
         inset = NESTED_OUTER_DEPTH if spec.face == "nested" else 0.0
-        body = apply_texture(body, spec.texture, inset)
+        body = apply_texture(body, spec.texture, inset, profile.scale)
 
     if not body.isValid() or len(body.Solids()) != 1:
         raise ValueError(f"Body specification did not produce one valid solid: {spec}")

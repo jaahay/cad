@@ -58,8 +58,7 @@ in the VS Code terminal. Keep the terminal and viewer visible together.
    the same neutral handoff and breakaway support as **Make one die**. The
    comparison offsets never enter the export. Q exits without further exports.
 
-The explorer uses the regular 24 mm designs. Smaller dice remain a separate
-size trial. Restart the explorer after changing Python sources.
+Choose **Size** independently of the other traits. The default is 24 mm. Try `./dice --body mochi-soft --numbers paws --size 16 --handoff` or compare all three with `./dice --body mochi-soft --numbers paws --batch size`. Restart the explorer after changing Python sources.
 
 ### Make one die
 
@@ -71,9 +70,10 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 - **Face treatment** — Plain, Nested Steps, Recessed Frame, Cushioned Panel, Contour Frame or Beveled Panel. On Balanced and Faceted, use `--face frame`, `cushioned`, `contour` or `beveled` with plain, scalloped or ribbed edges. The panel centers remain flat for the marks. The cushioned profile rounds the transition, while the bevel uses an angular slope.
 - **Surface texture** — Plain, Satin, Ripples, Woven, Grain, Fluted or Hammered. Use `./dice --base balanced --texture woven --numbers paws --handoff` or `--batch texture` on an untextured baseline. The four shallow bands around each count field fit Plain and Nested Steps on Balanced and Faceted with plain, scalloped or ribbed edges. Other frames and perimeter channels occupy that space. Satin uses fine engraved lines. Woven uses alternating diagonal impressions. Fine details may soften on a 0.4 mm nozzle.
 - **Number style** — Recessed pips, Paws, and other recessed motifs from the list below.
+- **Size** — 16, 20 or 24 mm.
 - **Tactile intensity** — Gentle, Standard, or Bold.
 
-The CAD-facing dimensions behind those choices stay internal. For example, users choose **Channels**, not a groove width in millimeters. Compatibility is likewise handled by the grammar: **Pockets** are hidden for the very round Mochi and Spherocube bases because they would add little useful geometry, and **Nested Steps** are hidden there because the current panel proportions would shrink the nominal 24 mm envelope.
+The CAD-facing dimensions behind those choices stay internal. For example, users choose **Channels**, not a groove width in millimeters. Compatibility is likewise handled by the grammar: **Pockets** are hidden for the very round Mochi and Spherocube bases because they would add little useful geometry, and **Nested Steps** are hidden there because the current panel proportions would shrink the nominal envelope.
 
 The grammar exposes compatible body traits with any count style and tactile intensity. Standard intensity remains the default mark geometry.
 
@@ -112,6 +112,7 @@ Choose a baseline die from a preset or build your own, then choose exactly one t
 - **Face treatment** — compare compatible panels and frames.
 - **Surface texture** — compare six textures with the plain control on a compatible body.
 - **Number style** — compare all number styles (a large batch; use individual handoffs for a smaller trial).
+- **Size** — compare all three sizes with the same treatments and markings.
 - **Tactile intensity** — compare Gentle, Standard, and Bold.
 - **Surprise one trait** — pick one of the available traits to explore.
 
@@ -120,18 +121,18 @@ Candidate **A** is always the baseline. Every other candidate changes only the s
 A batch looks like:
 
 ```text
-build/tactile-dice/prototype-batches/mochi-soft--paws--standard--vary-intensity/
+build/tactile-dice/prototype-batches/mochi-soft--paws--standard--24mm--vary-intensity/
   batch.json
   README.md
   candidates/
-    A-mochi-soft--paws--standard/
+    A-mochi-soft--paws--standard--24mm/
       manifest.json
       step/die.step
       stl/die.stl
     B-.../
     C-.../
   plate/
-    A-mochi-soft--paws--standard.stl
+    A-mochi-soft--paws--standard--24mm.stl
     B-....stl
     C-....stl
 ```
@@ -173,7 +174,7 @@ Three experimental base characters extend the original silhouettes:
 - **Barrel** — each face has a shallow cylindrical crown with cyclic orientation; no raw curvature controls.
 
 The existing Faceted base is the chamfered alternative. The new crowns keep the
-24 mm nominal unmarked body, but a centered recessed mark can remove the exact
+selected nominal unmarked body size, but a centered recessed mark can remove the exact
 tangent point. Nested Steps are unavailable on these curved faces; corner pockets
 are unavailable on the new crowns, and the current edge treatments have insufficient defined edge area on Pebble. These are experimental silhouettes; compare grip, count
 recognition, rolling and edge-down support removal before choosing a default.
@@ -225,7 +226,7 @@ Use the same print settings and compare count recognition, feel, finish and supp
 removal before committing to a preferred motif or intensity. The complete
 number-style batch is available when a larger comparison is useful.
 
-Tactile intensity:
+At 16 and 20 mm, Standard recesses are 0.65 and 0.80 mm deep respectively. The following dimensions describe the 24 mm design.
 
 - **Gentle** — shallow, subtle impressions (0.65 mm)
 - **Standard** — familiar default feel (0.90 mm)
@@ -235,7 +236,7 @@ Depth is measured inward along the local surface normal at each count center, in
 
 Every design keeps the same d6 rules:
 
-- nominal body size: **24 x 24 x 24 mm**
+- nominal body size: **16, 20 or 24 mm per side**
 - values **1 through 6**, once each
 - opposite faces **1↔6, 2↔5, 3↔4**
 - no numerals
@@ -287,7 +288,7 @@ The d6 blueprint defaults to Mochi with standard recessed pips. Choose a body pr
 ```sh
 uv run python tools/export_project.py tactile-dice
 uv run python tools/export_project.py tactile-dice --blueprint d6 --param body=mochi-soft --param number_style=paws
-uv run python tools/preview_project.py tactile-dice --blueprint d6 --param base=faceted --param corner=pockets --param intensity=bold --watch
+uv run python tools/preview_project.py tactile-dice --blueprint d6 --param base=faceted --param corner=pockets --param intensity=bold --param size=20 --watch
 uv run python tools/validate_mesh.py build/tactile-dice
 uv run pytest projects/tactile-dice/tests
 ```

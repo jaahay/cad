@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import cadquery as cq
 
+from .blueprints.d6.size_trial import PROFILES
+
+SIZE_OPTIONS = {key: (f"{key} mm", "Nominal body size") for key in PROFILES}
+
 from .blueprints.d6.body import (
     BASE_OPTIONS,
     CORNER_OPTIONS,
@@ -168,7 +172,7 @@ def resolve_design(blueprint: str, parameters: dict[str, str]) -> dict[str, str]
     if blueprint != "d6":
         raise ValueError(f"Unknown tactile-dice blueprint: {blueprint}")
     traits = {"base", "edge", "corner", "face", "texture"}
-    unknown = parameters.keys() - traits - {"body", "number_style", "intensity"}
+    unknown = parameters.keys() - traits - {"body", "number_style", "intensity", "size"}
     if unknown:
         raise ValueError(f"Unknown d6 parameters: {', '.join(sorted(unknown))}")
     if traits.intersection(parameters):
@@ -188,7 +192,7 @@ def resolve_design(blueprint: str, parameters: dict[str, str]) -> dict[str, str]
         raise ValueError(f"Unknown tactile-dice mark style: {style}")
     intensity = parameters.get("intensity", "standard")
     validate_intensity(intensity)
-    return DesignSpec(resolve_body_spec(body).slug, style, intensity).as_dict()
+    return DesignSpec(resolve_body_spec(body).slug, style, intensity, parameters.get("size", "24")).as_dict()
 
 
 def build_design_spec(spec: DesignSpec) -> dict[str, cq.Shape]:
@@ -199,13 +203,15 @@ def build_design(
     body_name: str,
     mark_style: str,
     intensity: str = "standard",
+    size: str = "24",
 ) -> dict[str, cq.Shape]:
-    return build_design_spec(DesignSpec(body_name, mark_style, intensity))
+    return build_design_spec(DesignSpec(body_name, mark_style, intensity, size))
 
 
 def build(blueprint: str, **parameters: str) -> dict[str, cq.Shape]:
     spec = DesignSpec(**resolve_design(blueprint, parameters))
     body_spec = resolve_body_spec(spec.body)
     validate_project()
-    return {"die": finish_die(build_body_spec(body_spec), body_spec,
-                              spec.number_style, spec.intensity)}
+    profile = PROFILES[spec.size]
+    return {"die": finish_die(build_body_spec(body_spec, profile), body_spec,
+                              spec.number_style, spec.intensity, profile)}

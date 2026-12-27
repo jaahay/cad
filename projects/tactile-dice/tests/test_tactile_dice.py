@@ -555,7 +555,7 @@ def test_resolved_identity_and_catalog_without_cad_builds():
     ):
         params = dict(body.as_dict(), number_style=style, intensity=intensity)
         resolved = resolve_design("d6", params)
-        assert resolved == dict(body=body.slug, number_style=style, intensity=intensity)
+        assert resolved == dict(body=body.slug, number_style=style, intensity=intensity, size="24")
         assert resolve_design("d6", resolved) == resolved
 
 
@@ -609,3 +609,38 @@ def test_neighboring_texture_cutters_leave_a_nozzle_width(texture):
     assert len(row) >= 2
     for left, right in zip(row, row[1:]):
         assert left.distance(right) >= 0.4 - 1e-6
+
+
+@pytest.mark.parametrize("size, depth", (("16", 0.65), ("20", 0.8), ("24", 0.9)))
+def test_selected_mochi_size_preserves_trial_geometry(size, depth):
+    die = build_design("mochi-soft", "pips", size=size)["die"]
+    expected = {"16": 3820.845, "20": 7443.292, "24": 12892.630}
+    assert die.Volume() == pytest.approx(expected[size], abs=0.1)
+    solid = die.Solids()[0]
+    floor = int(size) / 2 - depth
+    assert solid.isInside((0, 0, floor - 0.02), 1e-6)
+    assert not solid.isInside((0, 0, floor + 0.02), 1e-6)
+
+
+@pytest.mark.parametrize("size, traits", [
+    ("16", dict(base="balanced", edge="scallops", corner="pockets",
+                face="nested", texture="woven")),
+    ("20", dict(base="faceted", face="contour")),
+])
+def test_small_decorated_dice(size, traits):
+    name = make_custom_body_slug(**traits)
+    die = build_design(name, "paws", "bold", size=size)["die"]
+    assert die.isValid() and len(die.Solids()) == 1
+    box = die.BoundingBox()
+    assert (box.xlen, box.ylen, box.zlen) == pytest.approx([int(size)] * 3, abs=0.01)
+    assert build_showcase_print(die, size=int(size)).isValid()
+
+
+@pytest.mark.parametrize("scale", (16 / 24, 20 / 24))
+def test_compact_texture_clearance(scale):
+    from tactile_dice.blueprints.d6.surfaces import _strip
+
+    for texture in ("satin", "woven", "grain", "fluted", "hammered"):
+        row = _strip(texture, scale)
+        for left, right in zip(row, row[1:]):
+            assert left.distance(right) * scale >= 0.4 - 1e-6

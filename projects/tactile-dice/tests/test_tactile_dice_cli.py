@@ -99,7 +99,7 @@ def test_cli_help_uses_trait_language_and_output_modes() -> None:
     assert "--marks" not in result.stdout
     assert "--intensity" in result.stdout
     assert "--handoff" in result.stdout
-    assert "--batch {base,edge,corner,face,texture,numbers,intensity,surprise}" in normalized_help
+    assert "--batch {base,edge,corner,face,texture,numbers,size,intensity,surprise}" in normalized_help
     assert "one trait" in normalized_help
     assert "one axis" not in normalized_help
 
@@ -113,7 +113,7 @@ def test_unavailable_scripted_batch_fails_before_geometry():
 
 def test_custom_batch_interactive_menu_filters_available_traits():
     # Prototype batch -> custom -> Mochi + plain traits -> pips -> standard -> quit.
-    result = run_cli(input_text="2\n2\n2\n1\n1\n1\n1\n2\nq\n")
+    result = run_cli(input_text="2\n2\n2\n1\n1\n1\n1\n2\n1\nq\n")
     assert result.returncode == 0, result.stderr
     menu = result.stdout.split("What should change?:", 1)[1]
     assert "Base character" in menu
@@ -139,7 +139,7 @@ def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_pat
     spec.loader.exec_module(cli)
     monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
 
-    def fake_handoff(module, body, numbers, intensity, *, output, announce):
+    def fake_handoff(module, body, numbers, intensity, *, size, output, announce):
         path = output / "print" / "showcase.stl"
         path.parent.mkdir(parents=True)
         path.write_bytes(body.encode())

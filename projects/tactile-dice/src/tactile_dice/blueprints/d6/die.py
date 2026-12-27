@@ -6,6 +6,7 @@ import cadquery as cq
 
 from .body import BodySpec, count_surface_plane
 from .design import intensity_depth
+from .size_trial import PROFILES
 from .geometry import face_plane, motif_cutter, pip_cutter, pip_radius
 from .motifs import MOTIF_STYLES
 from .parameters import FACE_VALUES, OPPOSITE_FACES, PIP_OFFSET, PIP_OPENING_DIAMETER, PIPS
@@ -57,23 +58,23 @@ def _cut_counts(
     return body
 
 
-def cut_pips(
-    body: cq.Shape, *, size: float, pitch: float,
-    radius: float, depth: float,
-) -> cq.Shape:
-    """Fixed flat-face size comparison, using each trial's own dimensions."""
-    return _cut_counts(body, "pips", depth, lambda face, u, v: face_plane(face, u, v, size / 2),
-                       pitch=pitch, radius=radius)
-
-
 def finish_die(
     body: cq.Shape,
     spec: BodySpec,
     mark_style: str = "pips",
     intensity: str = "standard",
+    profile=PROFILES["24"],
 ) -> cq.Shape:
-    return _cut_counts(
-        body, mark_style, intensity_depth(intensity),
+    scale = profile.scale
+    depth = intensity_depth(intensity) * (profile.standard_depth / intensity_depth("standard")) / scale
+    # Keep the original layout inside narrow panels. Plain Mochi uses
+    # the exact pitch and opening from the physical comparison profiles.
+    trial = spec.base == "mochi" and mark_style == "pips"
+    pitch = profile.pitch / scale if trial else PIP_OFFSET
+    opening = profile.opening / scale if trial else PIP_OPENING_DIAMETER
+    die = _cut_counts(
+        body, mark_style, depth,
         lambda face, u, v: count_surface_plane(spec, face, u, v),
-        pitch=PIP_OFFSET,
+        pitch=pitch, radius=pip_radius(depth, opening),
     )
+    return die if scale == 1 else die.scale(scale)

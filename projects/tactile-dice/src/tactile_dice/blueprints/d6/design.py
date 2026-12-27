@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 
+from .size_trial import PROFILES
+
+
 INTENSITY_DEPTHS = {
     "gentle": 0.65,
     "standard": 0.90,
@@ -20,13 +23,20 @@ class DesignSpec:
     number_style: str
     intensity: str = "standard"
 
+    size: str = "24"
+
+    def __post_init__(self):
+        if self.size not in PROFILES:
+            raise ValueError(f"Unsupported die size {self.size!r}. Choose 16, 20 or 24 mm.")
+
     @property
     def slug(self) -> str:
-        return f"{self.body}--{self.number_style}--{self.intensity}"
+        return f"{self.body}--{self.number_style}--{self.intensity}--{self.size}mm"
 
     def as_dict(self) -> dict[str, str]:
         return {
             "body": self.body,
+            "size": self.size,
             "number_style": self.number_style,
             "intensity": self.intensity,
         }
