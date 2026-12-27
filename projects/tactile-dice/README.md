@@ -158,7 +158,9 @@ The six original bodies remain available as **presets**:
 - **Corner Pockets** — three recessed shoulders around each preserved convex corner
 - **Nested Steps** — layered tactile faces
 
-Each preset uses the same composable body engine. In particular, **Corner Pockets** is the Balanced base with the Pockets treatment. Its three scoops per corner lie inside the adjacent flat face shoulders, preserving the convex diagonal crest rather than creating a corner-down supporting rim.
+Each preset uses the same composable body engine. In particular, **Corner Pockets** is the Balanced base with the Pockets treatment. Each pocket sits near the end of an edge, clear of the numbered faces.
+The three scoops around each corner leave the convex tip intact. On a flat
+table, the straight edge on either side of each scoop bridges the opening.
 
 Build-your-own bodies use the bounded Base + Edge + Corner + Face grammar above.
 

@@ -1,6 +1,5 @@
 """Geometric primitives for the tactile d6."""
 
-from itertools import product
 from math import sqrt
 
 import cadquery as cq
@@ -182,23 +181,26 @@ def edge_feature_centers(positions: tuple[float, ...]):
                     yield axis, tuple(center)
 
 
-def apply_edge_scallops(body: cq.Shape) -> cq.Shape:
-    """Place paired scoops at a fixed radial depth below the actual edge."""
-    radius, depth = 2.4, 0.85
+def _edge_scoops(body: cq.Shape, position: float, radius: float, depth: float) -> cq.Shape:
+    """Measure one edge bisector, then replicate by reflection and cyclic symmetry."""
+    origin = cq.Vector(position, 0, 0)
+    direction = cq.Vector(0, 1, 1).normalized()
+    ray = cq.Edge.makeLine(origin, origin + direction.multiply(SIZE))
+    vertices = body.intersect(ray).Vertices()
+    surface = max((vertex.Center() - origin).dot(direction) for vertex in vertices)
+    transverse = (surface + radius - depth) / sqrt(2)
+    sphere = wp_solid(cq.Workplane("XY").sphere(radius))
     cutters = []
-    for axis, nominal in edge_feature_centers((-5.2, 5.2)):
-        origin = cq.Vector(*(value if i == axis else 0.0
-                             for i, value in enumerate(nominal)))
-        direction = cq.Vector(*(0.0 if i == axis else (1 if value > 0 else -1) / sqrt(2)
-                                for i, value in enumerate(nominal)))
-        ray = cq.Edge.makeLine(origin, origin + direction.multiply(SIZE))
-        # The input is the uncut convex base, so the outward endpoint of
-        # the intersection gives the physical edge surface on this ray.
-        vertices = body.intersect(ray).Vertices()
-        distance = max((vertex.Center() - origin).dot(direction) for vertex in vertices)
-        center = origin + direction.multiply(distance + radius - depth)
-        cutters.append(wp_solid(cq.Workplane("XY").sphere(radius).translate(center.toTuple())))
+    for axis, nominal in edge_feature_centers((-position, position)):
+        center = tuple(value if i == axis else value / HALF * transverse
+                       for i, value in enumerate(nominal))
+        cutters.append(sphere.translate(center))
     return body.cut(*cutters)
+
+
+def apply_edge_scallops(body: cq.Shape) -> cq.Shape:
+    """Pair of scoops on each physical edge, clear of the central support."""
+    return _edge_scoops(body, position=5.2, radius=2.4, depth=0.85)
 
 
 def apply_edge_ribs(body: cq.Shape) -> cq.Shape:
@@ -215,21 +217,13 @@ def apply_edge_ribs(body: cq.Shape) -> cq.Shape:
 
 
 def apply_corner_pockets(body: cq.Shape) -> cq.Shape:
-    """Recess the three face shoulders of each corner, preserving its crest.
+    """Scoop the three edge ends approaching each corner, leaving the apex intact.
 
-    Cutting the diagonal apex creates a concave rim on which a die can
-    stand. These scoops stay within the flat count-bearing faces of both
-    eligible bases (the smaller flat half-width is 9 mm). Retaining the
-    perimeter and convex corner avoids creating a new diagonal support.
+    The opening spans less than 0.79 mm either side of its center, between
+    the last rib at 7.35 mm and the start of the corner round at 9 mm.
+    The remaining straight edge bridges each recess on a flat table.
     """
-    radius, offset, shoulder = 1.05, 0.05, 7.9
-    cutters = []
-    for signs in product((-1, 1), repeat=3):
-        for axis in range(3):
-            center = [sign * shoulder for sign in signs]
-            center[axis] = signs[axis] * (HALF + offset)
-            cutters.append(wp_solid(cq.Workplane("XY").sphere(radius).translate(center)))
-    return body.cut(*cutters)
+    return _edge_scoops(body, position=8.18, radius=0.84, depth=0.55)
 
 
 def face_panel_cutter(face: str, size: float, depth: float) -> cq.Shape:

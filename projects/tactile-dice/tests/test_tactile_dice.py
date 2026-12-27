@@ -1,6 +1,6 @@
 from functools import lru_cache
 from itertools import product
-from math import acos, degrees, sqrt
+from math import cos, radians, sqrt
 
 import pytest
 
@@ -127,36 +127,48 @@ def test_corner_pockets_remove_material_without_removing_the_corner_crest(base: 
     plain = build_body(make_custom_body_slug(base)).Solids()[0]
     pocketed = build_body(make_custom_body_slug(base, corner="pockets")).Solids()[0]
     assert pocketed.Volume() < plain.Volume() - 1.0
+    crest = 9 + 3 / sqrt(2) if base == "balanced" else 10.8 + 0.4 / sqrt(2)
     for signs in product((-1, 1), repeat=3):
-        # Three recessed shoulders on the adjacent faces of each corner.
         for axis in range(3):
-            point = [sign * 7.9 for sign in signs]
-            point[axis] = signs[axis] * 11.5
-            assert plain.isInside(tuple(point), 1e-6)
-            assert not pocketed.isInside(tuple(point), 1e-6)
-            point[axis] = signs[axis] * 10.9
-            assert pocketed.isInside(tuple(point), 1e-6)
+            def probe(position, depth):
+                point = [sign * (crest - depth / sqrt(2)) for sign in signs]
+                point[axis] = signs[axis] * position
+                return tuple(point)
+
+            assert plain.isInside(probe(8.18, 0.50), 1e-6)
+            assert not pocketed.isInside(probe(8.18, 0.50), 1e-6)
+            assert pocketed.isInside(probe(8.18, 0.60), 1e-6)
+            # Intact edge contacts on both sides bridge the recess.
+            for position in (7.36, 8.99):
+                assert pocketed.isInside(probe(position, 0.01), 1e-6)
+            # A pocket on the numbered face would resemble another pip.
+            face = [sign * 7.9 for sign in signs]
+            face[axis] = signs[axis] * 11.99
+            assert pocketed.isInside(tuple(face), 1e-6)
         assert pocketed.isInside(tuple(sign * 10.5 for sign in signs), 1e-6)
 
 
 @pytest.mark.parametrize("base", ("balanced", "faceted"))
-@pytest.mark.parametrize("edge, face", (("plain", "plain"), ("scallops", "nested")))
+@pytest.mark.parametrize("edge, face", (("plain", "plain"), ("scallops", "nested"), ("wide-channels", "nested")))
 def test_corner_down_crest_remains_unstable(base, edge, face):
-    # Body symmetry makes all eight corners and three axes equivalent.
-    plain = build_body(make_custom_body_slug(base, edge=edge, face=face))
     pocketed = build_body(make_custom_body_slug(base, edge=edge, corner="pockets", face=face))
-    angle = degrees(acos(1 / sqrt(3)))
+    solid = pocketed.Solids()[0]
+    crest = 9 + 3 / sqrt(2) if base == "balanced" else 10.8 + 0.4 / sqrt(2)
+    for depth, expected in ((0.50, False), (0.60, True)):
+        y = crest - depth / sqrt(2)
+        assert solid.isInside((8.18, y, y), 1e-6) == expected
 
-    def heights(body):
-        return [body.rotate((0, 0, 0), (1, -1, 0), angle + delta).BoundingBox().zmax
-                for delta in (-5, 0, 5)]
-
-    before = heights(plain)
-    after = heights(pocketed)
-    assert after == pytest.approx(before, abs=0.005)
-    # Center of mass of the symmetric unmarked body is the origin;
-    # tipping either direction lowers it, so corner-down is not a minimum.
-    assert after[1] > max(after[0], after[2]) + 0.03
+    # Both bases are subsets of a rounded cube. For a direction n in
+    # one octant its support height is r + (HALF-r) * sum(abs(n)).
+    # The diagonal maximizes this bound. Check that each actual corner
+    # reaches it, so any tilt lowers the symmetric body's support height.
+    radius = 3.0 if base == "balanced" else 2.7
+    center_distance = sqrt(3) * (SIZE / 2 - radius)
+    tolerance = 0.0001
+    for signs in product((-1, 1), repeat=3):
+        diagonal = (center_distance + radius - tolerance) / sqrt(3)
+        assert solid.isInside(tuple(sign * diagonal for sign in signs), 1e-6)
+    assert center_distance * (1 - cos(radians(1))) - tolerance > 0.002
 
 
 def test_faceted_scallops_cut_the_edge_shoulders_and_preserve_the_crest():
