@@ -9,7 +9,8 @@ from .blueprints.d6.parameters import FACE_VALUES
 
 # Advisory design-review threshold, not an inferred probability limit.
 REVIEW_OFFSET_FRACTION = 0.005
-MESH_TOLERANCE_MM = 0.01
+MESH_DEFLECTION = 0.01
+MESH_ANGULAR_TOLERANCE_RAD = 0.08
 HEIGHT_BAND_MM = 0.03
 TILT_DEGREES = 5
 
@@ -68,7 +69,7 @@ def screen_die(die, size_mm):
     center = np.array(die.Center().toTuple())
     offset = float(np.linalg.norm(center))
     # Mesh a separate copy so a coarser export cannot change the samples.
-    vertices, _ = die.copy(mesh=False).tessellate(MESH_TOLERANCE_MM, 0.08)
+    vertices, _ = die.copy(mesh=False).tessellate(MESH_DEFLECTION, MESH_ANGULAR_TOLERANCE_RAD)
     points = np.array([vertex.toTuple() for vertex in vertices]) - center
     report = {
         "nominal_size_mm": size_mm,
@@ -83,13 +84,14 @@ def screen_die(die, size_mm):
         "rest_method": {
             "tilt_degrees": TILT_DEGREES,
             "directions_per_rest": 8,
-            "mesh_tolerance_mm": MESH_TOLERANCE_MM,
+            "mesh_deflection": MESH_DEFLECTION,
+            "mesh_angular_tolerance_rad": MESH_ANGULAR_TOLERANCE_RAD,
             "height_band_mm": HEIGHT_BAND_MM,
         },
         "limitations": (
-            "Uniform-density CAD only. Rest findings describe sampled nominal "
-            "orientations, not all equilibria or probabilities. Printing, "
-            "finishing, friction and rolling dynamics are unmeasured."
+            "Assumes a solid with uniform density. The rest check samples a few "
+            "tilts and cannot predict how often each face will come up. Printing, "
+            "finishing and surface friction may change how the die rolls."
         ),
     }
     report["quality_notes"] = quality_notes(report)
@@ -100,19 +102,22 @@ def quality_notes(report):
     """Explain potentially consequential findings without asserting fairness."""
     notes = []
     if report["offset_review_suggested"]:
-        notes.append(f"Mass offset {report['offset_mm']:.3f} mm "
-                     f"({100 * report['offset_fraction_of_size']:.2f}% of size); review balance.")
-    faces = [row["downward_faces"][0] for row in report["rest_samples"]
-             if row["kind"] == "face" and row["finding"] != "restoring"]
+        notes.append(f"The center of mass is {report['offset_mm']:.3f} mm off-center "
+                     f"({100 * report['offset_fraction_of_size']:.2f}% of die size). "
+                     "Check the printed die for uneven rolling.")
+    # Report the upward face values that a player would read.
+    faces = sorted(7 - row["downward_faces"][0] for row in report["rest_samples"]
+                   if row["kind"] == "face" and row["finding"] != "restoring")
     if faces:
         values = ", ".join(map(str, faces))
-        notes.append(f"Restoring behavior not established with faces {values} down; check face landings.")
-    for kind in ("edge", "corner"):
+        notes.append(f"Could not confirm that the die settles flat with {values} facing up. "
+                     "Check these landings in test rolls.")
+    for kind, total in (("edge", 12), ("corner", 8)):
         count = sum(row["finding"] != "downhill" for row in report["rest_samples"]
                     if row["kind"] == kind)
         if count:
-            notes.append(f"{count} {kind} orientations lack a clear downhill tilt; "
-                         "check for cocked rolls.")
+            notes.append(f"Could not confirm that the die tips off {count} of its {total} {kind}s. "
+                         f"Check for rolls that stop on a{'n' if kind == 'edge' else ''} {kind}.")
     return notes
 
 
@@ -133,11 +138,14 @@ def summarize_rolls(counts, *, cocked=0, off_tray=0):
     if len(counts) != 6 or any(type(c) is not int or c < 0 for c in (*counts, cocked, off_tray)):
         raise ValueError("Provide six non-negative integer face counts and non-negative exclusions")
     total = sum(counts)
-    if not total:
-        raise ValueError("At least one readable roll is required")
+    if total + cocked + off_tray == 0:
+        raise ValueError("Record at least one roll attempt")
     z = 1.959963984540054
     rows = []
     for face, count in enumerate(counts, 1):
+        if not total:
+            rows.append({"face": face, "count": count, "fraction": None, "wilson_95": None})
+            continue
         p = count / total
         denom = 1 + z*z / total
         center = (p + z*z / (2*total)) / denom
@@ -146,6 +154,8 @@ def summarize_rolls(counts, *, cocked=0, off_tray=0):
                      "wilson_95": [max(0., center-radius), min(1., center+radius)]})
     return {"readable_rolls": total, "cocked": cocked, "off_tray": off_tray,
             "attempts": total + cocked + off_tray, "faces": rows,
-            "limitations": "Individual approximate 95% intervals, not simultaneous bounds. "
-                           "The summary assumes comparable independent readable rolls. "
-                           "Small samples cannot establish fairness."}
+            "limitations": (
+                "The approximate 95% ranges show uncertainty in each face's estimated chance, "
+                "assuming comparable independent rolls. Small samples cannot prove fairness."
+                if total else "No readable rolls. Face percentages and ranges cannot be calculated."
+            )}

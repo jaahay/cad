@@ -220,3 +220,11 @@ def build(blueprint: str, **parameters: str) -> dict[str, cq.Shape]:
     profile = PROFILES[spec.size]
     return {"die": finish_die(build_body_spec(body_spec, profile), body_spec,
                               spec.number_style, spec.intensity, profile)}
+
+
+
+def quality_report(blueprint: str, parameters: dict[str, str], parts: dict[str, cq.Shape]) -> dict:
+    """Report on the finished solid already built for a repository export."""
+    from .assessment import screen_die
+
+    return screen_die(parts["die"], int(parameters["size"]))

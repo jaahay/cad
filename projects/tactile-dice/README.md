@@ -318,33 +318,35 @@ surface. The explicit 24 mm baseline keeps this comparison order regardless of t
 
 ## Mass balance and rolling assessment
 
-The normal designer automatically screens a finished, support-free solid when
-previewed or exported. It displays advisory notes only for potentially
-consequential mass offsets or inconclusive/unfavorable rest samples. A preview
-reuses its cached result, each print handoff stores the screen in its manifest,
-and prototype batches collect candidate notes in their summary. Raw dice
-exports save a `quality.json` report. These notes do not remove options, prevent
-export or certify fairness. Actual manufacturability and rolling behavior
-remain subject to physical printing and testing.
+When you preview or export a die, the designer checks two things: whether
+its center of mass is near the middle, and whether it appears likely to tip
+off its edges and corners and settle on a face. If it finds a concern, it
+suggests what to check when you roll the printed die. You can still use any
+valid design. A quiet CAD check does not prove fair rolling.
 
-The saved quality report includes the ideal finished solid volume,
-signed center of mass in the canonical coordinates (+X=3, +Y=2, +Z=1), its
-displacement from the nominal center, and displacement divided by nominal
-side length. Uniform density is assumed. At or above 0.5% of side length
-(0.08 mm at 16 mm), review the geometry. At 1% consider revising it if practical.
-These are advisory design heuristics; no particular roll bias follows from
-them, and no choice is disabled.
+Print handoffs include the full report in `manifest.json`. Prototype batches
+list any notes by candidate in their summary, and raw exports save
+`quality.json`. These checks run on the finished solid without print supports
+and assume uniform density. Printing and finishing can affect the result.
 
-The rest screen evaluates the six faces, twelve edges and eight corners of
-the marked die. For each nominal downward orientation it compares the height
-of the center of mass with eight five-degree tilts in evenly spaced directions.
-Downward faces are the contact-side values (a face-down 1 means a face-up 6).
-A measured drop greater than 0.03 mm is labeled downhill. A rise greater than
-0.03 mm in every sampled direction is labeled restoring. Other results are
-inconclusive. Support heights use a 0.01 mm tessellation target; the height
-band is a practical numerical tolerance, not a certified error bound.
-A favorable screen can miss other equilibria, frictional effects and smaller
-tilts. Prioritize reliable face landings and investigate inconclusive rests.
+### How the CAD check works
+
+The report gives the finished volume and center of mass in the die coordinate
+system (+X=3, +Y=2, +Z=1), including the distance from the center. A displacement
+of 0.5% of the side length or more (0.08 mm at 16 mm) prompts a balance note.
+This is an advisory threshold, not a predicted roll bias.
+
+To check resting positions, the model is tilted five degrees in eight
+directions from each face, edge and corner-down position. A decrease in
+center-of-mass height of more than 0.03 mm is labeled downhill in the report;
+an increase of more than 0.03 mm in every sampled direction is labeled
+restoring. Other results are inconclusive. The tessellation uses CadQuery's
+deflection setting of 0.01 and angular tolerance of 0.08 radians. The height
+band is a practical tolerance, not a certified error bound. Other resting
+positions, friction and smaller tilts may be missed.
+
+The report records the face values on the underside. For face landings, the
+CLI notes use the number facing up (a face-down 1 means a face-up 6).
 
 ### Physical comparison
 
@@ -352,8 +354,9 @@ Select the control and contrasting candidates using the CAD report. Print under
 the same settings, material, orientation and finishing, preferably with dense
 infill for comparisons. Remove the rails consistently. Alternate blocks of 60
 attempts per candidate, three blocks each, using the same flat tray and cup or
-tower. Record each readable top face and all cocked or off-tray attempts.
-Do not reroll excluded attempts silently. Keep separate tallies for each
+tower. Record each attempt once. If it leaves the tray, count it as off-tray; otherwise,
+if it stops without a clear top face, count it as cocked. Record the top face
+for all other rolls. Do not silently reroll excluded attempts. Keep separate tallies for each
 physical specimen.
 
 | Candidate | 1 | 2 | 3 | 4 | 5 | 6 | Cocked | Off tray |
@@ -367,12 +370,15 @@ Example of 180 readable rolls (illustration only):
 ./dice --roll-counts 30 30 30 30 30 30 --cocked 0 --off-tray 0
 ```
 
-The result reports per-face frequencies and individual approximate 95% Wilson
-intervals. Even 30 of 180 has an interval of about 12–23%, so this trial is useful
-for gross skew and cocked outcomes, not certification. Repeat with independently
-printed specimens if a discrepancy appears. Real infill, voids, rail scars,
-paint, surface friction and rolling dynamics are outside the ideal CAD model.
-Physical results remain pending under #29.
+The result shows counts and percentages of readable rolls, with approximate
+95% ranges for each face. A fair die would show each face about 16.7% of the
+time over many rolls. Even 30 of 180 gives a range of about 12–23%, so this
+trial can identify large differences and trouble settling flat, but cannot
+prove fairness. Repeat with separately printed specimens if a discrepancy
+appears. If no rolls have a clear top face, the percentages are unavailable
+and the unsuccessful attempts are still reported. Actual infill, air gaps,
+rail scars, paint and friction can affect rolling. Physical results remain
+pending in #31 as part of the comparison program in #29.
 
 ### Initial geometric screen
 
@@ -380,7 +386,7 @@ The initial comparison used CadQuery 2.7 locally. The values below are rounded
 CAD estimates, not measurements of printed specimens. All six face samples
 were restoring for each candidate.
 
-| Design | Size (mm) | Volume (mm³) | COM displacement (mm) | Edge/corner samples |
+| Design | Size (mm) | Volume (mm³) | Center-of-mass offset (mm) | Edge/corner samples |
 | --- | ---: | ---: | ---: | --- |
 | Mochi standard pips | 16 | 3821 | 0.022 | All downhill |
 | Mochi standard pips | 20 | 7443 | 0.027 | All downhill |

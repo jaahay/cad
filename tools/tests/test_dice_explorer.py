@@ -177,7 +177,7 @@ def test_preview_warns_for_current_candidate_and_reuses_cached_screen(monkeypatc
     explore(project, lambda *args, **kwargs: next(steps), Mock(),
             back="back", favorite=tmp_path / "favorite.json", show=Mock())
     assert evaluate.call_count == 2
-    assert "B · CAD quality: Mass offset" in capsys.readouterr().out
+    assert "B · CAD check: The center of mass" in capsys.readouterr().out
 
 
 def test_explorer_reaches_every_public_body_via_presets_and_trait_edits():

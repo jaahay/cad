@@ -71,9 +71,9 @@ def explore(module, choose, handoff, *, back, favorite=None, show=None, initial=
             show(reference.translate((-gap, 0, 0)), current.translate((gap, 0, 0)),
                  names=["A - Reference", "B - Current"], port=3939)
             for note in reference_screen["quality_notes"]:
-                print(f"  A · CAD quality: {note}")
+                print(f"  A · CAD check: {note}")
         for note in screen["quality_notes"]:
-            print(f"  {'B · ' if pinned else ''}CAD quality: {note}")
+            print(f"  {'B · ' if pinned else ''}CAD check: {note}")
 
     def try_trait(original, pinned, trait):
         # Keep numbering stable while auditioning alternatives.

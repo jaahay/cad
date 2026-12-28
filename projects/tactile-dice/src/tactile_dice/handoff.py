@@ -189,12 +189,12 @@ def write_batch_summary(
             f"`{candidate.plate_stl}` |"
         )
 
-    lines.extend(["", "CAD quality notes (advisory; physical rolling remains unverified):"])
+    lines.extend(["", "CAD checks (test printed dice to confirm):"])
     for candidate in candidates:
         for note in candidate.quality_notes:
             lines.append(f"- {candidate.label}: {note}")
     if not any(candidate.quality_notes for candidate in candidates):
-        lines.append("- No concerns flagged by the sampled CAD screen.")
+        lines.append("- No concerns found in the sampled CAD checks.")
 
     readme_path = output / "README.md"
     readme_path.write_text("\n".join(lines) + "\n", encoding="utf-8")

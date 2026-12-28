@@ -71,9 +71,26 @@ def test_screen_flags_concerns_without_unmarked_reference():
     assert not report["quality_notes"]
     assert "body_volume_mm3" not in report
     shifted = screen_die(cube.translate((0.09, 0, 0)), 16)
-    assert any("Mass offset" in note for note in shifted["quality_notes"])
+    assert any("center of mass" in note for note in shifted["quality_notes"])
     sphere = cq.Workplane("XY").sphere(8).val()
     round_report = screen_die(sphere, 16)
-    assert any("face landings" in note for note in round_report["quality_notes"])
-    assert any("edge orientations" in note for note in round_report["quality_notes"])
-    assert any("corner orientations" in note for note in round_report["quality_notes"])
+    assert any("settles flat" in note for note in round_report["quality_notes"])
+    assert any("12 of its 12 edges" in note for note in round_report["quality_notes"])
+    assert any("8 of its 8 corners" in note for note in round_report["quality_notes"])
+
+
+def test_rolls_with_no_clear_top_face_are_recorded():
+    report = summarize_rolls([0] * 6, cocked=8, off_tray=2)
+    assert report["attempts"] == 10
+    assert report["readable_rolls"] == 0
+    assert all(row["fraction"] is None and row["wilson_95"] is None for row in report["faces"])
+
+
+def test_stability_note_uses_readable_top_face():
+    from tactile_dice.assessment import quality_notes
+
+    notes = quality_notes({
+        "offset_review_suggested": False,
+        "rest_samples": [{"kind": "face", "finding": "inconclusive", "downward_faces": [1]}],
+    })
+    assert "6 facing up" in notes[0]

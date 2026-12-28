@@ -324,7 +324,7 @@ def quality_screen(die, size):
     return import_module("tactile_dice.assessment").screen_die(die, int(size))
 
 
-def print_quality_notes(screen, *, prefix="CAD quality"):
+def print_quality_notes(screen, *, prefix="CAD check"):
     for note in screen["quality_notes"]:
         print(f"  {prefix}: {note}")
 
@@ -338,17 +338,11 @@ def export_design(
     size: str,
     announce: bool = True,
 ) -> Path:
-    screen = {}
-
-    def inspect(parts):
-        screen.update(quality_screen(parts["die"], size))
-
     output = export_resolved_design(
         module, PROJECT_SLUG, "d6",
         module.DesignSpec(body, number_style, intensity, size).as_dict(),
-        inspect_parts=inspect,
     )
-    (output / "quality.json").write_text(json.dumps(screen, indent=2) + "\n", encoding="utf-8")
+    report_path = output / "quality.json"
     if announce:
         design = design_ref(module, body, number_style, intensity, size)
         print()
@@ -362,7 +356,9 @@ def export_design(
         print()
         print("Editable CAD:")
         print(f"  {(output / 'step' / 'die.step').relative_to(repo_root())}")
-        print_quality_notes(screen)
+        print()
+        print(f"CAD check details: {report_path.relative_to(repo_root())}")
+        print_quality_notes(json.loads(report_path.read_text(encoding="utf-8")))
 
     return output
 
@@ -699,6 +695,20 @@ def run_interactive(module) -> int:
             return 0
 
 
+def print_roll_summary(report):
+    print(f"Readable rolls: {report['readable_rolls']} of {report['attempts']}")
+    print(f"Unclear top face: {report['cocked']} · Off tray: {report['off_tray']}")
+    print()
+    print(f"{'Face':<6}{'Rolls':>8}{'Share':>12}{'Approx. 95% range':>24}")
+    for row in report["faces"]:
+        share = "-" if row["fraction"] is None else f"{row['fraction']:.1%}"
+        interval = row["wilson_95"]
+        bounds = "-" if interval is None else f"{interval[0]:.1%}–{interval[1]:.1%}"
+        print(f"{row['face']:<6}{row['count']:>8}{share:>12}{bounds:>24}")
+    print()
+    print(report["limitations"])
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Create tactile d6 designs, print handoffs, and prototype batches."
@@ -724,9 +734,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--size", choices=("16", "20", "24"), help="Nominal die size in mm (default 16)")
     parser.add_argument("--roll-counts", type=int, nargs=6, metavar="COUNT",
-                        help="Summarize observed counts for faces 1 through 6")
-    parser.add_argument("--cocked", type=int, help="Number of cocked rolls")
-    parser.add_argument("--off-tray", type=int, help="Number of off-tray rolls")
+                        help="Summarize test roll counts for top faces 1 through 6")
+    parser.add_argument("--cocked", type=int, help="Rolls that stopped without a clear top face")
+    parser.add_argument("--off-tray", type=int, help="Rolls that left the test tray")
     parser.add_argument("--explore", action="store_true", help="Design in the OCP viewer, optionally starting with selected traits")
     args = parser.parse_args(argv)
     if args.roll_counts is not None:
@@ -740,7 +750,7 @@ def main(argv: list[str] | None = None) -> int:
                                          off_tray=args.off_tray or 0)
         except ValueError as exc:
             parser.error(str(exc))
-        print(json.dumps(result, indent=2))
+        print_roll_summary(result)
         return 0
     if args.cocked is not None or args.off_tray is not None:
         parser.error("--cocked and --off-tray require --roll-counts")

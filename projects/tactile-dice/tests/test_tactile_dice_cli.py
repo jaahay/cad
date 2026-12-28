@@ -172,7 +172,7 @@ def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_pat
     assert variant["design"]["number_style"] == "pips"
     assert variant["design"]["intensity"] == "standard"
     assert variant["quality_notes"] == ["Check rests."]
-    assert "CAD quality: Check rests." in capsys.readouterr().out
+    assert "CAD check: Check rests." in capsys.readouterr().out
     for candidate in (baseline, variant):
         plate = manifest.parent / candidate["plate_stl"]
         assert plate.read_bytes() == candidate["design"]["body"].encode()
@@ -262,9 +262,14 @@ def test_scripted_traits_and_explorer_use_blueprint_defaults(monkeypatch):
 def test_roll_counts_cli():
     result = run_cli("--roll-counts", *["30"]*6, "--cocked", "2")
     assert result.returncode == 0, result.stderr
-    report = json.loads(result.stdout)
-    assert report["readable_rolls"] == 180
-    assert report["attempts"] == 182
+    assert "Readable rolls: 180 of 182" in result.stdout
+    assert "Unclear top face: 2" in result.stdout
+    assert "16.7%" in result.stdout
+    assert "11.9%–22.8%" in result.stdout
+    unsuccessful = run_cli("--roll-counts", *["0"]*6, "--cocked", "2")
+    assert unsuccessful.returncode == 0, unsuccessful.stderr
+    assert "Readable rolls: 0 of 2" in unsuccessful.stdout
+    assert "cannot be calculated" in unsuccessful.stdout
     assert run_cli("--roll-counts", *["0"]*6).returncode == 2
 
 
@@ -285,7 +290,7 @@ def test_handoff_and_raw_export_screen_the_built_solid(monkeypatch, tmp_path, ca
     build = Mock(return_value={"die": cube})
     monkeypatch.setattr(project, "build", build)
     def fake_export(parts, destination):
-        assert parts["die"] is cube
+        assert parts["die"] is build.return_value["die"]
         destination.mkdir(parents=True, exist_ok=True)
         return destination
     monkeypatch.setattr(cli, "export_parts", fake_export)
@@ -296,16 +301,24 @@ def test_handoff_and_raw_export_screen_the_built_solid(monkeypatch, tmp_path, ca
     output = cli.create_handoff(project, "mochi-soft", "pips", size="16")
     manifest = json.loads((output / "manifest.json").read_text())
     assert manifest["quality_screen"]["offset_review_suggested"]
-    assert "CAD quality: Mass offset" in capsys.readouterr().out
+    assert "CAD check: The center of mass" in capsys.readouterr().out
     assert build.call_count == 1
 
     cli.create_handoff(project, "mochi-soft", "pips", size="16",
                        prepared=(cube, manifest["quality_screen"]))
-    assert "CAD quality: Mass offset" in capsys.readouterr().out
+    assert "CAD check: The center of mass" in capsys.readouterr().out
     assert build.call_count == 1
 
     output = cli.export_design(project, "mochi-soft", "pips", size="16")
     report = json.loads((output / "quality.json").read_text())
     assert report["offset_review_suggested"]
-    assert "CAD quality: Mass offset" in capsys.readouterr().out
+    assert "CAD check: The center of mass" in capsys.readouterr().out
     assert build.call_count == 2
+
+    # Generic exports share the same directory and must refresh the report.
+    build.return_value = {"die": cq.Workplane("XY").box(16, 16, 16).val()}
+    refreshed = export_project.export_design(
+        project, "tactile-dice", "d6", {"body": "mochi-soft", "size": "16"})
+    assert refreshed == output
+    assert not json.loads((refreshed / "quality.json").read_text())["offset_review_suggested"]
+    assert build.call_count == 3
