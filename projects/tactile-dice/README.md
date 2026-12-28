@@ -8,17 +8,12 @@ The normal experience is intentionally simple: make one die, or create a prototy
 
 From the repository root:
 
-**Windows PowerShell**
-
-```powershell
-.\\dice
-```
-
-**macOS / Linux**
-
 ```sh
-./dice
+uv run cad
 ```
+
+Choose Tactile Dice from the project menu. The command is identical on Windows,
+macOS and Linux.
 
 The designer opens with three workflows:
 
@@ -36,7 +31,7 @@ What would you like to make?
 
 [Start the OCP viewer in VS Code](../../README.md#live-cad-preview-in-vs-code)
 on port 3939. Stop any Preview Blueprint Changes watcher first so it won't replace your view.
-Run **Tasks → Run Task → CAD: Design Tactile Dice** or `./dice --explore`.
+Run **Tasks → Run Task → CAD: Open Application**, select Tactile Dice and Explore in 3D, or run `uv run cad design tactile-dice`.
 
 - Change any characteristic directly; **Surprise me** inside its menu randomizes that
   characteristic. Top-level **Surprise me** generates a fresh compatible design.
@@ -65,7 +60,7 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 - **Edge treatment** — Plain, Channels, Wide Channels, Scallops, Ribs, or Soft Ridges.
 - **Corner treatment** — Plain or Pockets.
 - **Face treatment** — Plain, Nested Steps, Recessed Frame, Cushioned Panel, Contour Frame or Beveled Panel. On Balanced and Faceted, use `--face frame`, `cushioned`, `contour` or `beveled` with plain, scalloped or ribbed edges. The panel centers remain flat for the marks. The cushioned profile rounds the transition, while the bevel uses an angular slope.
-- **Surface texture** — Plain, Satin, Ripples, Woven, Grain, Fluted or Hammered. Use `./dice --base balanced --texture woven --numbers paws --handoff` or `--batch texture` on an untextured baseline. The four shallow bands around each count field fit Plain and Nested Steps on Balanced and Faceted with plain, scalloped or ribbed edges. Other frames and perimeter channels occupy that space. Satin uses fine engraved lines. Woven uses alternating diagonal impressions. At 16 mm, Satin uses one line per side. Fine details such as motif tips and shallow textures may soften on a 0.4 mm nozzle. Use 20 or 24 mm for more definition.
+- **Surface texture** — Plain, Satin, Ripples, Woven, Grain, Fluted or Hammered. Use `uv run cad export tactile-dice --base balanced --texture woven --numbers paws --handoff` or `uv run cad batch tactile-dice --vary texture` on an untextured baseline. The four shallow bands around each count field fit Plain and Nested Steps on Balanced and Faceted with plain, scalloped or ribbed edges. Other frames and perimeter channels occupy that space. Satin uses fine engraved lines. Woven uses alternating diagonal impressions. At 16 mm, Satin uses one line per side. Fine details such as motif tips and shallow textures may soften on a 0.4 mm nozzle. Use 20 or 24 mm for more definition.
 - **Number style** — Recessed pips, Paws, and other recessed motifs from the list below.
 - **Size** — 16, 20 or 24 mm.
 - **Tactile intensity** — Gentle, Standard, or Bold.
@@ -245,31 +240,30 @@ Friendly labels are for the interactive UI. Stable ids remain available for scri
 
 ```sh
 # Show names, descriptions, and ids
-./dice --list
+uv run cad list tactile-dice
 
 # Export a preset combination; omitted traits use blueprint defaults
-./dice --body mochi-soft --numbers paws
-./dice --body mochi-soft --numbers paws --intensity bold
+uv run cad export tactile-dice --body mochi-soft --numbers paws
+uv run cad export tactile-dice --body mochi-soft --numbers paws --intensity bold
 
 # Compose a body without exposing CAD dimensions
-./dice --base balanced --edge channels --face nested --numbers paws
-./dice --base faceted --corner pockets --numbers pips --intensity bold
-./dice --base balanced --texture woven --size 20 --explore
+uv run cad export tactile-dice --base balanced --edge channels --face nested --numbers paws
+uv run cad export tactile-dice --base faceted --corner pockets --numbers pips --intensity bold
+uv run cad design tactile-dice --base balanced --texture woven --size 20
 
 # Create one neutral print handoff
-./dice --body mochi-soft --numbers paws --intensity bold --handoff
+uv run cad export tactile-dice --body mochi-soft --numbers paws --intensity bold --handoff
 
 # Create baseline-first one-trait comparison batches
-./dice --body mochi-soft --numbers paws --batch base
-./dice --base balanced --edge channels --numbers paws --batch corner
-./dice --body mochi-soft --numbers paws --batch numbers
-./dice --batch size
-./dice --body mochi-soft --numbers paws --batch intensity
-./dice --body mochi-soft --numbers paws --batch surprise
+uv run cad batch tactile-dice --body mochi-soft --numbers paws --vary base
+uv run cad batch tactile-dice --base balanced --edge channels --numbers paws --vary corner
+uv run cad batch tactile-dice --body mochi-soft --numbers paws --vary numbers
+uv run cad batch tactile-dice --vary size
+uv run cad batch tactile-dice --body mochi-soft --numbers paws --vary intensity
+uv run cad batch tactile-dice --body mochi-soft --numbers paws --vary surprise
 
 ```
 
-On Windows PowerShell, use `.\\dice` in place of `./dice`.
 
 Raw combinations are written under:
 
@@ -283,13 +277,13 @@ build/tactile-dice/d6/<design-id>/
 
 ## Repository blueprints
 
-The d6 blueprint and scripted designer default to 16 mm Mochi with standard recessed pips. Use `./dice --size 20 --handoff` to change only the size, `./dice --batch size` for a comparison, or `./dice --base balanced --texture woven --explore` to start the viewer with a selected design. Running `./dice` without arguments opens the menu. Choose a body preset or combine base, edge, corner, face and texture traits. Custom traits default to Balanced and plain treatments. Equivalent preset and custom selections share a raw export directory. The designer retains descriptive names for handoffs and comparison batches.
+The d6 blueprint and scripted designer default to 16 mm Mochi with standard recessed pips. Use `uv run cad export tactile-dice --size 20 --handoff` to change only the size, `uv run cad batch tactile-dice --vary size` for a comparison, or `uv run cad design tactile-dice --base balanced --texture woven` to start the viewer with a selected design. Running `uv run cad` without arguments opens the menu. Choose a body preset or combine base, edge, corner, face and texture traits. Custom traits default to Balanced and plain treatments. Equivalent preset and custom selections share a raw export directory. The designer retains descriptive names for handoffs and comparison batches.
 
 ```sh
-uv run python tools/export_project.py tactile-dice
-uv run python tools/export_project.py tactile-dice --blueprint d6 --param body=mochi-soft --param number_style=paws
-uv run python tools/preview_project.py tactile-dice --blueprint d6 --param base=faceted --param corner=pockets --param intensity=bold --param size=20 --watch
-uv run python tools/validate_mesh.py build/tactile-dice
+uv run cad export tactile-dice
+uv run cad export tactile-dice --blueprint d6 --body mochi-soft --numbers paws
+uv run cad preview tactile-dice --blueprint d6 --base faceted --corner pockets --intensity bold --size 20 --watch
+uv run cad validate build/tactile-dice
 uv run pytest projects/tactile-dice/tests
 ```
 
@@ -297,7 +291,7 @@ Generated STEP/STL outputs remain ignored build artifacts. Exact prototype or pr
 
 ## Size trial
 
-Run `./dice --body mochi-soft --numbers pips --size 24 --batch size` from the repository root.
+Run `uv run cad batch tactile-dice --body mochi-soft --numbers pips --size 24 --vary size` from the repository root.
 This baseline-first batch compares A (24 mm control), B (20 mm) and C (16 mm).
 All use Mochi with recessed pips. The smaller bodies have their own corner radii,
 pip spacing, cutter radii and depths. The bed foot and rail length follow the
@@ -364,7 +358,7 @@ physical specimen.
 Example of 180 readable rolls (illustration only):
 
 ```powershell
-./dice --roll-counts 30 30 30 30 30 30 --cocked 0 --off-tray 0
+uv run cad rolls tactile-dice 30 30 30 30 30 30 --cocked 0 --off-tray 0
 ```
 
 The result shows counts and percentages of readable rolls, with approximate

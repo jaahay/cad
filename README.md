@@ -34,18 +34,19 @@ projects/<project>/
     common/              # only when multiple blueprints genuinely share domain geometry
   tests/
 
-tools/
-  project_registry.py
-  export_project.py
-  preview_project.py
-  validate_mesh.py
+src/cad_workspace/
+  cli.py
+  registry.py
+  export.py
+  preview.py
+  mesh.py
 
 build/<project>/<blueprint>/[<design-id>/]
   step/
   stl/
 ```
 
-`project.py` is the stable repository-facing contract. Each project exposes its blueprint names, validates its project-level invariants, and builds one requested blueprint. Internal module layout may grow with the design: a simple blueprint can be one module while a mechanical assembly can be a package containing several physical parts.
+`project.py` is the stable repository-facing contract. Each project exposes its blueprint names, validates its project-level invariants, resolves design parameters, and builds one requested blueprint. Projects with configurable designs may expose a `cli_extension()` with parameter metadata and specialized workflows; fixed blueprints need no extension. The extension is part of the project, not a separate executable. Internal module layout may grow with the design: a simple blueprint can be one module while a mechanical assembly can be a package containing several physical parts.
 
 Text-based parametric source is canonical. Generated manufacturing/interchange files such as STL, STEP, and 3MF are written under `build/` and are not committed. Exact prototype or print-ready binaries can be attached to tagged GitHub releases when useful for handoff.
 
@@ -58,22 +59,30 @@ With `uv`:
 ```sh
 uv sync
 uv run pytest
-uv run python tools/export_project.py --list
-uv run python tools/export_project.py tactile-dice
-uv run python tools/export_project.py weekly-pill-organizer --blueprint rotary-vault
-uv run python tools/export_project.py --all
-uv run python tools/validate_mesh.py build
+uv run cad list
+uv run cad export tactile-dice
+uv run cad export weekly-pill-organizer --blueprint rotary-vault
+uv run cad export --all
+uv run cad validate build
 ```
 
-With `make`:
+Run `uv run cad` to choose a project and activity interactively. The same command
+works in PowerShell, macOS and Linux. For scripted workflows:
 
 ```sh
-make list
-make build PROJECT=tactile-dice
-make build PROJECT=weekly-pill-organizer BLUEPRINT=rotary-vault
-make all
-make clean
+uv run cad list tactile-dice
+uv run cad design tactile-dice
+uv run cad export tactile-dice --size 20
+uv run cad export tactile-dice --size 20 --handoff
+uv run cad batch tactile-dice --vary size
+uv run cad preview weekly-pill-organizer --watch
+uv run cad validate
 ```
+
+Use `uv run cad --help` or `uv run cad export tactile-dice --help` for command
+and project-specific options. The project selector exposes only supported
+activities; fixed blueprints need no design parameters. Delete the generated
+`build/` directory to clean exports.
 
 Adding a future project should normally require only a new `projects/<project>/` tree and its `cad.toml`; CI and build tooling discover projects rather than maintaining a hard-coded project list.
 
@@ -88,14 +97,15 @@ instead. This process task bypasses shell quoting. Do not start a second backend
 is already running. If needed, retry the Viewer Manager action to establish the extension
 listener first. The backend flag is for the VS Code extension, not a standalone viewer.
 
-Preview and export accept repeated `--param name=value` options with an explicit blueprint. Each project resolves defaults and validates its own parameters. Change options by restarting the command. Watch mode preserves them on each source rebuild. Repository `--all` exports one default design per blueprint. Each export records its resolved parameters in `design.json`. Parameterized designs use the SHA-256 digest of the sorted compact JSON parameters under the blueprint directory.
+Preview and export accept repeated `--name value` options with an explicit blueprint. Each project resolves defaults and validates its own parameters. Change options by restarting the command. Watch mode preserves them on each source rebuild. Repository `cad export --all` exports one default design per blueprint. Each export records its resolved parameters in `design.json`. Parameterized designs use the SHA-256 digest of the sorted compact JSON parameters under the blueprint directory.
 
+Use **Tasks: Run Task → CAD: Open Application** for the interactive project menu.
 Run **Tasks: Run Task → CAD: Preview Blueprint Changes** and choose the project/blueprint by number
 in the terminal. Or run a specific blueprint directly:
 
 ```sh
-uv run python tools/preview_project.py --list
-uv run python tools/preview_project.py tactile-dice --blueprint d6 --param body=corner-pocket --watch
+uv run cad list
+uv run cad preview tactile-dice --blueprint d6 --body corner-pocket --watch
 ```
 
 Omit `--watch` for a single preview; use `--port` if the extension uses a different port.
@@ -106,7 +116,7 @@ geometry build leaves the previous successful preview in place. Fix and save aga
 Stop the preview with Ctrl+C in its terminal (or terminate the task) and select a different
 blueprint by restarting it. Stop the backend separately when done.
 
-Preview uses the same canonical blueprint builders as export; it writes no STEP/STL
+The developer preview shows canonical parts; Tactile Dice’s interactive designer adds colored marks, history and reference comparison. Preview uses the same canonical blueprint builders as export; it writes no STEP/STL
 files and does not include manufacturing-only supports. Multi-part blueprints are shown
 with their part names and original coordinates. The viewer normally retains its camera
 orientation between updates. Export and mesh validation remain separate, explicit steps.

@@ -24,7 +24,7 @@ class ProjectSpec:
 
 
 def repo_root() -> Path:
-    return Path(__file__).resolve().parents[1]
+    return Path(__file__).resolve().parents[2]
 
 
 def discover_projects() -> dict[str, ProjectSpec]:
@@ -82,13 +82,3 @@ def load_project_module(spec: ProjectSpec) -> ModuleType:
                 f"{spec.slug}: {spec.module} must expose callable {attribute}()"
             )
     return module
-
-
-def parse_parameters(items: list[str]) -> dict[str, str]:
-    parameters = {}
-    for item in items:
-        name, _, value = item.partition("=")
-        if not name or not value or name in parameters:
-            raise ValueError(f"Expected a unique name=value parameter, got {item!r}")
-        parameters[name] = value
-    return parameters

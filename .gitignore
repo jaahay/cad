@@ -12,6 +12,7 @@ __pycache__/
 venv/
 env/
 uv.lock
+*.egg-info/
 
 # IDE / editor noise
 .vscode/*

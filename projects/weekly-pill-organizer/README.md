@@ -57,9 +57,9 @@ There is intentionally no project-level `common/` package yet. Rotary Vault is t
 From the repository root:
 
 ```sh
-uv run python tools/export_project.py weekly-pill-organizer
-uv run python tools/export_project.py weekly-pill-organizer --blueprint rotary-vault
-uv run python tools/validate_mesh.py build/weekly-pill-organizer
+uv run cad export weekly-pill-organizer
+uv run cad export weekly-pill-organizer --blueprint rotary-vault
+uv run cad validate build/weekly-pill-organizer
 uv run pytest projects/weekly-pill-organizer/tests
 ```
 

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -9,11 +8,7 @@ from pathlib import Path
 from cadquery import exporters
 import trimesh
 
-from project_registry import parse_parameters, ProjectSpec, discover_projects, load_project_module
-
-
-def repo_root() -> Path:
-    return Path(__file__).resolve().parents[1]
+from .registry import ProjectSpec, load_project_module, repo_root
 
 
 def normalize_stl(path: Path) -> None:
@@ -108,49 +103,3 @@ def list_projects(projects: dict[str, ProjectSpec]) -> None:
         print(f"{slug} [{spec.backend}]")
         for blueprint in module.blueprints():
             print(f"  {blueprint}")
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Discover and export CAD project blueprints to STEP and STL."
-    )
-    parser.add_argument("project", nargs="?", help="Project slug under projects/")
-    parser.add_argument("--blueprint", help="Build only one blueprint in the project")
-    parser.add_argument("--all", action="store_true", help="Build every discovered project")
-    parser.add_argument("--list", action="store_true", help="List discovered projects and blueprints")
-    parser.add_argument("--param", action="append", default=[], metavar="NAME=VALUE")
-    args = parser.parse_args()
-    if args.param and (not args.blueprint or args.all or args.list):
-        parser.error("--param requires a single --blueprint")
-
-    projects = discover_projects()
-
-    if args.list:
-        if args.project or args.blueprint or args.all:
-            parser.error("--list cannot be combined with build arguments")
-        list_projects(projects)
-        return 0
-
-    if args.all:
-        if args.project or args.blueprint:
-            parser.error("--all cannot be combined with project or --blueprint")
-        for spec in projects.values():
-            export_project(spec)
-        return 0
-
-    if not args.project:
-        parser.error("project is required unless --all or --list is used")
-    if args.project not in projects:
-        parser.error(
-            f"unknown project {args.project!r}; choose from: {', '.join(projects)}"
-        )
-
-    try:
-        export_project(projects[args.project], args.blueprint, parse_parameters(args.param))
-    except ValueError as exc:
-        parser.error(str(exc))
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

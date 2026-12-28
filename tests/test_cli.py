@@ -1,0 +1,84 @@
+"""Application-level contract tests; geometry builds are exercised elsewhere."""
+from unittest.mock import Mock
+
+import pytest
+
+from cad_workspace import cli, export, preview
+from cad_workspace.registry import discover_projects
+from tactile_dice import application, project
+
+
+def test_project_list(capsys):
+    assert cli.main(["list"]) == 0
+    output = capsys.readouterr().out
+    assert "tactile-dice" in output and "d6" in output
+    assert "weekly-pill-organizer" in output and "rotary-vault" in output
+
+
+def test_export_all_defaults(monkeypatch):
+    operation = Mock()
+    monkeypatch.setattr(export, "export_project", operation)
+    assert cli.main(["export", "--all"]) == 0
+    assert [call.args[0].slug for call in operation.call_args_list] == list(discover_projects())
+
+
+def test_fixed_project_export_and_preview(monkeypatch):
+    raw = Mock()
+    watch = Mock()
+    monkeypatch.setattr(export, "export_blueprint", raw)
+    monkeypatch.setattr(preview, "watch", watch)
+    assert cli.main(["export", "weekly-pill-organizer"]) == 0
+    assert raw.call_args.args[0].slug == "weekly-pill-organizer"
+    assert raw.call_args.args[1:] == ("rotary-vault", {})
+    for argv in (
+        ["preview", "weekly-pill-organizer", "--watch", "--port", "4444"],
+        ["preview", "--watch", "--port", "4444", "weekly-pill-organizer"],
+    ):
+        assert cli.main(argv) == 0
+        assert watch.call_args.args[0].slug == "weekly-pill-organizer"
+        assert watch.call_args.args[1:] == ("rotary-vault", 4444, {})
+
+
+def test_same_parameter_flags_for_preview_and_export(monkeypatch):
+    watcher = Mock()
+    exporter = Mock()
+    monkeypatch.setattr(preview, "watch", watcher)
+    monkeypatch.setattr(application, "export", exporter)
+    parameters = ["--size", "20", "--numbers", "paws", "--base", "balanced"]
+    assert cli.main(["preview", "tactile-dice", "--watch", *parameters]) == 0
+    assert cli.main(["export", "tactile-dice", *parameters]) == 0
+    expected = {"size": "20", "number_style": "paws", "base": "balanced"}
+    assert watcher.call_args.args[3] == expected
+    assert exporter.call_args.args == (project, "d6", expected)
+
+
+@pytest.mark.parametrize("argv", [
+    ["export", "weekly-pill-organizer", "--size", "20"],
+    ["export", "weekly-pill-organizer", "--handoff"],
+    ["batch", "weekly-pill-organizer", "--vary", "size"],
+    ["design", "weekly-pill-organizer"],
+    ["export", "--all", "tactile-dice"],
+    ["preview", "tactile-dice", "--param", "size=20"],
+])
+def test_unsupported_workflows_and_obsolete_flags_rejected(argv):
+    with pytest.raises(SystemExit) as caught:
+        cli.main(argv)
+    assert caught.value.code == 2
+
+
+def test_incompatible_traits_fail_before_preview(monkeypatch):
+    watcher = Mock()
+    monkeypatch.setattr(preview, "watch", watcher)
+    assert cli.main(["preview", "tactile-dice", "--watch",
+                     "--body", "mochi-soft", "--base", "balanced"]) == 2
+    watcher.assert_not_called()
+
+
+def test_fixed_project_interactive_selection(monkeypatch):
+    operation = Mock()
+    monkeypatch.setattr(export, "export_blueprint", operation)
+    choices = iter(["2", "1", "1"])
+    monkeypatch.setattr("builtins.input", lambda _: next(choices))
+    assert cli.main([]) == 0
+    assert operation.call_args.args[0].slug == "weekly-pill-organizer"
+    assert operation.call_args.args[1:] == ("rotary-vault", {})

@@ -1,8 +1,6 @@
 """Exercise exploration without opening a viewer or rebuilding the catalog."""
 import json
 import random
-from pathlib import Path
-import sys
 from unittest.mock import Mock, ANY
 
 import cadquery as cq
@@ -13,8 +11,7 @@ from tactile_dice import project
 from tactile_dice.blueprints.d6 import variations
 from tactile_dice.blueprints.d6.design import DesignSpec
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
-from dice_explorer import describe, explore, History, history_lock, deliver_scene
+from tactile_dice.explorer import describe, explore, History, history_lock, deliver_scene
 
 
 def session(monkeypatch, path, actions, show, initial=None):
@@ -119,8 +116,7 @@ def test_size_is_ascending_regardless_of_current(monkeypatch, tmp_path):
 
 
 def test_shortcuts(monkeypatch, capsys):
-    from runpy import run_path
-    choose = run_path(str(Path(__file__).resolve().parents[1] / "tactile_dice.py"))["choose"]
+    from tactile_dice.application import choose
     monkeypatch.setattr("builtins.input", lambda _: "S")
     assert choose("Menu", (("surprise", "Surprise me", ""),), allow_back=False) == "surprise"
     assert "[S] Surprise me" in capsys.readouterr().out
@@ -128,8 +124,7 @@ def test_shortcuts(monkeypatch, capsys):
 
 def test_catalog_search_and_fixed_action(monkeypatch, capsys):
     """Search the large menu without losing the currently available commit action."""
-    from runpy import run_path
-    choose = run_path(str(Path(__file__).resolve().parents[1] / "tactile_dice.py"))["choose"]
+    from tactile_dice.application import choose
     options = tuple((f"style-{i}", f"Style {i}", "Whale" if i == 27 else "")
                     for i in range(30)) + (("keep", "Keep this change", ""),)
     answers = iter(["/whale", "28"])
@@ -142,8 +137,7 @@ def test_catalog_search_and_fixed_action(monkeypatch, capsys):
 
 
 def test_catalog_page_navigation_keeps_original_numbers(monkeypatch):
-    from runpy import run_path
-    choose = run_path(str(Path(__file__).resolve().parents[1] / "tactile_dice.py"))["choose"]
+    from tactile_dice.application import choose
     options = tuple((f"style-{i}", f"Style {i}", "") for i in range(35))
     answers = iter(["n", "22"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
@@ -151,8 +145,7 @@ def test_catalog_page_navigation_keeps_original_numbers(monkeypatch):
 
 
 def test_catalog_focus_returns_to_current_preview_page(monkeypatch, capsys):
-    from runpy import run_path
-    choose = run_path(str(Path(__file__).resolve().parents[1] / "tactile_dice.py"))["choose"]
+    from tactile_dice.application import choose
     options = tuple((f"style-{i}", f"Style {i}", "") for i in range(35))
     monkeypatch.setattr("builtins.input", lambda _: "22")
     assert choose("Number style", options, allow_back=True, focus="style-21") == "style-21"
@@ -208,7 +201,7 @@ def test_single_session_owns_history(monkeypatch, tmp_path):
 
 
 def test_viewer_return_without_model_acknowledgement_is_failure(monkeypatch):
-    import dice_explorer
+    from tactile_dice import explorer as dice_explorer
     ticks = iter((0, 11))
     monkeypatch.setattr(dice_explorer, "monotonic", lambda: next(ticks))
     show = Mock(return_value=None)
@@ -218,7 +211,7 @@ def test_viewer_return_without_model_acknowledgement_is_failure(monkeypatch):
 
 
 def test_viewer_confirmation_waits_for_model_update(monkeypatch):
-    import dice_explorer
+    from tactile_dice import explorer as dice_explorer
     monkeypatch.setattr(dice_explorer, "sleep", lambda _: None)
     statuses = iter(({"model_seq": 3}, {"model_seq": 3}, {"model_seq": 4}))
     show = Mock()

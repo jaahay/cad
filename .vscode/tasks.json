@@ -32,8 +32,8 @@
             "command": "uv",
             "args": [
                 "run",
-                "python",
-                "tools/preview_project.py",
+                "cad",
+                "preview",
                 "--watch"
             ],
             "options": {
@@ -50,14 +50,12 @@
             }
         },
         {
-            "label": "CAD: Design Tactile Dice",
+            "label": "CAD: Open Application",
             "type": "process",
             "command": "uv",
             "args": [
                 "run",
-                "python",
-                "tools/tactile_dice.py",
-                "--explore"
+                "cad"
             ],
             "options": {
                 "cwd": "${workspaceFolder}"

@@ -7,12 +7,13 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[3]
-CLI = ROOT / "tools" / "tactile_dice.py"
+from cad_workspace.cli import main
+from tactile_dice import application as cli
 
 
 def run_cli(*args: str, input_text: str | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, str(CLI), *args],
+        [sys.executable, "-m", "cad_workspace", *args],
         cwd=ROOT,
         input=input_text,
         capture_output=True,
@@ -22,7 +23,7 @@ def run_cli(*args: str, input_text: str | None = None) -> subprocess.CompletedPr
 
 
 def test_cli_lists_friendly_choices_and_script_ids() -> None:
-    result = run_cli("--list")
+    result = run_cli("list", "tactile-dice")
 
     assert result.returncode == 0, result.stderr
     assert "Tactile Dice" in result.stdout
@@ -44,9 +45,9 @@ def test_cli_lists_friendly_choices_and_script_ids() -> None:
     assert "Gentle" in result.stdout
     assert "[id: bold]" in result.stdout
     assert "--handoff" in result.stdout
-    assert "--batch intensity" in result.stdout
-    assert "--batch surprise" in result.stdout
-    assert "--roll-counts" in result.stdout
+    assert "--vary intensity" in result.stdout
+    assert "--vary surprise" in result.stdout
+    assert "cad rolls tactile-dice" in result.stdout
     from tactile_dice import project
     for options in (project.body_options(), project.base_options(), project.edge_options(),
                     project.corner_options(), project.face_options(), project.texture_options(),
@@ -57,7 +58,7 @@ def test_cli_lists_friendly_choices_and_script_ids() -> None:
 
 
 def test_interactive_cli_can_quit_from_workflow_menu() -> None:
-    result = run_cli(input_text="q\n")
+    result = run_cli(input_text="1\nq\n")
 
     assert result.returncode == 0, result.stderr
     assert "What would you like to make?" in result.stdout
@@ -67,7 +68,7 @@ def test_interactive_cli_can_quit_from_workflow_menu() -> None:
 
 
 def test_single_die_flow_can_back_out_to_workflow_menu() -> None:
-    result = run_cli(input_text="1\nb\nq\n")
+    result = run_cli(input_text="1\n1\nb\nq\n")
 
     assert result.returncode == 0, result.stderr
     assert "Choose how to start" in result.stdout
@@ -76,7 +77,7 @@ def test_single_die_flow_can_back_out_to_workflow_menu() -> None:
 
 
 def test_single_die_custom_flow_exposes_semantic_body_traits() -> None:
-    result = run_cli(input_text="1\n2\nq\n")
+    result = run_cli(input_text="1\n1\n2\nq\n")
 
     assert result.returncode == 0, result.stderr
     assert "Choose how to start" in result.stdout
@@ -86,7 +87,7 @@ def test_single_die_custom_flow_exposes_semantic_body_traits() -> None:
 
 
 def test_batch_flow_can_back_out_to_workflow_menu() -> None:
-    result = run_cli(input_text="2\nb\nq\n")
+    result = run_cli(input_text="1\n2\nb\nq\n")
 
     assert result.returncode == 0, result.stderr
     assert "Choose how to start" in result.stdout
@@ -95,7 +96,7 @@ def test_batch_flow_can_back_out_to_workflow_menu() -> None:
 
 
 def test_cli_help_uses_trait_language_and_output_modes() -> None:
-    result = run_cli("--help")
+    result = run_cli("export", "tactile-dice", "--help")
     normalized_help = " ".join(result.stdout.split())
 
     assert result.returncode == 0
@@ -111,13 +112,14 @@ def test_cli_help_uses_trait_language_and_output_modes() -> None:
     assert "--assess" not in result.stdout
     assert "--size-trial" not in result.stdout
     assert "--handoff" in result.stdout
-    assert "--batch {base,edge,corner,face,texture,numbers,size,intensity,surprise}" in normalized_help
-    assert "one trait" in normalized_help
+    batch_help = " ".join(run_cli("batch", "tactile-dice", "--help").stdout.split())
+    assert "--vary {base,edge,corner,face,texture,numbers,size,intensity,surprise}" in batch_help
+    assert "one trait" in batch_help
     assert "one axis" not in normalized_help
 
 
 def test_unavailable_scripted_batch_fails_before_geometry():
-    result = run_cli("--body", "mochi-soft", "--numbers", "paws", "--batch", "corner")
+    result = run_cli("batch", "tactile-dice", "--body", "mochi-soft", "--numbers", "paws", "--vary", "corner")
     assert result.returncode == 2
     assert "No compatible alternatives for Corner treatment" in result.stderr
     assert "Traceback" not in result.stderr
@@ -125,7 +127,7 @@ def test_unavailable_scripted_batch_fails_before_geometry():
 
 def test_custom_batch_interactive_menu_filters_available_traits():
     # Prototype batch -> custom -> Mochi + plain traits -> pips -> standard -> quit.
-    result = run_cli(input_text="2\n2\n2\n1\n1\n1\n1\n2\n1\nq\n")
+    result = run_cli(input_text="1\n2\n2\n2\n1\n1\n1\n1\n2\n1\nq\n")
     assert result.returncode == 0, result.stderr
     menu = result.stdout.split("What should change?:", 1)[1]
     assert "Base character" in menu
@@ -144,11 +146,6 @@ def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_pat
     # Intercept only CAD export. Exercise parsing, batch planning, candidate
     # directories, plate copies, and the actual summary writer.
     import tactile_dice.project
-    import importlib.util
-    monkeypatch.syspath_prepend(str(ROOT / "tools"))
-    spec = importlib.util.spec_from_file_location("tactile_dice_cli", CLI)
-    cli = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(cli)
     monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
 
     def fake_handoff(module, body, numbers, intensity, *, size, output, announce):
@@ -161,7 +158,7 @@ def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_pat
         return output
 
     monkeypatch.setattr(cli, "create_handoff", fake_handoff)
-    assert cli.main([*body_args, "--numbers", "pips", "--batch", "corner"]) == 0
+    assert main(["batch", "tactile-dice", *body_args, "--numbers", "pips", "--vary", "corner"]) == 0
     (manifest,) = tmp_path.rglob("batch.json")
     batch = json.loads(manifest.read_text(encoding="utf-8"))
     assert batch["requested_trait"] == batch["varied_trait"] == "corner"
@@ -179,16 +176,11 @@ def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_pat
 
 
 def test_size_trial_exports_supported_candidates(monkeypatch, tmp_path):
-    import importlib.util
     import trimesh
     import tactile_dice.project
 
-    monkeypatch.syspath_prepend(str(ROOT / "tools"))
-    spec = importlib.util.spec_from_file_location("trial_cli", CLI)
-    cli = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(cli)
     monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
-    assert cli.main(["--body", "mochi-soft", "--size", "24", "--batch", "size"]) == 0
+    assert main(["batch", "tactile-dice", "--body", "mochi-soft", "--size", "24", "--vary", "size"]) == 0
     (manifest,) = tmp_path.rglob("batch.json")
     entries = json.loads(manifest.read_text())["candidates"]
     assert [entry["design"]["size"] for entry in entries] == ["24", "20", "16"]
@@ -204,12 +196,7 @@ def test_size_trial_exports_supported_candidates(monkeypatch, tmp_path):
 
 
 def test_all_public_body_compositions_are_reachable_in_cli(monkeypatch):
-    import importlib.util
     from tactile_dice import project
-    monkeypatch.syspath_prepend(str(ROOT / "tools"))
-    spec = importlib.util.spec_from_file_location("tactile_dice_cli", CLI)
-    cli = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(cli)
     expected = project.public_custom_body_specs()
     steps = ("base", "edge", "corner", "face", "texture")
     titles = ("Choose a base character", "Choose an edge treatment",
@@ -229,60 +216,49 @@ def test_all_public_body_compositions_are_reachable_in_cli(monkeypatch):
 
 
 def test_scripted_traits_and_explorer_use_blueprint_defaults(monkeypatch):
-    import importlib.util
     from tactile_dice import project
     from unittest.mock import Mock
 
-    monkeypatch.syspath_prepend(str(ROOT / "tools"))
-    spec = importlib.util.spec_from_file_location("tactile_dice_cli", CLI)
-    cli = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(cli)
-    monkeypatch.setattr(cli, "load_dice_project", lambda: (None, project))
     handoff = Mock()
     explorer = Mock(return_value=0)
     batch = Mock()
     monkeypatch.setattr(cli, "create_handoff", handoff)
     monkeypatch.setattr(cli, "run_explorer", explorer)
     monkeypatch.setattr(cli, "create_prototype_batch", batch)
-    assert cli.main(["--size", "20", "--handoff"]) == 0
+    assert main(["export", "tactile-dice", "--size", "20", "--handoff"]) == 0
     handoff.assert_called_once_with(project, "custom--mochi--plain--plain--plain",
                                     "pips", "standard", size="20")
-    assert cli.main(["--batch", "size"]) == 0
+    assert main(["batch", "tactile-dice", "--vary", "size"]) == 0
     batch.assert_called_once_with(project, "custom--mochi--plain--plain--plain",
                                   "pips", "standard", "size", size="16", resolved_trait="size")
-    assert cli.main(["--base", "balanced", "--texture", "woven", "--numbers", "paws",
-                     "--intensity", "bold", "--size", "24", "--explore"]) == 0
+    assert main(["design", "tactile-dice", "--base", "balanced", "--texture", "woven", "--numbers", "paws",
+                     "--intensity", "bold", "--size", "24"]) == 0
     assert explorer.call_args.kwargs["initial"] == project.DesignSpec(
         project.make_custom_body_slug("balanced", texture="woven"), "paws", "bold", "24")
-    assert cli.main(["--explore"]) == 0
+    assert main(["design", "tactile-dice"]) == 0
     assert explorer.call_args.kwargs["initial"] is None
 
 
 def test_roll_counts_cli():
-    result = run_cli("--roll-counts", *["30"]*6, "--cocked", "2")
+    result = run_cli("rolls", "tactile-dice", *["30"]*6, "--cocked", "2")
     assert result.returncode == 0, result.stderr
     assert "Readable rolls: 180 of 182" in result.stdout
     assert "Unclear top face: 2" in result.stdout
     assert "16.7%" in result.stdout
     assert "11.9%–22.8%" in result.stdout
-    unsuccessful = run_cli("--roll-counts", *["0"]*6, "--cocked", "2")
+    unsuccessful = run_cli("rolls", "tactile-dice", *["0"]*6, "--cocked", "2")
     assert unsuccessful.returncode == 0, unsuccessful.stderr
     assert "Readable rolls: 0 of 2" in unsuccessful.stdout
     assert "cannot be calculated" in unsuccessful.stdout
-    assert run_cli("--roll-counts", *["0"]*6).returncode == 2
+    assert run_cli("rolls", "tactile-dice", *["0"]*6).returncode == 2
 
 
 def test_handoff_and_raw_export_screen_the_built_solid(monkeypatch, tmp_path, capsys):
-    import importlib.util
     import cadquery as cq
     from tactile_dice import project
     from unittest.mock import Mock
 
-    monkeypatch.syspath_prepend(str(ROOT / "tools"))
-    import export_project
-    spec = importlib.util.spec_from_file_location("tactile_dice_cli", CLI)
-    cli = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(cli)
+    from cad_workspace import export as export_project
     monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
     monkeypatch.setattr(export_project, "repo_root", lambda: tmp_path)
     cube = cq.Workplane("XY").box(16, 16, 16).val().translate((0.09, 0, 0))

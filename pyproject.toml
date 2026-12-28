@@ -14,9 +14,16 @@ dev = [
   "ocp-vscode~=4.4.0",
 ]
 
-[tool.uv]
-package = false
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project.scripts]
+cad = "cad_workspace.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.pytest.ini_options]
-testpaths = ["projects", "tools/tests"]
+testpaths = ["projects", "tests"]
 addopts = ["--import-mode=importlib"]
