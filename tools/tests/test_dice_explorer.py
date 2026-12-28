@@ -178,3 +178,32 @@ def test_preview_warns_for_current_candidate_and_reuses_cached_screen(monkeypatc
             back="back", favorite=tmp_path / "favorite.json", show=Mock())
     assert evaluate.call_count == 2
     assert "B · CAD quality: Mass offset" in capsys.readouterr().out
+
+
+def test_explorer_reaches_every_public_body_via_presets_and_trait_edits():
+    from tactile_dice.blueprints.d6.body import resolve_body_spec
+
+    expected = {body.slug for body in project.public_custom_body_specs()}
+    pending = [DesignSpec(resolve_body_spec(name).slug, "pips")
+               for name in project.BODY_OPTIONS]
+    visited = set()
+    while pending:
+        spec = pending.pop()
+        if spec.body in visited:
+            continue
+        visited.add(spec.body)
+        for trait in variations.available_traits(spec):
+            if trait in variations.BODY_TRAITS:
+                pending.extend(candidate for candidate in variations.variation_specs(spec, trait)[1:]
+                               if candidate.body not in visited)
+    assert visited == expected
+
+
+def test_explorer_starts_with_selected_design(monkeypatch, tmp_path):
+    initial = DesignSpec(project.make_custom_body_slug("balanced", texture="woven"),
+                         "paws", "bold", "24")
+    build = Mock(return_value={"die": cq.Workplane("XY").box(24, 24, 24).val()})
+    monkeypatch.setattr(project, "build_design_spec", build)
+    explore(project, lambda *args, **kwargs: None, Mock(), back="back",
+            favorite=tmp_path / "favorite.json", show=Mock(), initial=initial)
+    build.assert_called_once_with(initial)

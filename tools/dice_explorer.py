@@ -50,7 +50,7 @@ def save_favorite(path, spec):
     pending.replace(path)
 
 
-def explore(module, choose, handoff, *, back, favorite=None, show=None):
+def explore(module, choose, handoff, *, back, favorite=None, show=None, initial=None):
     if show is None:
         from ocp_vscode import show
     favorite = favorite or Path.home() / ".tactile-dice" / "favorite.json"
@@ -109,7 +109,7 @@ def explore(module, choose, handoff, *, back, favorite=None, show=None):
                 display(candidate, baseline)
                 trial = candidate
 
-    current = DesignSpec(**module.resolve_design("d6", {}))
+    current = initial or DesignSpec(**module.resolve_design("d6", {}))
     pinned = None
     history = []
     future = []

@@ -8,7 +8,6 @@ import json
 from importlib import import_module
 from pathlib import Path
 import shutil
-import sys
 
 from cadquery import exporters
 
@@ -112,7 +111,11 @@ def print_options(module) -> None:
     for slug, label, description in module.intensity_options():
         print(f"  {label:<18} {description}  [id: {slug}]")
     print()
-    print("For scripted use:")
+    print("Batch traits:", ", ".join(key for key, _, _ in BATCH_TRAIT_OPTIONS))
+    print("For scripted use (omitted traits use their defaults):")
+    print("  ./dice --size 20 --handoff")
+    print("  ./dice --batch size")
+    print("  ./dice --base balanced --texture woven --explore")
     print("  ./dice --body mochi-soft --numbers paws --intensity bold")
     print("  ./dice --base balanced --edge channels --face nested --numbers paws")
     print("  ./dice --base faceted --corner pockets --numbers pips --handoff")
@@ -120,6 +123,7 @@ def print_options(module) -> None:
     print("  ./dice --base balanced --edge channels --numbers paws --batch corner")
     print("  ./dice --body mochi-soft --numbers paws --batch intensity")
     print("  ./dice --body mochi-soft --numbers paws --batch surprise")
+    print("  ./dice --roll-counts 30 30 30 30 30 30 --cocked 0 --off-tray 0")
 
 
 def choose(
@@ -656,10 +660,10 @@ def run_batch_interactive(module) -> str:
                     return "created"
 
 
-def run_explorer(module) -> int:
+def run_explorer(module, initial=None) -> int:
     from dice_explorer import explore
     try:
-        explore(module, choose, create_handoff, back=BACK)
+        explore(module, choose, create_handoff, back=BACK, initial=initial)
     except (EOFError, KeyboardInterrupt):
         print("Explorer closed.")
     return 0
@@ -695,47 +699,18 @@ def run_interactive(module) -> int:
             return 0
 
 
-def export_size_trial(module) -> Path:
-
-    api = manufacturing_api()
-    output = repo_root() / "build" / PROJECT_SLUG / "prototype-batches" / "mochi-pips-size"
-    plate = output / "plate"
-    plate.mkdir(parents=True, exist_ok=True)
-    candidates = []
-    for index, key in enumerate(("24", "20", "16")):
-        size = int(key)
-        name = f"{handoff_api().candidate_label(index)}-{size:g}mm"
-        folder = output / "candidates" / name
-        die = module.build_design("mochi-soft", "pips", size=key)["die"]
-        screen = quality_screen(die, size)
-        print_quality_notes(screen, prefix=name)
-        export_parts({"die": die}, folder)
-        path = export_showcase_stl(die, folder, size=size)
-        shutil.copy2(path, plate / f"{name}.stl")
-        candidates.append({
-            "name": name, "nominal_body_size_mm": size,
-            "volume_mm3": screen["finished_volume_mm3"], "showcase": api.showcase_manifest(size),
-            "quality_screen": screen,
-        })
-    manifest = {"body": "mochi-soft", "number_style": "pips", "varied_trait": "size",
-                "candidates": candidates}
-    (output / "batch.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print(f"Size trial ready in {plate}")
-    return output
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Create tactile d6 designs, print handoffs, and prototype batches."
     )
-    parser.add_argument("--body", help="Named preset or custom body slug to use")
+    parser.add_argument("--body", help="Named preset or custom body slug (defaults to Mochi)")
     parser.add_argument("--base", help="Build-your-own base-character id")
     parser.add_argument("--edge", help="Build-your-own edge-treatment id")
     parser.add_argument("--corner", help="Build-your-own corner-treatment id")
     parser.add_argument("--texture", help="Build-your-own surface texture id")
     parser.add_argument("--face", help="Build-your-own face-treatment id")
-    parser.add_argument("--numbers", help="Number-style id to use")
-    parser.add_argument("--intensity", help="Tactile-intensity id to use")
+    parser.add_argument("--numbers", help="Number-style id (defaults to pips)")
+    parser.add_argument("--intensity", help="Tactile-intensity id (defaults to standard)")
     parser.add_argument("--list", action="store_true", help="Show available choices")
     parser.add_argument(
         "--handoff",
@@ -748,15 +723,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Create a baseline-first prototype batch changing one trait",
     )
     parser.add_argument("--size", choices=("16", "20", "24"), help="Nominal die size in mm (default 16)")
-    parser.add_argument("--size-trial", action="store_true",
-                        help="Compare 24, 20 and 16 mm Mochi dice with recessed pips")
-    parser.add_argument("--assess", action="store_true",
-                        help="Report ideal mass balance and sampled rests as JSON; no exports")
     parser.add_argument("--roll-counts", type=int, nargs=6, metavar="COUNT",
                         help="Summarize observed counts for faces 1 through 6")
     parser.add_argument("--cocked", type=int, help="Number of cocked rolls")
     parser.add_argument("--off-tray", type=int, help="Number of off-tray rolls")
-    parser.add_argument("--explore", action="store_true", help="Design in the OCP viewer")
+    parser.add_argument("--explore", action="store_true", help="Design in the OCP viewer, optionally starting with selected traits")
     args = parser.parse_args(argv)
     if args.roll_counts is not None:
         if any(value is not None and value is not False for key, value in vars(args).items()
@@ -773,181 +744,48 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cocked is not None or args.off_tray is not None:
         parser.error("--cocked and --off-tray require --roll-counts")
-    if args.explore:
-        if any(value is not None and value is not False
-               for key, value in vars(args).items() if key != "explore"):
-            parser.error("Start --explore on its own and choose traits in the viewer session")
-        _, module = load_dice_project()
-        return run_explorer(module)
-    if args.size_trial:
-        if any(value is not None and value is not False
-               for key, value in vars(args).items() if key != "size_trial"):
-            parser.error("--size-trial is a fixed comparison and takes no other options")
-        _, module = load_dice_project()
-        export_size_trial(module)
-        return 0
-
     _, module = load_dice_project()
-    number_styles = tuple(module.mark_options())
-    intensities = tuple(module.intensity_options())
-    base_names = {slug for slug, _, _ in module.base_options()}
-    edge_names = {slug for slug, _, _ in module.edge_options()}
-    corner_names = {slug for slug, _, _ in module.corner_options()}
-    face_names = {slug for slug, _, _ in module.face_options()}
-    number_names = {slug for slug, _, _ in number_styles}
-    intensity_names = {slug for slug, _, _ in intensities}
-    custom_args = (args.base, args.edge, args.corner, args.face, args.texture)
-    uses_custom_body = any(value is not None for value in custom_args)
-
+    parameters = {
+        key: value for key, value in (
+            ("body", args.body), ("base", args.base), ("edge", args.edge),
+            ("corner", args.corner), ("face", args.face), ("texture", args.texture),
+            ("number_style", args.numbers), ("intensity", args.intensity),
+            ("size", args.size),
+        ) if value is not None
+    }
     if args.list:
-        if (
-            args.body
-            or uses_custom_body
-            or args.numbers
-            or args.size
-            or args.intensity
-            or args.handoff
-            or args.batch
-            or args.assess
-        ):
-            parser.error(
-                "--list cannot be combined with body/custom-body arguments, "
-                "--numbers, --intensity, --size, --handoff, --assess, or --batch"
-            )
+        if parameters or args.handoff or args.batch or args.explore:
+            parser.error("--list cannot be combined with design or output options")
         print_options(module)
         return 0
 
-    if args.body and uses_custom_body:
-        parser.error("--body cannot be combined with --base/--edge/--corner/--face/--texture")
-    if args.body and not module.is_body_name(args.body):
-        parser.error(
-            f"unknown body {args.body!r}; choose a named preset or valid custom body"
-        )
-    if args.base and args.base not in base_names:
-        parser.error(f"unknown base character {args.base!r}")
-    if args.edge and args.edge not in edge_names:
-        parser.error(f"unknown edge treatment {args.edge!r}")
-    if args.corner and args.corner not in corner_names:
-        parser.error(f"unknown corner treatment {args.corner!r}")
-    if args.face and args.face not in face_names:
-        parser.error(f"unknown face treatment {args.face!r}")
-    if args.numbers and args.numbers not in number_names:
-        parser.error(
-            f"unknown number style {args.numbers!r}; choose from: "
-            f"{', '.join(slug for slug, _, _ in number_styles)}"
-        )
-    if args.intensity and args.intensity not in intensity_names:
-        parser.error(
-            f"unknown tactile intensity {args.intensity!r}; choose from: "
-            f"{', '.join(slug for slug, _, _ in intensities)}"
-        )
+    if sum(bool(mode) for mode in (args.handoff, args.batch, args.explore)) > 1:
+        parser.error("--handoff, --batch and --explore are separate output modes")
 
-    if args.assess and args.handoff:
-        parser.error("--assess reports geometry without exporting a handoff")
-    if args.handoff and args.batch:
-        parser.error("--handoff and --batch are separate output modes")
-
-    if (
-        not args.body
-        and not uses_custom_body
-        and not args.numbers
-        and not args.size
-        and not args.intensity
-        and not args.handoff
-        and not args.batch
-        and not args.assess
-    ):
+    if not parameters and not (args.handoff or args.batch or args.explore):
         return run_interactive(module)
 
-    interactive = sys.stdin.isatty()
-    if uses_custom_body:
-        try:
-            body = module.make_custom_body_slug(
-                args.base or "balanced",
-                args.edge or "plain",
-                args.corner or "plain",
-                args.face or "plain",
-                args.texture or "plain",
-            )
-        except ValueError as exc:
-            parser.error(str(exc))
-    elif args.assess and not args.body:
-        body = "mochi-soft"
-    elif not args.body:
-        if not interactive:
-            parser.error("--body or build-your-own traits are required in non-interactive mode")
-        body = choose_body(module)
-        if body is None:
-            print("No files created.")
-            return 0
-        if body == BACK:
-            print("No files created.")
-            return 0
-    else:
-        body = args.body
+    try:
+        spec = module.DesignSpec(**module.resolve_design("d6", parameters))
+    except ValueError as exc:
+        parser.error(str(exc))
 
-    if args.assess and not args.numbers:
-        number_style = "pips"
-    elif not args.numbers:
-        if not interactive:
-            parser.error("--numbers is required in non-interactive mode")
-        number_style = choose(
-            "Choose the number style",
-            number_styles,
-            allow_back=False,
-        )
-        if number_style is None:
-            print("No files created.")
-            return 0
-    else:
-        number_style = args.numbers
-
-    size = args.size or module.DEFAULT_SIZE
-    intensity = args.intensity or "standard"
-
-    if args.assess:
-        baseline = module.DesignSpec(body, number_style, intensity, size)
-        trait = None
-        specs = (baseline,)
-        if args.batch:
-            try:
-                trait = variations().resolve_trait(baseline, args.batch)
-                specs = variations().variation_specs(baseline, trait)
-            except ValueError as exc:
-                parser.error(str(exc))
-        api = import_module("tactile_dice.assessment")
-        # Reuse identical unmarked bodies in mark/intensity comparisons.
-        references = {}
-        results = []
-        for spec in specs:
-            key = (spec.body, spec.size)
-            if key not in references:
-                references[key] = module.build_body(*key)
-            die = module.build_design_spec(spec)["die"]
-            results.append({"design": spec.as_dict(),
-                            **api.assess_die(die, references[key], int(spec.size))})
-        print(json.dumps({"varied_trait": trait, "candidates": results}, indent=2))
-        return 0
-
+    # Preserve names of explicitly selected presets for descriptive handoffs;
+    # resolution still validates the composition and supplies all defaults.
+    body = args.body if args.body is not None else spec.body
+    if args.explore:
+        return run_explorer(module, initial=spec)
     if args.batch:
         try:
-            varied_trait = variations().resolve_trait(
-                module.DesignSpec(body, number_style, intensity, size), args.batch
-            )
+            varied_trait = variations().resolve_trait(spec, args.batch)
         except ValueError as exc:
             parser.error(str(exc))
-        create_prototype_batch(
-            module,
-            body,
-            number_style,
-            intensity,
-            args.batch,
-            size=size, resolved_trait=varied_trait,
-        )
+        create_prototype_batch(module, body, spec.number_style, spec.intensity,
+                               args.batch, size=spec.size, resolved_trait=varied_trait)
     elif args.handoff:
-        create_handoff(module, body, number_style, intensity, size=size)
+        create_handoff(module, body, spec.number_style, spec.intensity, size=spec.size)
     else:
-        export_design(module, body, number_style, intensity, size=size)
+        export_design(module, body, spec.number_style, spec.intensity, size=spec.size)
 
     return 0
 

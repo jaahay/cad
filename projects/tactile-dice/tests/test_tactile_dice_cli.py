@@ -46,6 +46,14 @@ def test_cli_lists_friendly_choices_and_script_ids() -> None:
     assert "--handoff" in result.stdout
     assert "--batch intensity" in result.stdout
     assert "--batch surprise" in result.stdout
+    assert "--roll-counts" in result.stdout
+    from tactile_dice import project
+    for options in (project.body_options(), project.base_options(), project.edge_options(),
+                    project.corner_options(), project.face_options(), project.texture_options(),
+                    project.mark_options(), project.intensity_options()):
+        for key, _, _ in options:
+            assert f"[id: {key}]" in result.stdout
+    assert "Sizes (mm): " + ", ".join(project.SIZE_OPTIONS) in result.stdout
 
 
 def test_interactive_cli_can_quit_from_workflow_menu() -> None:
@@ -98,6 +106,10 @@ def test_cli_help_uses_trait_language_and_output_modes() -> None:
     assert "--numbers" in result.stdout
     assert "--marks" not in result.stdout
     assert "--intensity" in result.stdout
+    assert "--texture" in result.stdout
+    assert "--size" in result.stdout
+    assert "--assess" not in result.stdout
+    assert "--size-trial" not in result.stdout
     assert "--handoff" in result.stdout
     assert "--batch {base,edge,corner,face,texture,numbers,size,intensity,surprise}" in normalized_help
     assert "one trait" in normalized_help
@@ -166,12 +178,6 @@ def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_pat
         assert plate.read_bytes() == candidate["design"]["body"].encode()
 
 
-def test_size_trial_rejects_extra_traits():
-    result = run_cli("--size-trial", "--numbers", "paws")
-    assert result.returncode == 2
-    assert "fixed comparison" in result.stderr
-
-
 def test_size_trial_exports_supported_candidates(monkeypatch, tmp_path):
     import importlib.util
     import trimesh
@@ -182,42 +188,75 @@ def test_size_trial_exports_supported_candidates(monkeypatch, tmp_path):
     cli = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cli)
     monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
-    assert cli.main(["--size-trial"]) == 0
+    assert cli.main(["--body", "mochi-soft", "--size", "24", "--batch", "size"]) == 0
     (manifest,) = tmp_path.rglob("batch.json")
     entries = json.loads(manifest.read_text())["candidates"]
-    assert [entry["nominal_body_size_mm"] for entry in entries] == [24, 20, 16]
+    assert [entry["design"]["size"] for entry in entries] == ["24", "20", "16"]
     for entry in entries:
-        name = entry["name"]
-        folder = manifest.parent / "candidates" / name
+        folder = manifest.parent / entry["handoff_dir"]
         die = trimesh.load_mesh(folder / "stl/die.stl")
-        assert die.extents == pytest.approx([entry["nominal_body_size_mm"]] * 3, abs=0.01)
+        assert die.extents == pytest.approx([int(entry["design"]["size"])] * 3, abs=0.01)
         assert die.is_volume
         assert (folder / "step/die.step").is_file()
-        supported = trimesh.load_mesh(manifest.parent / "plate" / f"{name}.stl")
+        supported = trimesh.load_mesh(manifest.parent / entry["plate_stl"])
         assert supported.is_volume and supported.body_count == 1
         assert supported.bounds[0, 2] == pytest.approx(0, abs=0.01)
 
 
-def test_assessment_mode_uses_default_and_does_not_export(monkeypatch, tmp_path, capsys):
+def test_all_public_body_compositions_are_reachable_in_cli(monkeypatch):
     import importlib.util
-    import cadquery as cq
     from tactile_dice import project
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    spec = importlib.util.spec_from_file_location("tactile_dice_cli", CLI)
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    expected = project.public_custom_body_specs()
+    steps = ("base", "edge", "corner", "face", "texture")
+    titles = ("Choose a base character", "Choose an edge treatment",
+              "Choose a corner treatment", "Choose a face treatment",
+              "Choose a surface texture")
+    for body in expected:
+        def choose(title, options, **kwargs):
+            index = titles.index(title)
+            prefix = steps[:index]
+            compatible = [item for item in expected
+                          if all(getattr(body, key) == getattr(item, key) for key in prefix)]
+            trait = steps[index]
+            assert {key for key, _, _ in options} == {getattr(item, trait) for item in compatible}
+            return getattr(body, trait)
+        monkeypatch.setattr(cli, "choose", choose)
+        assert cli.choose_custom_body(project) == body.slug
+
+
+def test_scripted_traits_and_explorer_use_blueprint_defaults(monkeypatch):
+    import importlib.util
+    from tactile_dice import project
+    from unittest.mock import Mock
 
     monkeypatch.syspath_prepend(str(ROOT / "tools"))
     spec = importlib.util.spec_from_file_location("tactile_dice_cli", CLI)
     cli = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cli)
-    monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
-    def cube(size):
-        return cq.Workplane("XY").box(int(size), int(size), int(size)).val()
-    monkeypatch.setattr(project, "build_body", lambda body, size: cube(size))
-    monkeypatch.setattr(project, "build_design_spec", lambda spec: {"die": cube(spec.size)})
     monkeypatch.setattr(cli, "load_dice_project", lambda: (None, project))
-    assert cli.main(["--assess", "--batch", "size"]) == 0
-    report = json.loads(capsys.readouterr().out)
-    assert report["varied_trait"] == "size"
-    assert [row["design"]["size"] for row in report["candidates"]] == ["16", "24", "20"]
-    assert not list(tmp_path.iterdir())
+    handoff = Mock()
+    explorer = Mock(return_value=0)
+    batch = Mock()
+    monkeypatch.setattr(cli, "create_handoff", handoff)
+    monkeypatch.setattr(cli, "run_explorer", explorer)
+    monkeypatch.setattr(cli, "create_prototype_batch", batch)
+    assert cli.main(["--size", "20", "--handoff"]) == 0
+    handoff.assert_called_once_with(project, "custom--mochi--plain--plain--plain",
+                                    "pips", "standard", size="20")
+    assert cli.main(["--batch", "size"]) == 0
+    batch.assert_called_once_with(project, "custom--mochi--plain--plain--plain",
+                                  "pips", "standard", "size", size="16", resolved_trait="size")
+    assert cli.main(["--base", "balanced", "--texture", "woven", "--numbers", "paws",
+                     "--intensity", "bold", "--size", "24", "--explore"]) == 0
+    assert explorer.call_args.kwargs["initial"] == project.DesignSpec(
+        project.make_custom_body_slug("balanced", texture="woven"), "paws", "bold", "24")
+    assert cli.main(["--explore"]) == 0
+    assert explorer.call_args.kwargs["initial"] == project.DesignSpec(
+        project.make_custom_body_slug("mochi"), "pips", "standard", "16")
 
 
 def test_roll_counts_cli():

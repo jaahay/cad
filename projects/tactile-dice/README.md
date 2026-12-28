@@ -80,14 +80,14 @@ The grammar exposes compatible body traits with any count style and tactile inte
 A neutral print handoff looks like:
 
 ```text
-build/tactile-dice/handoffs/mochi-soft--paws--bold/
+build/tactile-dice/handoffs/mochi-soft--paws--bold--16mm/
   manifest.json
   step/die.step
   stl/die.stl
   print/showcase.stl
 ```
 
-The manifest records all three design traits. The canonical STEP/STL stay unchanged. The recommended print file is `print/showcase.stl`: the die is rotated onto the shared **1–2 edge** and attached to a narrow sacrificial rail on a small bed foot, so no numbered face is used as the build-plate face.
+The manifest records the full design selection, including size, and the CAD quality report. The canonical STEP/STL stay unchanged. The recommended print file is `print/showcase.stl`: the die is rotated onto the shared **1–2 edge** and attached to a narrow sacrificial rail on a small bed foot, so no numbered face is used as the build-plate face.
 
 The support is deliberately a manufacturing derivative, not part of the canonical die. Snap/cut it off after printing and lightly deburr the contacted edge if needed.
 
@@ -250,13 +250,14 @@ Friendly labels are for the interactive UI. Stable ids remain available for scri
 # Show names, descriptions, and ids
 ./dice --list
 
-# Export one preset combination; omitted intensity defaults to Standard
+# Export a preset combination; omitted traits use blueprint defaults
 ./dice --body mochi-soft --numbers paws
 ./dice --body mochi-soft --numbers paws --intensity bold
 
 # Compose a body without exposing CAD dimensions
 ./dice --base balanced --edge channels --face nested --numbers paws
 ./dice --base faceted --corner pockets --numbers pips --intensity bold
+./dice --base balanced --texture woven --size 20 --explore
 
 # Create one neutral print handoff
 ./dice --body mochi-soft --numbers paws --intensity bold --handoff
@@ -265,6 +266,7 @@ Friendly labels are for the interactive UI. Stable ids remain available for scri
 ./dice --body mochi-soft --numbers paws --batch base
 ./dice --base balanced --edge channels --numbers paws --batch corner
 ./dice --body mochi-soft --numbers paws --batch numbers
+./dice --batch size
 ./dice --body mochi-soft --numbers paws --batch intensity
 ./dice --body mochi-soft --numbers paws --batch surprise
 
@@ -277,13 +279,14 @@ Raw combinations are written under:
 ```text
 build/tactile-dice/d6/<design-id>/
   design.json
+  quality.json
   step/die.step
   stl/die.stl
 ```
 
 ## Repository blueprints
 
-The d6 blueprint defaults to 16 mm Mochi with standard recessed pips. Choose a body preset or combine base, edge, corner, face and texture traits. Custom traits default to Balanced and plain treatments. Equivalent preset and custom selections share a raw export directory. The designer retains descriptive names for handoffs and comparison batches.
+The d6 blueprint and scripted designer default to 16 mm Mochi with standard recessed pips. Use `./dice --size 20 --handoff` to change only the size, `./dice --batch size` for a comparison, or `./dice --base balanced --texture woven --explore` to start the viewer with a selected design. Running `./dice` without arguments opens the menu. Choose a body preset or combine base, edge, corner, face and texture traits. Custom traits default to Balanced and plain treatments. Equivalent preset and custom selections share a raw export directory. The designer retains descriptive names for handoffs and comparison batches.
 
 ```sh
 uv run python tools/export_project.py tactile-dice
@@ -297,21 +300,21 @@ Generated STEP/STL outputs remain ignored build artifacts. Exact prototype or pr
 
 ## Size trial
 
-Run `uv run python tools/tactile_dice.py --size-trial` from the repository root.
-The fixed batch compares A (24 mm control), B (20 mm) and C (16 mm).
+Run `./dice --body mochi-soft --numbers pips --size 24 --batch size` from the repository root.
+This baseline-first batch compares A (24 mm control), B (20 mm) and C (16 mm).
 All use Mochi with recessed pips. The smaller bodies have their own corner radii,
 pip spacing, cutter radii and depths. The bed foot and rail length follow the
 body size while the breakaway contact width and penetration stay fixed.
 
-Import the three separate STLs from `build/tactile-dice/prototype-batches/mochi-pips-size/plate/`.
+Import the three separate STLs from the reported batch's `plate/` directory.
 Arrange them separately at 100% scale and keep the edge-down orientation.
 Use the same filament and slicer settings. Record estimated time and filament
-per die in the slicer. The volume in `batch.json` describes the solid design,
+per die in the slicer. The volume in each candidate's manifest describes the solid design,
 not actual filament consumption.
 
 After removing the rails, measure opposite flat faces. Compare pip readability
 on the six, fingertip comfort, rail scars and how each die rolls on the same
-surface. The trial keeps its original control order regardless of the designer default.
+surface. The explicit 24 mm baseline keeps this comparison order regardless of the designer default.
 
 ## Mass balance and rolling assessment
 
@@ -324,17 +327,7 @@ exports save a `quality.json` report. These notes do not remove options, prevent
 export or certify fairness. Actual manufacturability and rolling behavior
 remain subject to physical printing and testing.
 
-For detailed development comparisons, use the same designer choices to assess
-the finished, support-free CAD solid without exporting files. With no traits specified, the first command uses the
-default 16 mm Mochi with standard pips.
-
-```powershell
-./dice --assess
-./dice --assess --body mochi-soft --numbers paws --intensity bold --size 16
-./dice --assess --body mochi-soft --numbers pips --batch size
-```
-
-The JSON report includes the ideal solid volume before and after count cuts,
+The saved quality report includes the ideal finished solid volume,
 signed center of mass in the canonical coordinates (+X=3, +Y=2, +Z=1), its
 displacement from the nominal center, and displacement divided by nominal
 side length. Uniform density is assumed. At or above 0.5% of side length
