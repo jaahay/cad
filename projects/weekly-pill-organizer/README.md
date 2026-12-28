@@ -4,6 +4,15 @@ Parametric CAD for weekly pill-organizer concepts. This is the **project family*
 
 The current blueprint is **Rotary Vault**. Future viable concepts can coexist here without turning one solution into the identity of the whole project.
 
+## Start here
+
+After [workspace setup](../../README.md#getting-started), run `uv run cad` and select **Weekly Pill Organizer**. Rotary Vault is selected automatically.
+
+- **Make print files** exports the body, carousel, lid and selector as individual STEP and STL files.
+- **Preview in 3D** displays the parts together in their original positions without writing files. [Start the OCP viewer](../../README.md#live-cad-preview-in-vs-code) first.
+
+Press **B** to return to project selection or **Q** to quit.
+
 ## Blueprints
 
 ### `rotary-vault`
@@ -58,9 +67,8 @@ From the repository root:
 
 ```sh
 uv run cad export weekly-pill-organizer
-uv run cad export weekly-pill-organizer --blueprint rotary-vault
 uv run cad validate build/weekly-pill-organizer
 uv run pytest projects/weekly-pill-organizer/tests
 ```
 
-Rotary Vault exports four production parts under `build/weekly-pill-organizer/rotary-vault/{step,stl}`: body, carousel, lid, and selector.
+Rotary Vault exports four prototype parts under `build/weekly-pill-organizer/rotary-vault/{step,stl}`: body, carousel, lid, and selector.

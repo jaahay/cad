@@ -115,3 +115,35 @@ def test_failed_history_startup_returns_failure(monkeypatch, tmp_path):
     history.write_text("{")
     assert cli.main(["design", "tactile-dice"]) == 1
     assert history.read_text() == "{"
+
+
+def test_documented_commands_resolve_without_building_geometry(monkeypatch):
+    import re
+    import shlex
+
+    root = cli.repo_root()
+    guides = [root / "README.md", *root.glob("projects/*/README.md")]
+    examples = {
+        match.group(1).strip()
+        for guide in guides
+        for match in re.finditer(r"(?:^|`)uv run cad\b([^`\n]*)", guide.read_text(encoding="utf-8"), re.M)
+    }
+    assert any("--vary texture" in example for example in examples)
+    # Keep real parsing, design resolution and batch planning. Stop at I/O.
+    for owner, functions in (
+        (cli, ("interactive",)),
+        (cli.mesh, ("validate_path",)),
+        (preview, ("preview", "watch")),
+        (export, ("export_blueprint", "export_project")),
+        (application, ("create_handoff", "export_design", "create_prototype_batch", "run_explorer")),
+    ):
+        for name in functions:
+            monkeypatch.setattr(owner, name, Mock(return_value=0))
+    for example in sorted(examples):
+        argv = shlex.split(example)
+        if "--help" in argv:
+            with pytest.raises(SystemExit) as result:
+                cli.main(argv)
+            assert result.value.code == 0
+        else:
+            assert cli.main(argv) == 0, example

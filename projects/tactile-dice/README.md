@@ -2,11 +2,9 @@
 
 Parametric CAD for a family of tactile d6 designs intended for simple FDM printing and kid-friendly handling.
 
-The normal experience is intentionally simple: make one die, or create a prototype batch that changes one playful trait at a time.
-
 ## Start here
 
-From the repository root:
+After [workspace setup](../../README.md#getting-started), run this from the repository root.
 
 ```sh
 uv run cad
@@ -18,7 +16,7 @@ macOS and Linux.
 Choose Design in 3D, Make print files, Create prototype batch or Review physical roll results.
 Use B to return to project selection or Q to quit.
 
-### Explore in 3D
+### Design in 3D
 
 [Start the OCP viewer in VS Code](../../README.md#live-cad-preview-in-vs-code)
 on port 3939. Stop any Preview Blueprint Changes watcher first so it won't replace your view.
@@ -43,7 +41,7 @@ Chinese numerals, bamboo (bird on one), ringed circles and Ace markings suppleme
 the pip motifs. Small bamboo marks simplify their joints at 16 mm. Test printed
 samples for tactile clarity, especially detailed designs. Restart after source changes.
 
-### Make one die
+### Make print files
 
 Start from one of the six familiar presets, or choose **Build your own** and compose the body from semantic traits:
 
@@ -51,7 +49,7 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 - **Edge treatment** — Plain, Channels, Wide Channels, Scallops, Ribs, or Soft Ridges.
 - **Corner treatment** — Plain or Pockets.
 - **Face treatment** — Plain, Nested Steps, Recessed Frame, Cushioned Panel, Contour Frame or Beveled Panel. On Balanced and Faceted, use `--face frame`, `cushioned`, `contour` or `beveled` with plain, scalloped or ribbed edges. The panel centers remain flat for the marks. The cushioned profile rounds the transition, while the bevel uses an angular slope.
-- **Surface texture** — Plain, Satin, Ripples, Woven, Grain, Fluted or Hammered. Use `uv run cad export tactile-dice --base balanced --texture woven --numbers paws --handoff` or `uv run cad batch tactile-dice --vary texture` on an untextured baseline. The four shallow bands around each count field fit Plain and Nested Steps on Balanced and Faceted with plain, scalloped or ribbed edges. Other frames and perimeter channels occupy that space. Satin uses fine engraved lines. Woven uses alternating diagonal impressions. At 16 mm, Satin uses one line per side. Fine details such as motif tips and shallow textures may soften on a 0.4 mm nozzle. Use 20 or 24 mm for more definition.
+- **Surface texture** — Plain, Satin, Ripples, Woven, Grain, Fluted or Hammered. Use `uv run cad export tactile-dice --base balanced --texture woven --numbers paws --handoff` or `uv run cad batch tactile-dice --base balanced --vary texture` on an untextured baseline. The four shallow bands around each count field fit Plain and Nested Steps on Balanced and Faceted with plain, scalloped or ribbed edges. Other frames and perimeter channels occupy that space. Satin uses fine engraved lines. Woven uses alternating diagonal impressions. At 16 mm, Satin uses one line per side. Fine details such as motif tips and shallow textures may soften on a 0.4 mm nozzle. Use 20 or 24 mm for more definition.
 - **Number style** — Recessed pips, Paws, and other recessed motifs from the list below.
 - **Size** — 16, 20 or 24 mm.
 - **Tactile intensity** — Gentle, Standard, or Bold.
@@ -85,7 +83,7 @@ Painting is optional and should stay similarly low-friction. For the next produc
 
 No primer/full-body sanding pipeline is assumed. Future CAD should prefer clean support removal, printable surfaces, and features that can accept selective paint without depending on hand finishing.
 
-### Prototype batch
+### Create prototype batch
 
 Choose a baseline die from a preset or build your own, then choose exactly one trait to change:
 
@@ -227,14 +225,15 @@ Every design keeps the same d6 rules:
 
 ## Advanced / scripted use
 
-Friendly labels are for the interactive UI. Stable ids remain available for scripts:
+Scripted exports and batches default to 16 mm Mochi with standard recessed pips. Choose a preset with `--body` or compose a custom body with individual traits. Custom bodies start with Balanced and plain treatments. Equivalent preset and custom selections share a raw export directory. Handoffs and batches retain descriptive preset names.
+
+Use [developer preview](../../README.md#watching-blueprint-changes) to follow source changes. For interactive editing, `uv run cad design tactile-dice` resumes history unless you specify starting traits.
 
 ```sh
 # Show names, descriptions, and ids
 uv run cad list tactile-dice
 
 # Export a preset combination; omitted traits use blueprint defaults
-uv run cad export tactile-dice --body mochi-soft --numbers paws
 uv run cad export tactile-dice --body mochi-soft --numbers paws --intensity bold
 
 # Compose a body without exposing CAD dimensions
@@ -266,20 +265,6 @@ build/tactile-dice/d6/<design-id>/
   stl/die.stl
 ```
 
-## Repository blueprints
-
-The d6 blueprint and scripted designer default to 16 mm Mochi with standard recessed pips. Use `uv run cad export tactile-dice --size 20 --handoff` to change only the size, `uv run cad batch tactile-dice --vary size` for a comparison, or `uv run cad design tactile-dice --base balanced --texture woven` to start the viewer with a selected design. Running `uv run cad` without arguments opens the menu. Choose a body preset or combine base, edge, corner, face and texture traits. Custom traits default to Balanced and plain treatments. Equivalent preset and custom selections share a raw export directory. The designer retains descriptive names for handoffs and comparison batches.
-
-```sh
-uv run cad export tactile-dice
-uv run cad export tactile-dice --blueprint d6 --body mochi-soft --numbers paws
-uv run cad preview tactile-dice --blueprint d6 --base faceted --corner pockets --intensity bold --size 20 --watch
-uv run cad validate build/tactile-dice
-uv run pytest projects/tactile-dice/tests
-```
-
-Generated STEP/STL outputs remain ignored build artifacts. Exact prototype or print-ready binaries can be attached to a tagged GitHub release when useful for handoff.
-
 ## Size trial
 
 Run `uv run cad batch tactile-dice --body mochi-soft --numbers pips --size 24 --vary size` from the repository root.
@@ -300,7 +285,7 @@ surface. The explicit 24 mm baseline keeps this comparison order regardless of t
 
 ## Mass balance and rolling assessment
 
-When you preview or export a die, the designer checks two things: whether
+Design in 3D and dice exports check whether
 its center of mass is near the middle, and whether it appears likely to tip
 off its edges and corners and settle on a face. If it finds a concern, it
 suggests what to check when you roll the printed die. You can still use any
@@ -346,7 +331,7 @@ physical specimen.
 | Control | | | | | | | | |
 | Variant | | | | | | | | |
 
-Example of 180 readable rolls (illustration only):
+Choose **Review physical roll results** and enter six space-separated counts in face order from 1 through 6. Optionally append two more counts for unclear rolls and off-tray rolls, in that order. For example, `30 30 30 30 30 30 0 0` records 180 readable rolls. The equivalent scripted command is below.
 
 ```powershell
 uv run cad rolls tactile-dice 30 30 30 30 30 30 --cocked 0 --off-tray 0
