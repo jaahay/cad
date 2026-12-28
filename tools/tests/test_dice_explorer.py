@@ -1,124 +1,129 @@
-"""Exercise exploration without launching a viewer or rebuilding the catalog."""
+"""Exercise exploration without opening a viewer or rebuilding the catalog."""
+import json
 import random
 from pathlib import Path
 import sys
 from unittest.mock import Mock, ANY
-import cadquery as cq
 
+import cadquery as cq
 import pytest
+from ocp_vscode import Camera, Render
 
 from tactile_dice import project
 from tactile_dice.blueprints.d6 import variations
 from tactile_dice.blueprints.d6.design import DesignSpec
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
-from dice_explorer import describe, explore, load_favorite
+from dice_explorer import describe, explore, History, history_lock, deliver_scene
 
 
-def session(monkeypatch, favorite, actions, show):
+def session(monkeypatch, path, actions, show, initial=None):
     steps = iter(actions)
     handoff = Mock()
-    build = Mock(side_effect=lambda spec: {"die": cq.Workplane("XY").box(16, 16, 16).val()})
-    monkeypatch.setattr(project, "build_design_spec", build)
+    def preview(spec):
+        cube = cq.Workplane("XY").box(int(spec.size), int(spec.size), int(spec.size)).val()
+        return cube, (("Body", cube, "#E8E1D3"),)
+    build = Mock(side_effect=preview)
+    monkeypatch.setattr(project, "build_preview_spec", build)
 
     def choose(title, options, **kwargs):
         choice = next(steps)
-        if choice is not None:
+        if choice is not None and choice != "back":
             assert choice in [row[0] for row in options]
         return choice
 
-    explore(project, choose, handoff, back="back", show=show, favorite=favorite)
+    # A status query reports a model sequence updated by the viewer after show.
+    explore(project, choose, handoff, back="back", show=show,
+            status=lambda: {"model_seq": show.call_count},
+            history_path=path, initial=initial)
     assert list(steps) == []
     return build, handoff
 
 
-def test_compare_edit_undo_favorite_and_export(monkeypatch, tmp_path):
-    favorite = tmp_path / "favorite.json"
+def test_explicit_comparison_and_non_destructive_history(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
     show = Mock()
-    build, handoff = session(monkeypatch, favorite, [
-        "compare", "preset", "corner-pocket", "numbers", "0", "keep", "save",
-        "undo", "restore", "load", "export", "compare", None,
+    _, handoff = session(monkeypatch, path, [
+        "reference", "numbers", "1", "size", "1", "previous",
+        "preset", "facet", "history", "2", "export", "clear", None,
     ], show)
-    saved = load_favorite(project, favorite)
-    assert saved.body == project.make_custom_body_slug("balanced", corner="pockets")
-    assert saved.number_style == "paws"
-    assert build.call_count == 3
+    history = History(project, path)
+    assert len(history.designs) == 4
+    assert history.designs[2].number_style == "paws"
+    assert history.designs[2].size == "20"
+    assert history.index == 2
+    assert len(show.call_args_list[0].args) == 1
     assert len(show.call_args_list[1].args) == 2
     assert len(show.call_args.args) == 1
-    handoff.assert_called_once_with(project, saved.body, "paws", "standard", size="16", prepared=ANY)
+    assert show.call_args.kwargs["modes"] == [Render.FACES]
+    assert show.call_args.kwargs["reset_camera"] == Camera.RESET
+    handoff.assert_called_once_with(project, history.designs[2].body, "paws",
+                                    "standard", size="20", prepared=ANY)
 
 
-def test_failed_preview_and_broken_favorite_keep_current(monkeypatch, tmp_path):
+def test_resume_new_and_no_duplicate_designs(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    session(monkeypatch, path, ["numbers", "1", None], Mock())
+    _, handoff = session(monkeypatch, path, ["export", "new", "next", "export", None], Mock())
+    assert [call.args[2] for call in handoff.call_args_list] == ["paws", "paws"]
+    assert len(History(project, path).designs) == 2
+
+
+def test_failed_preview_retains_current_and_history(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    show = Mock(side_effect=[None, RuntimeError("offline"), None])
+    _, handoff = session(monkeypatch, path, ["numbers", "1", "export", None], show)
+    assert len(History(project, path).designs) == 1
+    assert handoff.call_args.args[2] == "pips"
+
+
+def test_import_previous_favorite(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
     favorite = tmp_path / "favorite.json"
-    favorite.write_text("{}", encoding="utf-8")
-    show = Mock(side_effect=[None, RuntimeError("offline"), None, None])
-    _, handoff = session(monkeypatch, favorite, [
-        "numbers", "0", "load", "export", None,
-    ], show)
-    handoff.assert_called_once_with(project, project.make_custom_body_slug("mochi"),
-                                    "pips", "standard", size="16", prepared=ANY)
+    favorite.write_text(json.dumps({"body": "facet", "number_style": "paws",
+                                    "intensity": "standard"}), encoding="utf-8")
+    _, handoff = session(monkeypatch, path, ["export", None], Mock())
+    assert handoff.call_args.args[2] == "paws"
+    assert handoff.call_args.kwargs["size"] == "24"
+    assert favorite.exists()
 
 
-@pytest.mark.parametrize("body", project.public_custom_body_specs())
-def test_surprise_changes_one_compatible_trait(body):
-    initial = DesignSpec(body.slug, "paws")
+def test_corrupt_history_is_preserved(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    path.write_text("broken", encoding="utf-8")
+    show = Mock()
+    session(monkeypatch, path, [], show)
+    assert path.read_text(encoding="utf-8") == "broken"
+    show.assert_not_called()
+
+
+def test_surprise_scope():
+    initial = DesignSpec(project.make_custom_body_slug("balanced"), "paws")
     new = variations.surprise(initial, random.Random(17))
     assert project.resolve_design("d6", new.as_dict()) == new.as_dict()
-    before, after = describe(project, initial), describe(project, new)
-    assert sum(before[k] != after[k] for k in before) == 1
+    assert new != initial
+    assert any(sum(describe(project, initial)[k] != describe(project, variations.surprise(
+        initial, random.Random(seed)))[k] for k in describe(project, initial)) > 1
+               for seed in range(10))
+    scoped = variations.surprise(initial, random.Random(17), trait="numbers")
+    assert scoped.number_style != initial.number_style
+    assert scoped.body == initial.body and scoped.size == initial.size
 
 
-def test_try_many_keep_one_then_undo_and_redo(monkeypatch, tmp_path):
-    show = Mock()
-    build, handoff = session(monkeypatch, tmp_path / "favorite.json", [
-        "numbers", "0", "1", "keep", "undo", "redo", "export", None,
-    ], show)
-    assert build.call_count == 3
-    assert [len(call.args) for call in show.call_args_list] == [1, 2, 2, 1, 1, 1]
-    handoff.assert_called_once_with(project, project.make_custom_body_slug("mochi"),
-                                    "hearts", "standard", size="16", prepared=ANY)
+def test_size_is_ascending_regardless_of_current(monkeypatch, tmp_path):
+    initial = DesignSpec(project.make_custom_body_slug("mochi"), "pips", size="24")
+    path = tmp_path / "history.json"
+    session(monkeypatch, path, ["size", "0", None], Mock(), initial)
+    history = History(project, path)
+    assert [spec.size for spec in history.designs] == ["24", "16"]
 
 
-def test_cancel_restores_pin_and_preserves_redo(monkeypatch, tmp_path):
-    show = Mock()
-    _, handoff = session(monkeypatch, tmp_path / "favorite.json", [
-        "compare", "numbers", "0", "keep", "undo",
-        "numbers", "1", "back", "export", "redo", "export", None,
-    ], show)
-    assert [call.args[2] for call in handoff.call_args_list] == ["pips", "paws"]
-    assert len(show.call_args.args) == 2
-
-
-@pytest.mark.parametrize("decision, expected", [
-    ("cancel", "pips"), ("back", "pips"), ("replace", "paws"),
-])
-def test_replace_favorite_is_deliberate(monkeypatch, tmp_path, decision, expected):
-    favorite = tmp_path / "favorite.json"
-    session(monkeypatch, favorite, [
-        "save", "numbers", "0", "keep", "save", decision, None,
-    ], Mock())
-    assert load_favorite(project, favorite).number_style == expected
-
-
-def test_quitting_trial_restores_original_view(monkeypatch, tmp_path):
-    show = Mock()
-    session(monkeypatch, tmp_path / "favorite.json", ["numbers", "0", None], show)
-    assert show.call_args_list[0] == show.call_args_list[-1]
-    assert len(show.call_args_list[1].args) == 2
-
-
-def test_new_edit_after_undo_drops_redo(monkeypatch, tmp_path):
-    actions = iter(["numbers", "0", "keep", "undo", "preset", "facet", None])
-
-    def choose(title, options, **kwargs):
-        action = next(actions)
-        if action is None:
-            assert "redo" not in {item[0] for item in options}
-        return action
-
-    monkeypatch.setattr(project, "build_design_spec", lambda spec: {"die": cq.Workplane("XY").box(16, 16, 16).val()})
-    explore(project, choose, Mock(), back="back", show=Mock(),
-            favorite=tmp_path / "favorite.json")
+def test_shortcuts(monkeypatch, capsys):
+    from runpy import run_path
+    choose = run_path(str(Path(__file__).resolve().parents[1] / "tactile_dice.py"))["choose"]
+    monkeypatch.setattr("builtins.input", lambda _: "S")
+    assert choose("Menu", (("surprise", "Surprise me", ""),), allow_back=False) == "surprise"
+    assert "[S] Surprise me" in capsys.readouterr().out
 
 
 def test_catalog_search_and_fixed_action(monkeypatch, capsys):
@@ -154,32 +159,6 @@ def test_catalog_focus_returns_to_current_preview_page(monkeypatch, capsys):
     assert "Page 2/2" in capsys.readouterr().out
 
 
-def test_size_survives_preset_save_and_export(monkeypatch, tmp_path):
-    favorite = tmp_path / "favorite.json"
-    _, handoff = session(monkeypatch, favorite, [
-        "size", "1", "keep", "preset", "facet", "save", "export", None,
-    ], Mock())
-    assert load_favorite(project, favorite).size == "20"
-    assert handoff.call_args.kwargs["size"] == "20"
-
-
-def test_preview_warns_for_current_candidate_and_reuses_cached_screen(monkeypatch, tmp_path, capsys):
-    import dice_explorer
-    from tactile_dice.assessment import screen_die
-
-    evaluate = Mock(wraps=screen_die)
-    monkeypatch.setattr(dice_explorer, "screen_die", evaluate)
-    steps = iter(["numbers", "0", "keep", "undo", "redo", None])
-    cube = cq.Workplane("XY").box(16, 16, 16).val()
-    monkeypatch.setattr(project, "build_design_spec", lambda spec: {
-        "die": cube if spec.number_style == "pips" else cube.translate((0.09, 0, 0)),
-    })
-    explore(project, lambda *args, **kwargs: next(steps), Mock(),
-            back="back", favorite=tmp_path / "favorite.json", show=Mock())
-    assert evaluate.call_count == 2
-    assert "B · CAD check: The center of mass" in capsys.readouterr().out
-
-
 def test_explorer_reaches_every_public_body_via_presets_and_trait_edits():
     from tactile_dice.blueprints.d6.body import resolve_body_spec
 
@@ -199,11 +178,49 @@ def test_explorer_reaches_every_public_body_via_presets_and_trait_edits():
     assert visited == expected
 
 
-def test_explorer_starts_with_selected_design(monkeypatch, tmp_path):
-    initial = DesignSpec(project.make_custom_body_slug("balanced", texture="woven"),
-                         "paws", "bold", "24")
-    build = Mock(return_value={"die": cq.Workplane("XY").box(24, 24, 24).val()})
-    monkeypatch.setattr(project, "build_design_spec", build)
-    explore(project, lambda *args, **kwargs: None, Mock(), back="back",
-            favorite=tmp_path / "favorite.json", show=Mock(), initial=initial)
-    build.assert_called_once_with(initial)
+@pytest.mark.parametrize("payload", [
+    {"designs": [{}], "current": 0},
+    {"designs": [None], "current": 0},
+    {"designs": [{"body": "facet", "number_style": "pips",
+                   "intensity": "standard", "size": "16"}], "current": 0.5},
+    {"designs": [{"body": "facet", "number_style": "pips",
+                   "intensity": "standard", "size": "16"}], "current": True},
+])
+def test_malformed_history_never_overwritten(monkeypatch, tmp_path, payload):
+    path = tmp_path / "history.json"
+    original = json.dumps(payload)
+    path.write_text(original, encoding="utf-8")
+    show = Mock()
+    session(monkeypatch, path, [], show)
+    assert path.read_text(encoding="utf-8") == original
+    show.assert_not_called()
+
+
+def test_single_session_owns_history(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    show = Mock()
+    with history_lock(path):
+        session(monkeypatch, path, [], show)
+        show.assert_not_called()
+        assert not path.exists()
+    session(monkeypatch, path, [None], show)
+    assert path.exists()
+
+
+def test_viewer_return_without_model_acknowledgement_is_failure(monkeypatch):
+    import dice_explorer
+    ticks = iter((0, 11))
+    monkeypatch.setattr(dice_explorer, "monotonic", lambda: next(ticks))
+    show = Mock(return_value=None)
+    with pytest.raises(RuntimeError, match="did not confirm"):
+        deliver_scene(show, lambda: {"model_seq": 3}, ())
+    show.assert_called_once()
+
+
+def test_viewer_confirmation_waits_for_model_update(monkeypatch):
+    import dice_explorer
+    monkeypatch.setattr(dice_explorer, "sleep", lambda _: None)
+    statuses = iter(({"model_seq": 3}, {"model_seq": 3}, {"model_seq": 4}))
+    show = Mock()
+    deliver_scene(show, lambda: next(statuses), ())
+    show.assert_called_once()

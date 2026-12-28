@@ -19,7 +19,7 @@ def _unit(vector):
     return vector / np.linalg.norm(vector)
 
 
-def _rest_samples(points):
+def _rest_samples(points, height_band):
     """Compare gravitational height at nominal face, edge and corner rests.
 
     Downward unit vector n gives COM height max((vertex - COM) dot n).
@@ -44,9 +44,9 @@ def _rest_samples(points):
         heights = np.max(points @ np.array(directions).T, axis=0)
         low = float(min(heights[1:] - heights[0]))
         high = float(max(heights[1:] - heights[0]))
-        if low < -HEIGHT_BAND_MM:
+        if low < -height_band:
             finding = "downhill"
-        elif low > HEIGHT_BAND_MM:
+        elif low > height_band:
             finding = "restoring"
         else:
             finding = "inconclusive"
@@ -71,6 +71,7 @@ def screen_die(die, size_mm):
     # Mesh a separate copy so a coarser export cannot change the samples.
     vertices, _ = die.copy(mesh=False).tessellate(MESH_DEFLECTION, MESH_ANGULAR_TOLERANCE_RAD)
     points = np.array([vertex.toTuple() for vertex in vertices]) - center
+    height_band = HEIGHT_BAND_MM * size_mm / 24
     report = {
         "nominal_size_mm": size_mm,
         "finished_volume_mm3": volume,
@@ -80,13 +81,13 @@ def screen_die(die, size_mm):
         "offset_review_suggested": offset / size_mm >= REVIEW_OFFSET_FRACTION,
         "offset_review_fraction": REVIEW_OFFSET_FRACTION,
         "face_values": FACE_VALUES,
-        "rest_samples": _rest_samples(points),
+        "rest_samples": _rest_samples(points, height_band),
         "rest_method": {
             "tilt_degrees": TILT_DEGREES,
             "directions_per_rest": 8,
             "mesh_deflection": MESH_DEFLECTION,
             "mesh_angular_tolerance_rad": MESH_ANGULAR_TOLERANCE_RAD,
-            "height_band_mm": HEIGHT_BAND_MM,
+            "height_band_mm": height_band,
         },
         "limitations": (
             "Assumes a solid with uniform density. The rest check samples a few "
@@ -105,19 +106,31 @@ def quality_notes(report):
         notes.append(f"The center of mass is {report['offset_mm']:.3f} mm off-center "
                      f"({100 * report['offset_fraction_of_size']:.2f}% of die size). "
                      "Check the printed die for uneven rolling.")
-    # Report the upward face values that a player would read.
     faces = sorted(7 - row["downward_faces"][0] for row in report["rest_samples"]
-                   if row["kind"] == "face" and row["finding"] != "restoring")
+                   if row["kind"] == "face" and row["finding"] == "downhill")
     if faces:
-        values = ", ".join(map(str, faces))
-        notes.append(f"Could not confirm that the die settles flat with {values} facing up. "
-                     "Check these landings in test rolls.")
-    for kind, total in (("edge", 12), ("corner", 8)):
-        count = sum(row["finding"] != "downhill" for row in report["rest_samples"]
-                    if row["kind"] == kind)
-        if count:
-            notes.append(f"Could not confirm that the die tips off {count} of its {total} {kind}s. "
-                         f"Check for rolls that stop on a{'n' if kind == 'edge' else ''} {kind}.")
+        notes.append("May tip away from face-up results " + ", ".join(map(str, faces))
+                     + ". Try a flatter body or test these landings.")
+    for kind in ("edge", "corner"):
+        if any(row["finding"] == "restoring" for row in report["rest_samples"]
+               if row["kind"] == kind):
+            notes.append(f"May stop on an {kind}." if kind == "edge" else
+                         "May stop on a corner.")
+    if any(row["finding"] == "inconclusive" for row in report["rest_samples"]):
+        notes.append("Some resting positions are uncertain. Test rolls on a printed sample.")
+    return notes
+
+
+def design_notes(spec):
+    """Known size-related considerations separate from geometric balance."""
+    if spec.size != "16":
+        return []
+    notes = []
+    if spec.number_style == "mahjong-bamboo":
+        notes.append("Compact bamboo stalks omit fine joints at 16 mm.")
+    if spec.number_style != "pips":
+        notes.append("Fine markings may be less distinct at 16 mm. Try 20 or 24 mm "
+                     "if the printed details are hard to feel.")
     return notes
 
 

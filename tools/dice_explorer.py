@@ -1,20 +1,23 @@
-"""Terminal controls for the existing OCP viewer. Import after project discovery."""
-
+"""Explore valid designs, retain discoveries and display the finished die."""
+from contextlib import contextmanager
 from functools import lru_cache
 import json
+import os
+from time import monotonic, sleep
 from pathlib import Path
 
-from tactile_dice.assessment import screen_die
+import cadquery as cq
+
+from tactile_dice.assessment import screen_die, design_notes
 from tactile_dice.blueprints.d6 import variations
 from tactile_dice.blueprints.d6.body import resolve_body_spec
 from tactile_dice.blueprints.d6.design import DesignSpec
-from tactile_dice.blueprints.d6.parameters import SIZE
 
 
-def describe(module, spec):
+def selection_options(module, spec):
     body = resolve_body_spec(spec.body)
     return {
-        trait: options[key][0]
+        trait: options[key]
         for trait, options, key in (
             ("base", module.BASE_OPTIONS, body.base),
             ("edge", module.EDGE_OPTIONS, body.edge),
@@ -28,195 +31,278 @@ def describe(module, spec):
     }
 
 
+def describe(module, spec):
+    return {key: label for key, (label, _) in selection_options(module, spec).items()}
+
+
 def summary(module, spec):
-    values = describe(module, spec)
-    return " · ".join(label for label in values.values() if label != "Plain")
+    return " · ".join(describe(module, spec).values())
 
 
-def load_favorite(module, path):
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if (not isinstance(data, dict) or set(data) - {"size"} != {"body", "number_style", "intensity"}
-            or not all(isinstance(value, str) for value in data.values())):
-        raise ValueError("Incomplete favorite")
-    # Favorites saved before size selection were all 24 mm.
-    data.setdefault("size", "24")
-    return DesignSpec(**module.resolve_design("d6", data))
-
-
-def save_favorite(path, spec):
+@contextmanager
+def history_lock(path):
+    """One explorer per shared history, with an OS-released lock on exit."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    pending = path.with_suffix(".tmp")
-    pending.write_text(json.dumps(spec.as_dict(), indent=2), encoding="utf-8")
-    pending.replace(path)
+    with path.with_suffix(".lock").open("a+b") as lock:
+        lock.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise ValueError("Another design session may already be open") from error
+        yield
 
 
-def explore(module, choose, handoff, *, back, favorite=None, show=None, initial=None):
+def decode_design(module, item, *, favorite=False):
+    keys = {"body", "number_style", "intensity", "size"}
+    if favorite and isinstance(item, dict) and "size" not in item:
+        item = {**item, "size": "24"}
+    if (not isinstance(item, dict) or set(item) != keys
+            or any(not isinstance(value, str) for value in item.values())):
+        raise ValueError("Invalid saved design")
+    return DesignSpec(**module.resolve_design("d6", item))
+
+
+class History:
+    """Unique designs in discovery order; navigation never deletes later designs."""
+    def __init__(self, module, path):
+        self.module = module
+        self.path = path
+        self.designs = []
+        self.index = -1
+        if path.exists():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if (not isinstance(data, dict) or set(data) != {"designs", "current"}
+                    or not isinstance(data["designs"], list)
+                    or type(data["current"]) is not int
+                    or not 0 <= data["current"] < len(data["designs"])):
+                raise ValueError("Invalid design history")
+            self.designs = [decode_design(module, item) for item in data["designs"]]
+            self.index = data["current"]
+            if len(set(self.designs)) != len(self.designs):
+                raise ValueError("Duplicate saved designs")
+        else:
+            old = path.with_name("favorite.json")
+            if old.exists():
+                try:
+                    data = json.loads(old.read_text(encoding="utf-8"))
+                    self.designs.append(decode_design(module, data, favorite=True))
+                    self.index = 0
+                except (ValueError, TypeError, OSError):
+                    print("Could not import the previous favorite. Its file is unchanged.")
+
+    def visit(self, spec):
+        designs = list(self.designs)
+        if spec not in designs:
+            designs.append(spec)
+        index = designs.index(spec)
+        if self.path.exists() and designs == self.designs and index == self.index:
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        pending = self.path.with_suffix(".tmp")
+        pending.write_text(json.dumps({
+            "designs": [design.as_dict() for design in designs], "current": index,
+        }, indent=2), encoding="utf-8")
+        pending.replace(self.path)
+        self.designs, self.index = designs, index
+
+
+def deliver_scene(show, status, objects, **kwargs):
+    """Confirm a model update: OCP show() can return normally on disconnect."""
+    previous = status()
+    previous_seq = previous.get("model_seq") if isinstance(previous, dict) else None
+    show(*objects, **kwargs)
+    deadline = monotonic() + 10
+    while True:
+        response = status()
+        seq = response.get("model_seq") if isinstance(response, dict) else None
+        if type(seq) is int and seq != previous_seq:
+            return
+        if monotonic() >= deadline:
+            raise RuntimeError("Viewer did not confirm the new model")
+        sleep(0.1)
+
+
+def explore(module, choose, handoff, *, back, history_path=None, show=None,
+            status=None, initial=None):
+    path = history_path or Path.home() / ".tactile-dice" / "history.json"
+    try:
+        with history_lock(path):
+            _explore(module, choose, handoff, back=back, path=path, show=show, status=status, initial=initial)
+    except (ValueError, OSError) as error:
+        print(f"Cannot open design session ({error}). Existing history preserved.")
+
+
+def _explore(module, choose, handoff, *, back, path, show, status, initial):
+    from ocp_vscode import Camera, Render
     if show is None:
         from ocp_vscode import show
-    favorite = favorite or Path.home() / ".tactile-dice" / "favorite.json"
+    if status is None:
+        from ocp_vscode import send_command
+        status = lambda: send_command("status", port=3939)
+    try:
+        history = History(module, path)
+    except (ValueError, KeyError, TypeError, OSError) as error:
+        print(f"Cannot open design history ({error}). Existing file preserved.")
+        return
 
     @lru_cache(maxsize=4)
     def shape(spec):
         print("Building", summary(module, spec), flush=True)
-        die = module.build_design_spec(spec)["die"]
-        return die, screen_die(die, int(spec.size))
+        die, groups = module.build_preview_spec(spec)
+        screen = screen_die(die, int(spec.size))
+        screen["quality_notes"].extend(design_notes(spec))
+        return die, groups, screen
 
-    def display(spec, pinned):
-        current, screen = shape(spec)
-        if pinned is None:
-            show(current, names=["Current"], port=3939)
-        else:
-            gap = SIZE * 0.7
-            reference, reference_screen = shape(pinned)
-            show(reference.translate((-gap, 0, 0)), current.translate((gap, 0, 0)),
-                 names=["A - Reference", "B - Current"], port=3939)
-            for note in reference_screen["quality_notes"]:
-                print(f"  A · CAD check: {note}")
-        for note in screen["quality_notes"]:
-            print(f"  {'B · ' if pinned else ''}CAD check: {note}")
+    def assembly(spec, label, offset):
+        die, groups, screen = shape(spec)
+        model = cq.Assembly(name=label)
+        for name, group, color in groups:
+            model.add(group.translate((offset, 0, 0)), name=name, color=cq.Color(*(int(color[i:i+2], 16)/255 for i in (1, 3, 5))))
+        return model, screen
 
-    def try_trait(original, pinned, trait):
-        # Keep numbering stable while auditioning alternatives.
-        variants = variations.variation_specs(original, trait)[1:]
-        baseline = pinned or original
-        trial = original
-        while True:
-            choices = [
-                (str(i), describe(module, spec)[trait], "Showing" if trial == spec else "")
-                for i, spec in enumerate(variants)
-            ]
-            if trial != original:
-                choices.append(("keep", "Keep this change", "Back cancels all previews"))
-            title = f"{variations.TRAIT_LABELS[trait]} · Started with {describe(module, original)[trait]}"
-            if pinned or trial != original:
-                title += f" · A: {summary(module, baseline)} · B: {summary(module, trial)}"
-            try:
-                selected = choose(
-                    title, choices, allow_back=True, always_show=("keep",),
-                    focus=next((str(i) for i, spec in enumerate(variants)
-                                if spec == trial), None),
-                )
-            except (KeyboardInterrupt, EOFError):
-                selected = None
-            if selected in (None, back):
-                if trial != original:
-                    display(original, pinned)
-                return original if selected == back else None
-            if selected == "keep":
-                return trial
-            candidate = variants[int(selected)]
-            if candidate != trial:
-                display(candidate, baseline)
-                trial = candidate
+    def display(spec, pinned, *, reset):
+        names, objects, notes = [], [], {}
+        gap = (float(spec.size) + float(pinned.size)) / 4 + 2 if pinned else 0
+        for design, label, offset in (
+            ((pinned, "Reference", -gap), (spec, "Current", gap))
+            if pinned else ((spec, "Current", 0),)
+        ):
+            obj, screen = assembly(design, label, offset)
+            objects.append(obj)
+            names.append(label)
+            for note in screen["quality_notes"]:
+                notes.setdefault(note, []).append(label)
+        deliver_scene(show, status, objects, names=names, modes=[Render.FACES] * len(objects),
+             axes=False, axes0=False, grid=False, metalness=0.0, roughness=0.65,
+             reset_camera=Camera.RESET if reset else Camera.KEEP, port=3939)
+        for note, labels in notes.items():
+            print(f"  {', '.join(labels) + ': ' if pinned else ''}{note}")
 
-    current = initial or DesignSpec(**module.resolve_design("d6", {}))
+    def commit(spec, reference, *, reset=False):
+        display(spec, reference, reset=reset)
+        history.visit(spec)
+
+    current = initial or (history.designs[history.index] if history.designs else
+                          DesignSpec(**module.resolve_design("d6", {})))
     pinned = None
-    history = []
-    future = []
-    refresh = True
     while True:
-        if refresh:
-            try:
-                display(current, pinned)
-            except Exception as error:
-                print(f"Preview unavailable ({error}). Check the OCP viewer on port 3939.")
-                if choose("Viewer", (("retry", "Try again", ""),), allow_back=False) is None:
-                    return
-                continue
-            refresh = False
-        if pinned:
-            print("A · Pinned:", summary(module, pinned))
-        print("B · Current:" if pinned else "Current:", summary(module, current))
+        try:
+            commit(current, pinned, reset=True)
+            break
+        except Exception as error:
+            print(f"Preview or history unavailable ({error}). Check the viewer on port 3939.")
+            if choose("Viewer", (("retry", "Try again", ""),), allow_back=False) is None:
+                return
+
+    print("Preview shows the finished die. Export adds a print-ready copy with a removable rail.")
+    while True:
         labels = describe(module, current)
+        reference_labels = describe(module, pinned) if pinned else None
+        print(f"Design {history.index + 1} of {len(history.designs)}")
+        if pinned:
+            print(f"{'Characteristic':<20} {'Reference':<24} Current")
+            for key, label in labels.items():
+                old = reference_labels[key]
+                print(f"{variations.TRAIT_LABELS[key]:<20} {old:<24} {label}"
+                      f"{' *' if old != label else ''}")
         available = variations.available_traits(current)
-        options = [(key, variations.TRAIT_LABELS[key], labels[key])
-                   for key in available]
-        if len(options) < len(labels):
-            locked = [variations.TRAIT_LABELS[key] for key in labels
-                      if key not in available]
-            print("Fixed for this body:", ", ".join(locked))
+        options = [(key, variations.TRAIT_LABELS[key], label if key in available else
+                    f"{label} (change other body selections first)")
+                   for key, label in labels.items()]
         options.extend([
-            ("preset", "Pick a shape", "Replace body traits, keep marks"),
-            ("surprise", "Surprise me", "Change one thing"),
-            ("compare", "Stop comparing" if pinned else "Pin for comparison",
-             "Keep working on B" if pinned else "Keep A while changing B"),
+            ("new", "New design", "Start with defaults"),
+            ("preset", "Pick a shape", "Replace body traits, keep markings"),
+            ("surprise", "Surprise me", "Generate a new design"),
+            ("history", "History", "Browse all discovered designs"),
         ])
-        if pinned and pinned != current:
-            options.append(("restore", "Use A", "Copy the pinned die to B"))
-        if history:
-            options.append(("undo", "Undo", summary(module, history[-1])))
-        if future:
-            options.append(("redo", "Redo", summary(module, future[-1])))
-        options.append(("save", "Save favorite", "Replace saved die" if favorite.exists() else ""))
-        if favorite.exists():
-            options.append(("load", "Open favorite", ""))
-        options.append(("export", "Make print files", "Current die only"))
+        if history.index > 0:
+            options.append(("previous", "Previous design", ""))
+        if history.index + 1 < len(history.designs):
+            options.append(("next", "Next design", ""))
+        options.append(("reference", "Replace reference" if pinned else "Set reference", ""))
+        if pinned:
+            options.extend([("clear", "Clear reference", ""), ("restore", "Restore reference", "")])
+        options.append(("export", "Export print files", "Current die only"))
         action = choose("What would you like to do?", options, allow_back=False)
         if action is None:
             return
         candidate, reference = current, pinned
         try:
-            if action == "save":
-                if favorite.exists():
-                    decision = choose(
-                        "Replace your saved favorite?",
-                        (("cancel", "Keep saved favorite", ""),
-                         ("replace", "Replace it with", summary(module, current))),
-                        allow_back=True,
-                    )
-                    if decision is None:
-                        return
-                    if decision != "replace":
-                        continue
-                save_favorite(favorite, current)
-                print("Saved", favorite)
-                continue
             if action == "export":
+                die, _, screen = shape(current)
                 handoff(module, current.body, current.number_style, current.intensity,
-                        size=current.size, prepared=shape(current))
+                        size=current.size, prepared=(die, screen))
                 continue
-            if action == "preset":
+            if action == "new":
+                candidate = DesignSpec(**module.resolve_design("d6", {}))
+            elif action == "preset":
                 body = choose("Pick a shape", module.body_options(), allow_back=True)
                 if body is None:
                     return
                 if body == back:
                     continue
                 candidate = DesignSpec(**module.resolve_design("d6", {
-                    **current.as_dict(), "body": body,
-                }))
-            elif action == "load":
-                candidate = load_favorite(module, favorite)
-            elif action == "compare":
-                reference = None if pinned else current
-            elif action == "restore":
-                candidate = pinned
-            elif action == "undo":
-                candidate = history[-1]
-            elif action == "redo":
-                candidate = future[-1]
+                    **current.as_dict(), "body": body}))
             elif action == "surprise":
                 candidate = variations.surprise(current)
-            else:
-                candidate = try_trait(current, pinned, action)
-                if candidate is None:
+            elif action == "history":
+                rows = [(str(i), summary(module, spec),
+                         f"Design {i+1}" + (" · Current" if i == history.index else ""))
+                        for i, spec in reversed(list(enumerate(history.designs)))]
+                selected = choose("History", tuple(rows), allow_back=True)
+                if selected is None:
                     return
-            if (candidate, reference) == (current, pinned):
+                if selected == back:
+                    continue
+                candidate = history.designs[int(selected)]
+            elif action in ("previous", "next"):
+                candidate = history.designs[history.index + (-1 if action == "previous" else 1)]
+            elif action == "reference":
+                reference = current
+            elif action == "clear":
+                reference = None
+            elif action == "restore":
+                candidate = pinned
+            elif action not in available:
+                print("No compatible alternative with your other body selections. "
+                      "Change another body trait or pick a shape.")
                 continue
-            if not (action in available and pinned is not None):
-                display(candidate, reference)
-        except EOFError:
+            else:
+                # Include the current selection for stable, ascending size numbering.
+                variants = variations.variation_specs(current, action)
+                if action == "size":
+                    variants = tuple(sorted(variants, key=lambda spec: int(spec.size)))
+                choices = []
+                for i, spec in enumerate(variants):
+                    label, description = selection_options(module, spec)[action]
+                    if spec == current:
+                        description += " · Current"
+                    choices.append((str(i), label, description))
+                choices.append(("surprise", "Surprise me", "Randomize this characteristic"))
+                selected = choose(variations.TRAIT_LABELS[action], tuple(choices), allow_back=True,
+                                  always_show=("surprise",))
+                if selected is None:
+                    return
+                if selected == back:
+                    continue
+                candidate = (variations.surprise(current, trait=action)
+                             if selected == "surprise" else variants[int(selected)])
+            if (candidate, reference) == (current, pinned) and action != "new":
+                continue
+            commit(candidate, reference, reset=(action == "new" or
+                   candidate.size != current.size or reference != pinned))
+        except (EOFError, KeyboardInterrupt):
             return
         except Exception as error:
             print(f"Could not complete {action}: {error}. Current selection kept.")
-            refresh = True
+            try:
+                display(current, pinned, reset=True)
+            except Exception:
+                print("Could not restore the viewer. Check the connection.")
             continue
-        if action == "undo":
-            history.pop()
-            future.append(current)
-        elif candidate != current:
-            history.append(current)
-            if action == "redo":
-                future.pop()
-            else:
-                future.clear()
         current, pinned = candidate, reference

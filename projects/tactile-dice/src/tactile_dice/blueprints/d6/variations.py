@@ -93,7 +93,14 @@ def variation_specs(
     return (baseline, *variants)
 
 
-def surprise(spec: DesignSpec, rng=None) -> DesignSpec:
+def surprise(spec: DesignSpec, rng=None, *, trait=None) -> DesignSpec:
     chooser = rng or random.SystemRandom()
-    trait = resolve_trait(spec, "surprise", chooser)
-    return chooser.choice(_variants(spec, trait))
+    if trait is not None:
+        return chooser.choice(_variants(spec, trait))
+    while True:
+        candidate = DesignSpec(chooser.choice(public_body_specs()).slug,
+                               chooser.choice(MARK_STYLES),
+                               chooser.choice(tuple(INTENSITY_DEPTHS)),
+                               chooser.choice(tuple(PROFILES)))
+        if candidate != spec:
+            return candidate

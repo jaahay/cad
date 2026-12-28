@@ -255,8 +255,7 @@ def test_scripted_traits_and_explorer_use_blueprint_defaults(monkeypatch):
     assert explorer.call_args.kwargs["initial"] == project.DesignSpec(
         project.make_custom_body_slug("balanced", texture="woven"), "paws", "bold", "24")
     assert cli.main(["--explore"]) == 0
-    assert explorer.call_args.kwargs["initial"] == project.DesignSpec(
-        project.make_custom_body_slug("mochi"), "pips", "standard", "16")
+    assert explorer.call_args.kwargs["initial"] is None
 
 
 def test_roll_counts_cli():

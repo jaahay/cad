@@ -37,7 +37,7 @@ BATCH_TRAIT_OPTIONS = (
     ("face", "Face treatment", "Compare face treatments."),
     ("texture", "Surface texture", "Compare surface textures."),
     ("numbers", "Number style", "Keep the other traits fixed and compare number styles."),
-    ("size", "Size", "Compare 24, 20 and 16 mm."),
+    ("size", "Size", "Compare 16, 20 and 24 mm."),
     ("intensity", "Tactile intensity", "Compare Gentle, Standard, and Bold."),
     ("surprise", "Surprise one trait", "Pick one trait for us to explore."),
 )
@@ -148,6 +148,10 @@ def choose(
     redraw = True
 
     commands = "B to go back, Q to quit" if allow_back else "Q to quit"
+    shortcut_keys = {"new": "d", "surprise": "s", "history": "h", "reference": "r",
+                     "clear": "c", "export": "e", "previous": "p", "next": "n"}
+    shortcuts = {shortcut_keys[key]: key for key, _, _ in options
+                 if key in shortcut_keys and not (paged and shortcut_keys[key] in {"n", "p"})}
     while True:
         pages = max(1, (len(matching) + page_size - 1) // page_size)
         visible = (*matching[page * page_size:(page + 1) * page_size], *fixed)
@@ -158,15 +162,18 @@ def choose(
                 suffix = f" matching {query!r}" if query else ""
                 noun = "choice" if len(matching) == 1 else "choices"
                 print(f"  {len(matching)} {noun}{suffix} · Page {page + 1}/{pages}")
-            for index, (_, label, description) in visible:
+            for index, (key, label, description) in visible:
+                shortcut = shortcut_keys.get(key)
+                if shortcut and shortcut in shortcuts:
+                    label = f"[{shortcut.upper()}] {label}"
                 print(f"  {index}) {label:<20} {description}")
             if not matching:
                 print("  No matching choices. Use / to clear the search.")
             redraw = False
 
         prompt = (
-            f"Choose a number (/search, N/P for pages, {commands}): "
-            if paged else f"Choose 1-{len(options)} ({commands}): "
+            f"Choose a number or shortcut (/search, N/P for pages, {commands}): "
+            if paged else f"Choose 1-{len(options)} or a displayed shortcut ({commands}): "
         )
         raw = input(prompt).strip().lower()
         if raw in {"q", "quit"}:
@@ -190,7 +197,9 @@ def choose(
             else:
                 print("No further page in that direction.")
             continue
-        if raw.isdigit():
+        if raw in shortcuts:
+            return shortcuts[raw]
+        if raw.isdecimal():
             index = int(raw)
             for number, option in visible:
                 if number == index:
@@ -381,6 +390,7 @@ def create_handoff(
     if prepared is None:
         parts = module.build_design_spec(design.spec)
         screen = quality_screen(parts["die"], size)
+        screen["quality_notes"].extend(import_module("tactile_dice.assessment").design_notes(design.spec))
     else:
         die, screen = prepared
         parts = {"die": die}
@@ -784,7 +794,7 @@ def main(argv: list[str] | None = None) -> int:
     # resolution still validates the composition and supplies all defaults.
     body = args.body if args.body is not None else spec.body
     if args.explore:
-        return run_explorer(module, initial=spec)
+        return run_explorer(module, initial=spec if parameters else None)
     if args.batch:
         try:
             varied_trait = variations().resolve_trait(spec, args.batch)

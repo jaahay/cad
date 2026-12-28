@@ -27,7 +27,7 @@
             }
         },
         {
-            "label": "CAD: Live Preview",
+            "label": "CAD: Preview Blueprint Changes",
             "type": "process",
             "command": "uv",
             "args": [
@@ -50,7 +50,7 @@
             }
         },
         {
-            "label": "CAD: Explore Tactile Dice",
+            "label": "CAD: Design Tactile Dice",
             "type": "process",
             "command": "uv",
             "args": [

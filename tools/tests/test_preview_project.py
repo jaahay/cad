@@ -105,16 +105,21 @@ class PreviewTests(unittest.TestCase):
     def test_vscode_tasks_do_not_use_shell(self):
         path = preview.repo_root() / ".vscode" / "tasks.json"
         tasks = json.loads(path.read_text(encoding="utf-8"))["tasks"]
-        explorer = next(task for task in tasks if task["label"] == "CAD: Explore Tactile Dice")
+        by_label = {task["label"]: task for task in tasks}
+        self.assertEqual(set(by_label), {
+            "CAD: Start Viewer Backend", "CAD: Preview Blueprint Changes",
+            "CAD: Design Tactile Dice",
+        })
+        explorer = by_label["CAD: Design Tactile Dice"]
         self.assertEqual(explorer["args"], ["run", "python", "tools/tactile_dice.py", "--explore"])
         for task in tasks:
             self.assertEqual(task["type"], "process")
             self.assertEqual(task["command"], "uv")
             self.assertEqual(task["options"]["cwd"], "${workspaceFolder}")
-        self.assertEqual(tasks[0]["args"], [
+        self.assertEqual(by_label["CAD: Start Viewer Backend"]["args"], [
             "run", "python", "-m", "ocp_vscode", "--backend", "--port", "3939"
         ])
-        self.assertEqual(tasks[1]["args"], [
+        self.assertEqual(by_label["CAD: Preview Blueprint Changes"]["args"], [
             "run", "python", "tools/preview_project.py", "--watch"
         ])
 
