@@ -42,6 +42,7 @@ class BatchCandidate:
     design: DesignRef
     handoff_dir: str
     plate_stl: str
+    quality_notes: tuple[str, ...]
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -49,6 +50,7 @@ class BatchCandidate:
             "design": self.design.as_dict(),
             "handoff_dir": self.handoff_dir,
             "plate_stl": self.plate_stl,
+            "quality_notes": list(self.quality_notes),
         }
 
 
@@ -65,11 +67,12 @@ def candidate_label(index: int) -> str:
     return label
 
 
-def write_handoff_manifest(output: Path, design: DesignRef) -> Path:
+def write_handoff_manifest(output: Path, design: DesignRef, screen: dict) -> Path:
     output.mkdir(parents=True, exist_ok=True)
     payload = {
         "format": HANDOFF_FORMAT,
         "design": design.as_dict(),
+        "quality_screen": screen,
         "files": {
             "stl": "stl/die.stl",
             "step": "step/die.step",
@@ -185,6 +188,13 @@ def write_batch_summary(
             f"{candidate.design.intensity_label} | {candidate.design.spec.size} mm | "
             f"`{candidate.plate_stl}` |"
         )
+
+    lines.extend(["", "CAD checks (test printed dice to confirm):"])
+    for candidate in candidates:
+        for note in candidate.quality_notes:
+            lines.append(f"- {candidate.label}: {note}")
+    if not any(candidate.quality_notes for candidate in candidates):
+        lines.append("- No concerns found in the sampled CAD checks.")
 
     readme_path = output / "README.md"
     readme_path.write_text("\n".join(lines) + "\n", encoding="utf-8")

@@ -4,6 +4,7 @@ from functools import lru_cache
 import json
 from pathlib import Path
 
+from tactile_dice.assessment import screen_die
 from tactile_dice.blueprints.d6 import variations
 from tactile_dice.blueprints.d6.body import resolve_body_spec
 from tactile_dice.blueprints.d6.design import DesignSpec
@@ -49,7 +50,7 @@ def save_favorite(path, spec):
     pending.replace(path)
 
 
-def explore(module, choose, handoff, *, back, favorite=None, show=None):
+def explore(module, choose, handoff, *, back, favorite=None, show=None, initial=None):
     if show is None:
         from ocp_vscode import show
     favorite = favorite or Path.home() / ".tactile-dice" / "favorite.json"
@@ -57,16 +58,22 @@ def explore(module, choose, handoff, *, back, favorite=None, show=None):
     @lru_cache(maxsize=4)
     def shape(spec):
         print("Building", summary(module, spec), flush=True)
-        return module.build_design_spec(spec)["die"]
+        die = module.build_design_spec(spec)["die"]
+        return die, screen_die(die, int(spec.size))
 
     def display(spec, pinned):
-        current = shape(spec)
+        current, screen = shape(spec)
         if pinned is None:
             show(current, names=["Current"], port=3939)
         else:
             gap = SIZE * 0.7
-            show(shape(pinned).translate((-gap, 0, 0)), current.translate((gap, 0, 0)),
+            reference, reference_screen = shape(pinned)
+            show(reference.translate((-gap, 0, 0)), current.translate((gap, 0, 0)),
                  names=["A - Reference", "B - Current"], port=3939)
+            for note in reference_screen["quality_notes"]:
+                print(f"  A · CAD check: {note}")
+        for note in screen["quality_notes"]:
+            print(f"  {'B · ' if pinned else ''}CAD check: {note}")
 
     def try_trait(original, pinned, trait):
         # Keep numbering stable while auditioning alternatives.
@@ -102,7 +109,7 @@ def explore(module, choose, handoff, *, back, favorite=None, show=None):
                 display(candidate, baseline)
                 trial = candidate
 
-    current = DesignSpec(**module.resolve_design("d6", {}))
+    current = initial or DesignSpec(**module.resolve_design("d6", {}))
     pinned = None
     history = []
     future = []
@@ -165,7 +172,8 @@ def explore(module, choose, handoff, *, back, favorite=None, show=None):
                 print("Saved", favorite)
                 continue
             if action == "export":
-                handoff(module, current.body, current.number_style, current.intensity, size=current.size)
+                handoff(module, current.body, current.number_style, current.intensity,
+                        size=current.size, prepared=shape(current))
                 continue
             if action == "preset":
                 body = choose("Pick a shape", module.body_options(), allow_back=True)

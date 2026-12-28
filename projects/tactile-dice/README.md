@@ -80,14 +80,14 @@ The grammar exposes compatible body traits with any count style and tactile inte
 A neutral print handoff looks like:
 
 ```text
-build/tactile-dice/handoffs/mochi-soft--paws--bold/
+build/tactile-dice/handoffs/mochi-soft--paws--bold--16mm/
   manifest.json
   step/die.step
   stl/die.stl
   print/showcase.stl
 ```
 
-The manifest records all three design traits. The canonical STEP/STL stay unchanged. The recommended print file is `print/showcase.stl`: the die is rotated onto the shared **1–2 edge** and attached to a narrow sacrificial rail on a small bed foot, so no numbered face is used as the build-plate face.
+The manifest records the full design selection, including size, and the CAD quality report. The canonical STEP/STL stay unchanged. The recommended print file is `print/showcase.stl`: the die is rotated onto the shared **1–2 edge** and attached to a narrow sacrificial rail on a small bed foot, so no numbered face is used as the build-plate face.
 
 The support is deliberately a manufacturing derivative, not part of the canonical die. Snap/cut it off after printing and lightly deburr the contacted edge if needed.
 
@@ -250,13 +250,14 @@ Friendly labels are for the interactive UI. Stable ids remain available for scri
 # Show names, descriptions, and ids
 ./dice --list
 
-# Export one preset combination; omitted intensity defaults to Standard
+# Export a preset combination; omitted traits use blueprint defaults
 ./dice --body mochi-soft --numbers paws
 ./dice --body mochi-soft --numbers paws --intensity bold
 
 # Compose a body without exposing CAD dimensions
 ./dice --base balanced --edge channels --face nested --numbers paws
 ./dice --base faceted --corner pockets --numbers pips --intensity bold
+./dice --base balanced --texture woven --size 20 --explore
 
 # Create one neutral print handoff
 ./dice --body mochi-soft --numbers paws --intensity bold --handoff
@@ -265,6 +266,7 @@ Friendly labels are for the interactive UI. Stable ids remain available for scri
 ./dice --body mochi-soft --numbers paws --batch base
 ./dice --base balanced --edge channels --numbers paws --batch corner
 ./dice --body mochi-soft --numbers paws --batch numbers
+./dice --batch size
 ./dice --body mochi-soft --numbers paws --batch intensity
 ./dice --body mochi-soft --numbers paws --batch surprise
 
@@ -277,13 +279,14 @@ Raw combinations are written under:
 ```text
 build/tactile-dice/d6/<design-id>/
   design.json
+  quality.json
   step/die.step
   stl/die.stl
 ```
 
 ## Repository blueprints
 
-The d6 blueprint defaults to 16 mm Mochi with standard recessed pips. Choose a body preset or combine base, edge, corner, face and texture traits. Custom traits default to Balanced and plain treatments. Equivalent preset and custom selections share a raw export directory. The designer retains descriptive names for handoffs and comparison batches.
+The d6 blueprint and scripted designer default to 16 mm Mochi with standard recessed pips. Use `./dice --size 20 --handoff` to change only the size, `./dice --batch size` for a comparison, or `./dice --base balanced --texture woven --explore` to start the viewer with a selected design. Running `./dice` without arguments opens the menu. Choose a body preset or combine base, edge, corner, face and texture traits. Custom traits default to Balanced and plain treatments. Equivalent preset and custom selections share a raw export directory. The designer retains descriptive names for handoffs and comparison batches.
 
 ```sh
 uv run python tools/export_project.py tactile-dice
@@ -297,18 +300,105 @@ Generated STEP/STL outputs remain ignored build artifacts. Exact prototype or pr
 
 ## Size trial
 
-Run `uv run python tools/tactile_dice.py --size-trial` from the repository root.
-The fixed batch compares A (24 mm control), B (20 mm) and C (16 mm).
+Run `./dice --body mochi-soft --numbers pips --size 24 --batch size` from the repository root.
+This baseline-first batch compares A (24 mm control), B (20 mm) and C (16 mm).
 All use Mochi with recessed pips. The smaller bodies have their own corner radii,
 pip spacing, cutter radii and depths. The bed foot and rail length follow the
 body size while the breakaway contact width and penetration stay fixed.
 
-Import the three separate STLs from `build/tactile-dice/prototype-batches/mochi-pips-size/plate/`.
+Import the three separate STLs from the reported batch's `plate/` directory.
 Arrange them separately at 100% scale and keep the edge-down orientation.
 Use the same filament and slicer settings. Record estimated time and filament
-per die in the slicer. The volume in `batch.json` describes the solid design,
+per die in the slicer. The volume in each candidate's manifest describes the solid design,
 not actual filament consumption.
 
 After removing the rails, measure opposite flat faces. Compare pip readability
 on the six, fingertip comfort, rail scars and how each die rolls on the same
-surface. The trial keeps its original control order regardless of the designer default.
+surface. The explicit 24 mm baseline keeps this comparison order regardless of the designer default.
+
+## Mass balance and rolling assessment
+
+When you preview or export a die, the designer checks two things: whether
+its center of mass is near the middle, and whether it appears likely to tip
+off its edges and corners and settle on a face. If it finds a concern, it
+suggests what to check when you roll the printed die. You can still use any
+valid design. A quiet CAD check does not prove fair rolling.
+
+Print handoffs include the full report in `manifest.json`. Prototype batches
+list any notes by candidate in their summary, and raw exports save
+`quality.json`. These checks run on the finished solid without print supports
+and assume uniform density. Printing and finishing can affect the result.
+
+### How the CAD check works
+
+The report gives the finished volume and center of mass in the die coordinate
+system (+X=3, +Y=2, +Z=1), including the distance from the center. A displacement
+of 0.5% of the side length or more (0.08 mm at 16 mm) prompts a balance note.
+This is an advisory threshold, not a predicted roll bias.
+
+To check resting positions, the model is tilted five degrees in eight
+directions from each face, edge and corner-down position. A decrease in
+center-of-mass height of more than 0.03 mm is labeled downhill in the report;
+an increase of more than 0.03 mm in every sampled direction is labeled
+restoring. Other results are inconclusive. The tessellation uses CadQuery's
+deflection setting of 0.01 and angular tolerance of 0.08 radians. The height
+band is a practical tolerance, not a certified error bound. Other resting
+positions, friction and smaller tilts may be missed.
+
+The report records the face values on the underside. For face landings, the
+CLI notes use the number facing up (a face-down 1 means a face-up 6).
+
+### Physical comparison
+
+Select the control and contrasting candidates using the CAD report. Print under
+the same settings, material, orientation and finishing, preferably with dense
+infill for comparisons. Remove the rails consistently. Alternate blocks of 60
+attempts per candidate, three blocks each, using the same flat tray and cup or
+tower. Record each attempt once. If it leaves the tray, count it as off-tray; otherwise,
+if it stops without a clear top face, count it as cocked. Record the top face
+for all other rolls. Do not silently reroll excluded attempts. Keep separate tallies for each
+physical specimen.
+
+| Candidate | 1 | 2 | 3 | 4 | 5 | 6 | Cocked | Off tray |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Control | | | | | | | | |
+| Variant | | | | | | | | |
+
+Example of 180 readable rolls (illustration only):
+
+```powershell
+./dice --roll-counts 30 30 30 30 30 30 --cocked 0 --off-tray 0
+```
+
+The result shows counts and percentages of readable rolls, with approximate
+95% ranges for each face. A fair die would show each face about 16.7% of the
+time over many rolls. Even 30 of 180 gives a range of about 12–23%, so this
+trial can identify large differences and trouble settling flat, but cannot
+prove fairness. Repeat with separately printed specimens if a discrepancy
+appears. If no rolls have a clear top face, the percentages are unavailable
+and the unsuccessful attempts are still reported. Actual infill, air gaps,
+rail scars, paint and friction can affect rolling. Physical results remain
+pending in #31 as part of the comparison program in #29.
+
+### Initial geometric screen
+
+The initial comparison used CadQuery 2.7 locally. The values below are rounded
+CAD estimates, not measurements of printed specimens. All six face samples
+were restoring for each candidate.
+
+| Design | Size (mm) | Volume (mm³) | Center-of-mass offset (mm) | Edge/corner samples |
+| --- | ---: | ---: | ---: | --- |
+| Mochi standard pips | 16 | 3821 | 0.022 | All downhill |
+| Mochi standard pips | 20 | 7443 | 0.027 | All downhill |
+| Mochi standard pips | 24 | 12893 | 0.029 | All downhill |
+| Mochi gentle pips | 16 | 3833 | 0.015 | 2 inconclusive edges |
+| Mochi bold pips | 16 | 3808 | 0.029 | All downhill |
+| Mochi bold paws | 16 | 3796 | 0.045 | All downhill |
+| Mochi bold books | 16 | 3790 | 0.039 | All downhill |
+| Faceted standard pips | 16 | 3905 | 0.020 | All downhill |
+| Corner Pockets standard pips | 16 | 3901 | 0.021 | All downhill |
+| Pebble standard pips | 16 | 3315 | 0.023 | All inconclusive |
+| Barrel standard pips | 16 | 3701 | 0.024 | All downhill |
+
+No sampled offset reaches 0.5% of the side length. Pebble is a priority for
+physical rest checks, with gentle Mochi as another useful comparison.
