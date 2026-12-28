@@ -77,8 +77,41 @@ def test_incompatible_traits_fail_before_preview(monkeypatch):
 def test_fixed_project_interactive_selection(monkeypatch):
     operation = Mock()
     monkeypatch.setattr(export, "export_blueprint", operation)
-    choices = iter(["2", "1", "1"])
+    choices = iter(["2", "1"])
     monkeypatch.setattr("builtins.input", lambda _: next(choices))
     assert cli.main([]) == 0
     assert operation.call_args.args[0].slug == "weekly-pill-organizer"
     assert operation.call_args.args[1:] == ("rotary-vault", {})
+
+
+def test_unrelated_project_is_never_imported(monkeypatch, tmp_path):
+    original = cli.load_project_module
+
+    def load(spec):
+        assert spec.slug != "tactile-dice"
+        return original(spec)
+
+    monkeypatch.setattr(cli, "load_project_module", load)
+    monkeypatch.setattr(export, "export_blueprint", Mock())
+    with pytest.raises(SystemExit) as result:
+        cli.main(["--help"])
+    assert result.value.code == 0
+    assert cli.main(["validate", str(tmp_path)]) == 1
+    assert cli.main(["export", "weekly-pill-organizer"]) == 0
+
+
+def test_back_then_roll_summary(monkeypatch, capsys):
+    answers = iter(["2", "b", "1", "4", "1 1 1 1 1 1 0 1"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    assert cli.main([]) == 0
+    assert "Readable rolls: 6 of 7" in capsys.readouterr().out
+
+
+def test_failed_history_startup_returns_failure(monkeypatch, tmp_path):
+    from pathlib import Path
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    history = tmp_path / ".tactile-dice" / "history.json"
+    history.parent.mkdir()
+    history.write_text("{")
+    assert cli.main(["design", "tactile-dice"]) == 1
+    assert history.read_text() == "{"

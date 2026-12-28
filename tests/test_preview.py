@@ -32,7 +32,7 @@ class PreviewTests(unittest.TestCase):
             build=Mock(return_value=parts),
         )
         show = Mock()
-        with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=show)}):
+        with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=show, send_command=lambda *a, **kw: {"model_seq": show.call_count})}):
             with patch.object(preview, "load_project_module", return_value=module):
                 preview.preview(self.spec, "sample", 3939)
                 with self.assertRaisesRegex(ValueError, "Unknown blueprint"):
@@ -48,7 +48,7 @@ class PreviewTests(unittest.TestCase):
             build=Mock(side_effect=RuntimeError("bad geometry")),
         )
         show = Mock()
-        with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=show)}):
+        with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=show, send_command=lambda *a, **kw: {"model_seq": show.call_count})}):
             with patch.object(preview, "load_project_module", return_value=module):
                 with self.assertRaisesRegex(RuntimeError, "bad geometry"):
                     preview.preview(self.spec, "sample", 3939)
@@ -107,9 +107,9 @@ class PreviewTests(unittest.TestCase):
         by_label = {task["label"]: task for task in tasks}
         self.assertEqual(set(by_label), {
             "CAD: Start Viewer Backend", "CAD: Preview Blueprint Changes",
-            "CAD: Open Application",
+            "CAD: Open Designer",
         })
-        explorer = by_label["CAD: Open Application"]
+        explorer = by_label["CAD: Open Designer"]
         self.assertEqual(explorer["args"], ["run", "cad"])
         for task in tasks:
             self.assertEqual(task["type"], "process")
@@ -134,7 +134,7 @@ def test_preview_and_export_share_resolved_design(tmp_path):
 
     spec = discover_projects()["tactile-dice"]
     cube = cq.Workplane("XY").box(16, 16, 16).val()
-    with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=Mock())}), \
+    with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=Mock(), send_command=Mock(side_effect=[{"model_seq": 0}, {"model_seq": 1}]))}), \
          patch.object(project, "build", return_value={"die": cube}) as build, \
          patch.object(export_project, "repo_root", return_value=tmp_path), \
          patch.object(export_project, "export_parts", side_effect=lambda parts, path: path.mkdir(parents=True, exist_ok=True)):

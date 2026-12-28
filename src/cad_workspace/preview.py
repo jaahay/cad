@@ -40,7 +40,8 @@ def choose_blueprint(projects: dict[str, ProjectSpec]) -> tuple[str, str]:
 
 
 def preview(spec: ProjectSpec, blueprint: str, port: int, parameters: dict[str, str] | None = None) -> None:
-    from ocp_vscode import show
+    from ocp_vscode import show, send_command
+    from .viewer import deliver_scene
 
     module = load_project_module(spec)
     module.validate_project()
@@ -56,7 +57,8 @@ def preview(spec: ProjectSpec, blueprint: str, port: int, parameters: dict[str, 
         raise TypeError("parts must be a non-empty mapping")
     if any(not isinstance(name, str) or not name for name in parts):
         raise TypeError("part names must be non-empty strings")
-    show(*parts.values(), names=list(parts), port=port)
+    deliver_scene(show, lambda: send_command("status", port=port),
+                  tuple(parts.values()), names=list(parts), port=port)
     print(f"Previewed {spec.slug}/{blueprint}", flush=True)
 
 

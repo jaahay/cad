@@ -61,23 +61,23 @@ def test_interactive_cli_can_quit_from_workflow_menu() -> None:
     result = run_cli(input_text="1\nq\n")
 
     assert result.returncode == 0, result.stderr
-    assert "What would you like to make?" in result.stdout
-    assert "Make one die" in result.stdout
-    assert "Prototype batch" in result.stdout
+    assert "Design in 3D" in result.stdout
+    assert "Make print files" in result.stdout
+    assert "Create prototype batch" in result.stdout
     assert "No files created." in result.stdout
 
 
 def test_single_die_flow_can_back_out_to_workflow_menu() -> None:
-    result = run_cli(input_text="1\n1\nb\nq\n")
+    result = run_cli(input_text="1\n2\nb\nq\n")
 
     assert result.returncode == 0, result.stderr
     assert "Choose how to start" in result.stdout
-    assert result.stdout.count("\nWhat would you like to make?:\n") == 2
+    assert result.stdout.count("Make print files") == 2
     assert "No files created." in result.stdout
 
 
 def test_single_die_custom_flow_exposes_semantic_body_traits() -> None:
-    result = run_cli(input_text="1\n1\n2\nq\n")
+    result = run_cli(input_text="1\n2\n2\nq\n")
 
     assert result.returncode == 0, result.stderr
     assert "Choose how to start" in result.stdout
@@ -87,11 +87,11 @@ def test_single_die_custom_flow_exposes_semantic_body_traits() -> None:
 
 
 def test_batch_flow_can_back_out_to_workflow_menu() -> None:
-    result = run_cli(input_text="1\n2\nb\nq\n")
+    result = run_cli(input_text="1\n3\nb\nq\n")
 
     assert result.returncode == 0, result.stderr
     assert "Choose how to start" in result.stdout
-    assert result.stdout.count("\nWhat would you like to make?:\n") == 2
+    assert result.stdout.count("Make print files") == 2
     assert "No files created." in result.stdout
 
 
@@ -126,8 +126,8 @@ def test_unavailable_scripted_batch_fails_before_geometry():
 
 
 def test_custom_batch_interactive_menu_filters_available_traits():
-    # Prototype batch -> custom -> Mochi + plain traits -> pips -> standard -> quit.
-    result = run_cli(input_text="1\n2\n2\n2\n1\n1\n1\n1\n2\n1\nq\n")
+    # Create prototype batch -> custom -> Mochi + plain traits -> pips -> standard -> quit.
+    result = run_cli(input_text="1\n3\n2\n2\n1\n1\n1\n1\n2\n1\nq\n")
     assert result.returncode == 0, result.stderr
     menu = result.stdout.split("What should change?:", 1)[1]
     assert "Base character" in menu

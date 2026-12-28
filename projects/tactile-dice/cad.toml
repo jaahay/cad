@@ -2,3 +2,8 @@ slug = "tactile-dice"
 display_name = "Tactile Dice"
 backend = "cadquery"
 module = "tactile_dice.project"
+
+[commands]
+design = "Design in 3D"
+batch = "Create prototype batch"
+rolls = "Review physical roll results"

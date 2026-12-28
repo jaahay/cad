@@ -15,23 +15,14 @@ uv run cad
 Choose Tactile Dice from the project menu. The command is identical on Windows,
 macOS and Linux.
 
-The designer opens with three workflows:
-
-```text
-Tactile Dice
-Make one die, compare variants or explore in 3D.
-
-What would you like to make?
-  1) Make one die        Create a neutral print handoff.
-  2) Prototype batch     Compare one controlled change on one plate.
-  3) Explore in 3D       Try changes in the VS Code OCP viewer.
-```
+Choose Design in 3D, Make print files, Create prototype batch or Review physical roll results.
+Use B to return to project selection or Q to quit.
 
 ### Explore in 3D
 
 [Start the OCP viewer in VS Code](../../README.md#live-cad-preview-in-vs-code)
 on port 3939. Stop any Preview Blueprint Changes watcher first so it won't replace your view.
-Run **Tasks → Run Task → CAD: Open Application**, select Tactile Dice and Explore in 3D, or run `uv run cad design tactile-dice`.
+Run **Tasks → Run Task → CAD: Open Designer**, select Tactile Dice and Design in 3D, or run `uv run cad design tactile-dice`.
 
 - Change any characteristic directly; **Surprise me** inside its menu randomizes that
   characteristic. Top-level **Surprise me** generates a fresh compatible design.

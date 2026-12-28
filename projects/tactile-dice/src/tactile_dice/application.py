@@ -17,12 +17,6 @@ from cad_workspace.export import export_parts, normalize_stl, repo_root
 PROJECT_SLUG = "tactile-dice"
 BACK = "__back__"
 
-WORKFLOW_OPTIONS = (
-    ("single", "Make one die", "Create a neutral print handoff."),
-    ("batch", "Prototype batch", "Compare one controlled change on one plate."),
-    ("explore", "Explore in 3D", "Try changes in the VS Code OCP viewer."),
-)
-
 BODY_SOURCE_OPTIONS = (
     ("preset", "Start from a preset", "Pick one of the familiar named bodies."),
     ("custom", "Build your own", "Compose base, edge, corner, face and texture traits."),
@@ -657,41 +651,7 @@ def run_batch_interactive(module) -> str:
 
 def run_explorer(module, initial=None) -> int:
     from .explorer import explore
-    try:
-        explore(module, choose, create_handoff, back=BACK, initial=initial)
-    except (EOFError, KeyboardInterrupt):
-        print("Explorer closed.")
-    return 0
-
-
-def run_interactive(module) -> int:
-    print("Tactile Dice")
-    print("Make one die, compare variants or explore in 3D.")
-
-    while True:
-        workflow = choose(
-            "What would you like to make?",
-            WORKFLOW_OPTIONS,
-            allow_back=False,
-        )
-        if workflow is None:
-            print("No files created.")
-            return 0
-
-        if workflow == "explore":
-            return run_explorer(module)
-        if workflow == "single":
-            result = run_single_interactive(module)
-        elif workflow == "batch":
-            result = run_batch_interactive(module)
-        else:
-            raise AssertionError(workflow)
-
-        if result == "quit":
-            print("No files created.")
-            return 0
-        if result == "created":
-            return 0
+    return explore(module, choose, create_handoff, back=BACK, initial=initial) or 0
 
 
 def print_roll_summary(report):
@@ -755,3 +715,58 @@ def add_roll_arguments(parser):
 def rolls(args):
     api = import_module("tactile_dice.assessment")
     print_roll_summary(api.summarize_rolls(args.counts, cocked=args.cocked, off_tray=args.off_tray))
+
+
+def activities(commands):
+    return [("design", commands["design"]), ("export", "Make print files"),
+            ("batch", commands["batch"]), ("rolls", commands["rolls"])]
+
+
+def interact(action, module, blueprint):
+    if action == "design":
+        return design(module, blueprint, {})
+    if action == "export":
+        return run_single_interactive(module)
+    if action == "batch":
+        return run_batch_interactive(module)
+    while True:
+        entry = input("Counts for faces 1–6, unclear rolls and off-tray rolls (B back, Q quit): ").strip()
+        if entry.lower() in ("b", "q"):
+            return "back" if entry.lower() == "b" else "quit"
+        try:
+            counts = list(map(int, entry.split()))
+            if len(counts) not in (6, 8):
+                raise ValueError("Enter six face counts, optionally followed by both extra counts.")
+            extra = counts[6:] or [0, 0]
+            api = import_module("tactile_dice.assessment")
+            print_roll_summary(api.summarize_rolls(counts[:6], cocked=extra[0], off_tray=extra[1]))
+            return 0
+        except ValueError as error:
+            print(error)
+
+
+def uses_design(command):
+    return command != "rolls"
+
+
+def configure(command, parser):
+    if command == "rolls":
+        add_roll_arguments(parser)
+    elif command == "batch":
+        parser.add_argument("--vary", required=True, choices=batch_traits(), help="Change one trait")
+    elif command == "export":
+        parser.add_argument("--handoff", action="store_true", help="Create a print-ready handoff")
+
+
+def execute(args, module, blueprint, values):
+    if args.command == "rolls":
+        rolls(args)
+    elif args.command == "design":
+        return design(module, blueprint, values)
+    elif args.command == "batch":
+        batch(module, blueprint, values, args.vary)
+    elif args.command == "export":
+        export(module, blueprint, values, handoff=args.handoff)
+    else:
+        raise ValueError(f"Unsupported command {args.command}")
+    return 0

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import importlib
 from pathlib import Path
 import sys
@@ -21,6 +21,7 @@ class ProjectSpec:
     module: str
     root: Path
     source_dir: Path
+    commands: dict[str, str] = field(default_factory=dict)
 
 
 def repo_root() -> Path:
@@ -65,6 +66,7 @@ def discover_projects() -> dict[str, ProjectSpec]:
             module=module,
             root=project_root,
             source_dir=source_dir,
+            commands=data.get("commands", {}),
         )
 
     return projects

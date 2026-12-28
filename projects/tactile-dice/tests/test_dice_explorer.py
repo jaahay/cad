@@ -201,7 +201,7 @@ def test_single_session_owns_history(monkeypatch, tmp_path):
 
 
 def test_viewer_return_without_model_acknowledgement_is_failure(monkeypatch):
-    from tactile_dice import explorer as dice_explorer
+    from cad_workspace import viewer as dice_explorer
     ticks = iter((0, 11))
     monkeypatch.setattr(dice_explorer, "monotonic", lambda: next(ticks))
     show = Mock(return_value=None)
@@ -211,7 +211,7 @@ def test_viewer_return_without_model_acknowledgement_is_failure(monkeypatch):
 
 
 def test_viewer_confirmation_waits_for_model_update(monkeypatch):
-    from tactile_dice import explorer as dice_explorer
+    from cad_workspace import viewer as dice_explorer
     monkeypatch.setattr(dice_explorer, "sleep", lambda _: None)
     statuses = iter(({"model_seq": 3}, {"model_seq": 3}, {"model_seq": 4}))
     show = Mock()

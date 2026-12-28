@@ -50,7 +50,7 @@
             }
         },
         {
-            "label": "CAD: Open Application",
+            "label": "CAD: Open Designer",
             "type": "process",
             "command": "uv",
             "args": [

@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from functools import lru_cache
 import json
 import os
-from time import monotonic, sleep
+from cad_workspace.viewer import deliver_scene
 from pathlib import Path
 
 import cadquery as cq
@@ -111,30 +111,15 @@ class History:
         self.designs, self.index = designs, index
 
 
-def deliver_scene(show, status, objects, **kwargs):
-    """Confirm a model update: OCP show() can return normally on disconnect."""
-    previous = status()
-    previous_seq = previous.get("model_seq") if isinstance(previous, dict) else None
-    show(*objects, **kwargs)
-    deadline = monotonic() + 10
-    while True:
-        response = status()
-        seq = response.get("model_seq") if isinstance(response, dict) else None
-        if type(seq) is int and seq != previous_seq:
-            return
-        if monotonic() >= deadline:
-            raise RuntimeError("Viewer did not confirm the new model")
-        sleep(0.1)
-
-
 def explore(module, choose, handoff, *, back, history_path=None, show=None,
             status=None, initial=None):
     path = history_path or Path.home() / ".tactile-dice" / "history.json"
     try:
         with history_lock(path):
-            _explore(module, choose, handoff, back=back, path=path, show=show, status=status, initial=initial)
+            return _explore(module, choose, handoff, back=back, path=path, show=show, status=status, initial=initial)
     except (ValueError, OSError) as error:
         print(f"Cannot open design session ({error}). Existing history preserved.")
+        return 1
 
 
 def _explore(module, choose, handoff, *, back, path, show, status, initial):
@@ -148,7 +133,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         history = History(module, path)
     except (ValueError, KeyError, TypeError, OSError) as error:
         print(f"Cannot open design history ({error}). Existing file preserved.")
-        return
+        return 1
 
     @lru_cache(maxsize=4)
     def shape(spec):
@@ -197,7 +182,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         except Exception as error:
             print(f"Preview or history unavailable ({error}). Check the viewer on port 3939.")
             if choose("Viewer", (("retry", "Try again", ""),), allow_back=False) is None:
-                return
+                return 1
 
     print("Preview shows the finished die. Export adds a print-ready copy with a removable rail.")
     while True:

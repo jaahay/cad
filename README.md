@@ -46,7 +46,7 @@ build/<project>/<blueprint>/[<design-id>/]
   stl/
 ```
 
-`project.py` is the stable repository-facing contract. Each project exposes its blueprint names, validates its project-level invariants, resolves design parameters, and builds one requested blueprint. Projects with configurable designs may expose a `cli_extension()` with parameter metadata and specialized workflows; fixed blueprints need no extension. The extension is part of the project, not a separate executable. Internal module layout may grow with the design: a simple blueprint can be one module while a mechanical assembly can be a package containing several physical parts.
+`project.py` is the stable repository-facing contract. Each project exposes its blueprint names, validates its project-level invariants, resolves design parameters, and builds one requested blueprint. Projects declare specialized command names and descriptions in the manifest’s `[commands]` table. The CLI loads the selected project’s `cli_extension()` for its parameters, menu activities and command handlers; fixed blueprints need no extension. The extension is part of the project, not a separate executable. Internal module layout may grow with the design: a simple blueprint can be one module while a mechanical assembly can be a package containing several physical parts.
 
 Text-based parametric source is canonical. Generated manufacturing/interchange files such as STL, STEP, and 3MF are written under `build/` and are not committed. Exact prototype or print-ready binaries can be attached to tagged GitHub releases when useful for handoff.
 
@@ -99,7 +99,7 @@ listener first. The backend flag is for the VS Code extension, not a standalone 
 
 Preview and export accept repeated `--name value` options with an explicit blueprint. Each project resolves defaults and validates its own parameters. Change options by restarting the command. Watch mode preserves them on each source rebuild. Repository `cad export --all` exports one default design per blueprint. Each export records its resolved parameters in `design.json`. Parameterized designs use the SHA-256 digest of the sorted compact JSON parameters under the blueprint directory.
 
-Use **Tasks: Run Task → CAD: Open Application** for the interactive project menu.
+Use **Tasks: Run Task → CAD: Open Designer** for the interactive project menu.
 Run **Tasks: Run Task → CAD: Preview Blueprint Changes** and choose the project/blueprint by number
 in the terminal. Or run a specific blueprint directly:
 
