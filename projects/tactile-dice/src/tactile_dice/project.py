@@ -22,10 +22,11 @@ from .blueprints.d6.body import (
 from .blueprints.d6.design import DesignSpec, INTENSITY_DEPTHS, validate_intensity
 from .blueprints.d6.die import MARK_STYLES, finish_die, validate_definition
 from .blueprints.d6.motifs import MOTIF_OPTIONS
+from .blueprints.d6.face_marks import FACE_MARK_OPTIONS
 from .blueprints.d6.size_trial import DEFAULT_SIZE, PROFILES
 
 SIZE_OPTIONS = {
-    key: (f"{key} mm", "Default" if key == DEFAULT_SIZE else "Nominal body size")
+    key: (f"{key} mm", {"16": "Standard (default)", "20": "Large", "24": "Extra large"}[key])
     for key in sorted(PROFILES, key=int)
 }
 
@@ -41,6 +42,7 @@ BODY_OPTIONS = {
 MARK_OPTIONS = {
     "pips": ("Recessed pips", "Classic dice."),
     **MOTIF_OPTIONS,
+    **FACE_MARK_OPTIONS,
 }
 
 INTENSITY_OPTIONS = {
@@ -214,17 +216,32 @@ def build_design(
 
 
 def build(blueprint: str, **parameters: str) -> dict[str, cq.Shape]:
+    return _build(blueprint, parameters)
+
+
+def _build(blueprint, parameters, cut=None):
     spec = DesignSpec(**resolve_design(blueprint, parameters))
     body_spec = resolve_body_spec(spec.body)
     validate_project()
     profile = PROFILES[spec.size]
     return {"die": finish_die(build_body_spec(body_spec, profile), body_spec,
-                              spec.number_style, spec.intensity, profile)}
+                              spec.number_style, spec.intensity, profile, cut=cut)}
 
+
+
+def build_preview_spec(spec):
+    from .preview import MarkFaces
+
+    tracker = MarkFaces()
+    die = _build("d6", spec.as_dict(), cut=tracker.cut)["die"]
+    return die, tracker.groups(PROFILES[spec.size].scale)
 
 
 def quality_report(blueprint: str, parameters: dict[str, str], parts: dict[str, cq.Shape]) -> dict:
     """Report on the finished solid already built for a repository export."""
-    from .assessment import screen_die
+    from .assessment import screen_die, design_notes
 
-    return screen_die(parts["die"], int(parameters["size"]))
+    spec = DesignSpec(**parameters)
+    report = screen_die(parts["die"], int(spec.size))
+    report["quality_notes"].extend(design_notes(spec))
+    return report

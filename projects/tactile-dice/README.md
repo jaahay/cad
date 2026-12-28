@@ -35,30 +35,25 @@ What would you like to make?
 ### Explore in 3D
 
 [Start the OCP viewer in VS Code](../../README.md#live-cad-preview-in-vs-code)
-on port 3939. Stop any Live Preview watcher first so it won't replace your view.
-Run **Tasks → Run Task → CAD: Explore Tactile Dice** or run `./dice --explore`
-in the VS Code terminal. Keep the terminal and viewer visible together.
+on port 3939. Stop any Preview Blueprint Changes watcher first so it won't replace your view.
+Run **Tasks → Run Task → CAD: Design Tactile Dice** or `./dice --explore`.
 
-1. Rotate the starting Mochi die in the viewer. Use the numbered terminal menu
-   to change its marks or choose **Surprise me**. Each surprise changes one
-   compatible trait. Detailed marks can take a while to build.
-   For a trait such as **Number style**, select several alternatives in turn.
-   Large menus show 20 choices at a time; enter `/fox` (or any search term),
-   `/` to clear, or N/P to browse pages. Selection numbers stay stable.
-   A shows the starting die (or your pin). B previews each choice. Choose
-   **Keep this change** to commit one edit or **B** on the keyboard to cancel the
-   entire trial. Presets and surprises apply immediately.
-2. Choose **Pin for comparison**. A stays fixed while you edit B. Try
-   **Pick a shape → Corner Pockets** to compare the corner-shoulder scoops.
-   **Undo** and **Redo** revisit committed edits. **Use A** copies the pinned design into B.
-3. **Save favorite** stores one selection in `~/.tactile-dice/favorite.json`
-   outside the generated build folder. Saving again asks before replacing it. Use
-   **Open favorite** to recall it even after restarting.
-4. **Make print files** exports the current die only (B when comparing), with
-   the same neutral handoff and breakaway support as **Make one die**. The
-   comparison offsets never enter the export. Q exits without further exports.
+- Change any characteristic directly; **Surprise me** inside its menu randomizes that
+  characteristic. Top-level **Surprise me** generates a fresh compatible design.
+- **New design** restores defaults. **History** retains each distinct successfully
+  viewed design in `~/.tactile-dice/history.json`; Previous and Next revisit discoveries.
+  The explorer resumes the last viewed design. A previous favorite is imported once.
+- **Set reference** keeps a design beside the current die. Replace, restore or clear
+  it at any time. Only the current die is exported.
+- **Export print files** creates canonical STL/STEP and a separate print-ready STL
+  with a removable rail. Preview colors and comparison positions do not enter these files.
+- Numbered options and displayed letter shortcuts work in the terminal. Large menus
+  support `/search`, N/P for pages, and B for Back.
 
-Choose **Size** independently of the other traits. The default is 16 mm. Try `./dice --body mochi-soft --numbers paws --size 16 --handoff` or compare all three with `./dice --body mochi-soft --numbers paws --batch size`. Restart the explorer after changing Python sources.
+Sizes are 16 mm (standard/default), 20 mm (large) and 24 mm (extra large).
+Chinese numerals, bamboo (bird on one), ringed circles and Ace markings supplement
+the pip motifs. Small bamboo marks simplify their joints at 16 mm. Test printed
+samples for tactile clarity, especially detailed designs. Restart after source changes.
 
 ### Make one die
 
@@ -338,9 +333,9 @@ This is an advisory threshold, not a predicted roll bias.
 
 To check resting positions, the model is tilted five degrees in eight
 directions from each face, edge and corner-down position. A decrease in
-center-of-mass height of more than 0.03 mm is labeled downhill in the report;
-an increase of more than 0.03 mm in every sampled direction is labeled
-restoring. Other results are inconclusive. The tessellation uses CadQuery's
+center-of-mass height beyond the height band is labeled downhill; an increase
+beyond the band in every sampled direction is labeled restoring. The band is
+0.03 mm at 24 mm and scales proportionally with size. Other results are inconclusive. The tessellation uses CadQuery's
 deflection setting of 0.01 and angular tolerance of 0.08 radians. The height
 band is a practical tolerance, not a certified error bound. Other resting
 positions, friction and smaller tilts may be missed.

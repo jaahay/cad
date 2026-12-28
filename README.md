@@ -90,7 +90,7 @@ listener first. The backend flag is for the VS Code extension, not a standalone 
 
 Preview and export accept repeated `--param name=value` options with an explicit blueprint. Each project resolves defaults and validates its own parameters. Change options by restarting the command. Watch mode preserves them on each source rebuild. Repository `--all` exports one default design per blueprint. Each export records its resolved parameters in `design.json`. Parameterized designs use the SHA-256 digest of the sorted compact JSON parameters under the blueprint directory.
 
-Run **Tasks: Run Task → CAD: Live Preview** and choose the project/blueprint by number
+Run **Tasks: Run Task → CAD: Preview Blueprint Changes** and choose the project/blueprint by number
 in the terminal. Or run a specific blueprint directly:
 
 ```sh

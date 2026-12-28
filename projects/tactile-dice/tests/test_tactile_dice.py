@@ -8,6 +8,7 @@ from tactile_dice.blueprints.d6.body import BodySpec, PRESET_SPECS, count_surfac
 from tactile_dice.blueprints.d6.design import INTENSITY_DEPTHS
 from tactile_dice.blueprints.d6.geometry import face_plane, face_point, motif_cutter, pip_cutter, pip_radius
 from tactile_dice.blueprints.d6.motifs import MOTIF_FAMILIES
+from tactile_dice.blueprints.d6.face_marks import FACE_MARK_OPTIONS
 from tactile_dice.blueprints.d6.parameters import (
     FACE_VALUES, OPPOSITE_FACES, PIP_OFFSET, PIP_OPENING_DIAMETER, PIPS, SIZE,
 )
@@ -45,7 +46,8 @@ EXPECTED_PRESETS = (
     "nested-steps",
 )
 
-EXPECTED_MARK_STYLES = ("pips", *(family for family, _, _, _ in MOTIF_FAMILIES))
+EXPECTED_MARK_STYLES = ("pips", *(family for family, _, _, _ in MOTIF_FAMILIES),
+                        "mahjong-characters", "mahjong-bamboo", "mahjong-circles", "ace")
 
 
 EXPECTED_INTENSITIES = (
@@ -86,7 +88,7 @@ def test_project_contract_and_standard_d6_definition() -> None:
         "Recessed pips", "Paws", "Hearts", "Flowers", "Stars",
     ]
     assert EXPECTED_MARK_STYLES[:5] == ("pips", "paws", "hearts", "flowers", "stars")
-    assert len(EXPECTED_MARK_STYLES) == 49
+    assert len(EXPECTED_MARK_STYLES) == 53
     assert not {"bubbles", "buttons"} & set(EXPECTED_MARK_STYLES)
     assert not any(style.startswith("recessed-") for style in EXPECTED_MARK_STYLES)
     assert len({family for family, _, _, _ in MOTIF_FAMILIES}) == len(MOTIF_FAMILIES)
@@ -471,7 +473,10 @@ def test_custom_design_is_one_valid_nominal_die(
     extents = (box.xlen, box.ylen, box.zlen)
     assert max(extents) - min(extents) < 0.05
     assert all(length == pytest.approx(16, abs=0.01) for length in extents)
-    assert_local_count_depths(body_name, die, intensity, mark_style)
+    if mark_style not in FACE_MARK_OPTIONS:
+        assert_local_count_depths(body_name, die, intensity, mark_style)
+    else:
+        assert die.Volume() < build_body(body_name, size="16").Volume()
 
 
 def test_default_d6_is_one_valid_16_mm_die() -> None:
@@ -508,7 +513,10 @@ def test_representative_preset_is_a_valid_single_die(
     assert max(extents) - min(extents) < 0.05
 
     assert all(length == pytest.approx(16, abs=0.01) for length in extents)
-    assert_local_count_depths(body_name, die, intensity, mark_style)
+    if mark_style not in FACE_MARK_OPTIONS:
+        assert_local_count_depths(body_name, die, intensity, mark_style)
+    else:
+        assert die.Volume() < build_body(body_name, size="16").Volume()
 
     showcase = build_showcase_print(die)
     assert showcase.isValid()
@@ -690,3 +698,16 @@ def test_compact_terrace_textures_fit_between_steps():
             assert max(abs(box.ymin), box.ymax) <= 0.56
         for left, right in zip(row, row[1:]):
             assert left.distance(right) * 16 / SIZE >= 0.4 - 1e-6
+
+
+@pytest.mark.parametrize("style", ("pips", *FACE_MARK_OPTIONS))
+def test_preview_faces_partition_canonical_die(style):
+    from tactile_dice.project import build_preview_spec, DesignSpec
+    spec = DesignSpec("nested-steps", style, size="16")
+    preview, groups = build_preview_spec(spec)
+    canonical = build_design(spec.body, spec.number_style, spec.intensity, spec.size)["die"]
+    assert preview.isValid() and len(preview.Solids()) == 1
+    assert preview.Volume() == pytest.approx(canonical.Volume(), rel=1e-8)
+    assert [name for name, _, _ in groups] == ["Body", "Markings"]
+    assert sum(group.Area() for _, group, _ in groups) == pytest.approx(preview.Area(), rel=1e-8)
+    assert sum(len(group.Faces()) for _, group, _ in groups) == len(preview.Faces())

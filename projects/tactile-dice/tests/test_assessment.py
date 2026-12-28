@@ -74,9 +74,8 @@ def test_screen_flags_concerns_without_unmarked_reference():
     assert any("center of mass" in note for note in shifted["quality_notes"])
     sphere = cq.Workplane("XY").sphere(8).val()
     round_report = screen_die(sphere, 16)
-    assert any("settles flat" in note for note in round_report["quality_notes"])
-    assert any("12 of its 12 edges" in note for note in round_report["quality_notes"])
-    assert any("8 of its 8 corners" in note for note in round_report["quality_notes"])
+    assert any("uncertain" in note for note in round_report["quality_notes"])
+    assert round_report["rest_method"]["height_band_mm"] == pytest.approx(0.02)
 
 
 def test_rolls_with_no_clear_top_face_are_recorded():
@@ -91,6 +90,6 @@ def test_stability_note_uses_readable_top_face():
 
     notes = quality_notes({
         "offset_review_suggested": False,
-        "rest_samples": [{"kind": "face", "finding": "inconclusive", "downward_faces": [1]}],
+        "rest_samples": [{"kind": "face", "finding": "downhill", "downward_faces": [1]}],
     })
-    assert "6 facing up" in notes[0]
+    assert "face-up results 6" in notes[0]

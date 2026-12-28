@@ -276,10 +276,10 @@ def _fitted_outline(motif, limit):
 
 
 def motif_cutter(
-    face: str, surface: cq.Plane, motif: str, relief: float, *, limit=None,
+    face: str, surface: cq.Plane, motif: str, relief: float, *, limit=None, enlargement=1.0,
 ) -> cq.Shape:
     """Extrude a recessed outline outward from its local tangent floor."""
-    points = list(_fitted_outline(motif, limit))
+    points = [(x * enlargement, y * enlargement) for x, y in _fitted_outline(motif, limit)]
 
     plane = cq.Plane(
         origin=surface.origin - surface.zDir.multiply(relief),
