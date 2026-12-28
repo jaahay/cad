@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import argparse
 from pathlib import Path
 
 import trimesh
@@ -21,20 +20,10 @@ def validate(path: Path) -> tuple[bool, bool, tuple[float, float, float], int]:
     )
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Validate generated STL meshes without modifying them."
-    )
-    parser.add_argument(
-        "path",
-        type=Path,
-        help="STL file or directory tree containing generated STL files",
-    )
-    args = parser.parse_args()
-
-    paths = [args.path] if args.path.is_file() else sorted(args.path.rglob("*.stl"))
+def validate_path(path: Path) -> int:
+    paths = [path] if path.is_file() else sorted(path.rglob("*.stl"))
     if not paths:
-        print(f"No STL files found at {args.path}")
+        print(f"No STL files found at {path}")
         return 1
 
     failed = False
@@ -48,7 +37,3 @@ def main() -> int:
         failed |= not ok
 
     return 1 if failed else 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

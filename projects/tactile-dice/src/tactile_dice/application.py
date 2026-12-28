@@ -1,9 +1,7 @@
-#!/usr/bin/env python3
 """Friendly configurator/exporter for the Tactile Dice project."""
 
 from __future__ import annotations
 
-import argparse
 import json
 from importlib import import_module
 from pathlib import Path
@@ -11,19 +9,13 @@ import shutil
 
 from cadquery import exporters
 
-from export_project import export_design as export_resolved_design
-from export_project import export_parts, normalize_stl, repo_root
-from project_registry import discover_projects, load_project_module
+from cad_workspace.export import export_design as export_resolved_design
+from cad_workspace.export import export_parts, normalize_stl, repo_root
+
 
 
 PROJECT_SLUG = "tactile-dice"
 BACK = "__back__"
-
-WORKFLOW_OPTIONS = (
-    ("single", "Make one die", "Create a neutral print handoff."),
-    ("batch", "Prototype batch", "Compare one controlled change on one plate."),
-    ("explore", "Explore in 3D", "Try changes in the VS Code OCP viewer."),
-)
 
 BODY_SOURCE_OPTIONS = (
     ("preset", "Start from a preset", "Pick one of the familiar named bodies."),
@@ -41,15 +33,6 @@ BATCH_TRAIT_OPTIONS = (
     ("intensity", "Tactile intensity", "Compare Gentle, Standard, and Bold."),
     ("surprise", "Surprise one trait", "Pick one trait for us to explore."),
 )
-
-
-def load_dice_project():
-    projects = discover_projects()
-    try:
-        spec = projects[PROJECT_SLUG]
-    except KeyError as exc:
-        raise SystemExit(f"CAD project {PROJECT_SLUG!r} was not discovered") from exc
-    return spec, load_project_module(spec)
 
 
 def handoff_api():
@@ -113,17 +96,17 @@ def print_options(module) -> None:
     print()
     print("Batch traits:", ", ".join(key for key, _, _ in BATCH_TRAIT_OPTIONS))
     print("For scripted use (omitted traits use their defaults):")
-    print("  ./dice --size 20 --handoff")
-    print("  ./dice --batch size")
-    print("  ./dice --base balanced --texture woven --explore")
-    print("  ./dice --body mochi-soft --numbers paws --intensity bold")
-    print("  ./dice --base balanced --edge channels --face nested --numbers paws")
-    print("  ./dice --base faceted --corner pockets --numbers pips --handoff")
-    print("  ./dice --body mochi-soft --numbers paws --intensity bold --handoff")
-    print("  ./dice --base balanced --edge channels --numbers paws --batch corner")
-    print("  ./dice --body mochi-soft --numbers paws --batch intensity")
-    print("  ./dice --body mochi-soft --numbers paws --batch surprise")
-    print("  ./dice --roll-counts 30 30 30 30 30 30 --cocked 0 --off-tray 0")
+    print("  uv run cad export tactile-dice --size 20 --handoff")
+    print("  uv run cad batch tactile-dice --vary size")
+    print("  uv run cad design tactile-dice --base balanced --texture woven")
+    print("  uv run cad export tactile-dice --body mochi-soft --numbers paws --intensity bold")
+    print("  uv run cad export tactile-dice --base balanced --edge channels --face nested --numbers paws")
+    print("  uv run cad export tactile-dice --base faceted --corner pockets --numbers pips --handoff")
+    print("  uv run cad export tactile-dice --body mochi-soft --numbers paws --intensity bold --handoff")
+    print("  uv run cad batch tactile-dice --base balanced --edge channels --numbers paws --vary corner")
+    print("  uv run cad batch tactile-dice --body mochi-soft --numbers paws --vary intensity")
+    print("  uv run cad batch tactile-dice --body mochi-soft --numbers paws --vary surprise")
+    print("  uv run cad rolls tactile-dice 30 30 30 30 30 30 --cocked 0 --off-tray 0")
 
 
 def choose(
@@ -667,42 +650,8 @@ def run_batch_interactive(module) -> str:
 
 
 def run_explorer(module, initial=None) -> int:
-    from dice_explorer import explore
-    try:
-        explore(module, choose, create_handoff, back=BACK, initial=initial)
-    except (EOFError, KeyboardInterrupt):
-        print("Explorer closed.")
-    return 0
-
-
-def run_interactive(module) -> int:
-    print("Tactile Dice")
-    print("Make one die, compare variants or explore in 3D.")
-
-    while True:
-        workflow = choose(
-            "What would you like to make?",
-            WORKFLOW_OPTIONS,
-            allow_back=False,
-        )
-        if workflow is None:
-            print("No files created.")
-            return 0
-
-        if workflow == "explore":
-            return run_explorer(module)
-        if workflow == "single":
-            result = run_single_interactive(module)
-        elif workflow == "batch":
-            result = run_batch_interactive(module)
-        else:
-            raise AssertionError(workflow)
-
-        if result == "quit":
-            print("No files created.")
-            return 0
-        if result == "created":
-            return 0
+    from .explorer import explore
+    return explore(module, choose, create_handoff, back=BACK, initial=initial) or 0
 
 
 def print_roll_summary(report):
@@ -719,96 +668,105 @@ def print_roll_summary(report):
     print(report["limitations"])
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Create tactile d6 designs, print handoffs, and prototype batches."
-    )
-    parser.add_argument("--body", help="Named preset or custom body slug (defaults to Mochi)")
-    parser.add_argument("--base", help="Build-your-own base-character id")
-    parser.add_argument("--edge", help="Build-your-own edge-treatment id")
-    parser.add_argument("--corner", help="Build-your-own corner-treatment id")
-    parser.add_argument("--texture", help="Build-your-own surface texture id")
-    parser.add_argument("--face", help="Build-your-own face-treatment id")
-    parser.add_argument("--numbers", help="Number-style id (defaults to pips)")
-    parser.add_argument("--intensity", help="Tactile-intensity id (defaults to standard)")
-    parser.add_argument("--list", action="store_true", help="Show available choices")
-    parser.add_argument(
-        "--handoff",
-        action="store_true",
-        help="Create a neutral single-design print handoff",
-    )
-    parser.add_argument(
-        "--batch",
-        choices=tuple(option[0] for option in BATCH_TRAIT_OPTIONS),
-        help="Create a baseline-first prototype batch changing one trait",
-    )
-    parser.add_argument("--size", choices=("16", "20", "24"), help="Nominal die size in mm (default 16)")
-    parser.add_argument("--roll-counts", type=int, nargs=6, metavar="COUNT",
-                        help="Summarize test roll counts for top faces 1 through 6")
-    parser.add_argument("--cocked", type=int, help="Rolls that stopped without a clear top face")
-    parser.add_argument("--off-tray", type=int, help="Rolls that left the test tray")
-    parser.add_argument("--explore", action="store_true", help="Design in the OCP viewer, optionally starting with selected traits")
-    args = parser.parse_args(argv)
-    if args.roll_counts is not None:
-        if any(value is not None and value is not False for key, value in vars(args).items()
-               if key not in {"roll_counts", "cocked", "off_tray"}):
-            parser.error("--roll-counts is independent of design options")
-        load_dice_project()
-        api = import_module("tactile_dice.assessment")
-        try:
-            result = api.summarize_rolls(args.roll_counts, cocked=args.cocked or 0,
-                                         off_tray=args.off_tray or 0)
-        except ValueError as exc:
-            parser.error(str(exc))
-        print_roll_summary(result)
-        return 0
-    if args.cocked is not None or args.off_tray is not None:
-        parser.error("--cocked and --off-tray require --roll-counts")
-    _, module = load_dice_project()
-    parameters = {
-        key: value for key, value in (
-            ("body", args.body), ("base", args.base), ("edge", args.edge),
-            ("corner", args.corner), ("face", args.face), ("texture", args.texture),
-            ("number_style", args.numbers), ("intensity", args.intensity),
-            ("size", args.size),
-        ) if value is not None
+def parameters(module):
+    """Flag names and choices derive from the blueprint's existing catalog."""
+    return {
+        "body": ("--body", None, "Named preset or custom body slug"),
+        "base": ("--base", tuple(module.BASE_OPTIONS), "Base character"),
+        "edge": ("--edge", tuple(module.EDGE_OPTIONS), "Edge treatment"),
+        "corner": ("--corner", tuple(module.CORNER_OPTIONS), "Corner treatment"),
+        "face": ("--face", tuple(module.FACE_OPTIONS), "Face treatment"),
+        "texture": ("--texture", tuple(module.TEXTURE_OPTIONS), "Surface texture"),
+        "number_style": ("--numbers", tuple(module.MARK_OPTIONS), "Number style"),
+        "intensity": ("--intensity", tuple(module.INTENSITY_OPTIONS), "Tactile intensity"),
+        "size": ("--size", tuple(module.SIZE_OPTIONS), "Nominal die size in mm (default 16)"),
     }
-    if args.list:
-        if parameters or args.handoff or args.batch or args.explore:
-            parser.error("--list cannot be combined with design or output options")
-        print_options(module)
-        return 0
 
-    if sum(bool(mode) for mode in (args.handoff, args.batch, args.explore)) > 1:
-        parser.error("--handoff, --batch and --explore are separate output modes")
 
-    if not parameters and not (args.handoff or args.batch or args.explore):
-        return run_interactive(module)
+def export(module, blueprint, values, *, handoff=False):
+    spec = module.DesignSpec(**module.resolve_design(blueprint, values))
+    body = values.get("body", spec.body)
+    create = create_handoff if handoff else export_design
+    return create(module, body, spec.number_style, spec.intensity, size=spec.size)
 
-    try:
-        spec = module.DesignSpec(**module.resolve_design("d6", parameters))
-    except ValueError as exc:
-        parser.error(str(exc))
 
-    # Preserve names of explicitly selected presets for descriptive handoffs;
-    # resolution still validates the composition and supplies all defaults.
-    body = args.body if args.body is not None else spec.body
-    if args.explore:
-        return run_explorer(module, initial=spec if parameters else None)
-    if args.batch:
+def design(module, blueprint, values):
+    initial = module.DesignSpec(**module.resolve_design(blueprint, values)) if values else None
+    return run_explorer(module, initial=initial)
+
+
+def batch(module, blueprint, values, trait):
+    spec = module.DesignSpec(**module.resolve_design(blueprint, values))
+    varied = variations().resolve_trait(spec, trait)
+    create_prototype_batch(module, values.get("body", spec.body), spec.number_style,
+                           spec.intensity, trait, size=spec.size, resolved_trait=varied)
+
+
+def batch_traits():
+    return tuple(key for key, _, _ in BATCH_TRAIT_OPTIONS)
+
+
+def add_roll_arguments(parser):
+    parser.add_argument("counts", type=int, nargs=6, metavar="COUNT")
+    parser.add_argument("--cocked", type=int, default=0)
+    parser.add_argument("--off-tray", type=int, default=0)
+
+
+def rolls(args):
+    api = import_module("tactile_dice.assessment")
+    print_roll_summary(api.summarize_rolls(args.counts, cocked=args.cocked, off_tray=args.off_tray))
+
+
+def activities(commands):
+    return [("design", commands["design"]), ("export", "Make print files"),
+            ("batch", commands["batch"]), ("rolls", commands["rolls"])]
+
+
+def interact(action, module, blueprint):
+    if action == "design":
+        return design(module, blueprint, {})
+    if action == "export":
+        return run_single_interactive(module)
+    if action == "batch":
+        return run_batch_interactive(module)
+    while True:
+        entry = input("Counts for faces 1–6, unclear rolls and off-tray rolls (B back, Q quit): ").strip()
+        if entry.lower() in ("b", "q"):
+            return "back" if entry.lower() == "b" else "quit"
         try:
-            varied_trait = variations().resolve_trait(spec, args.batch)
-        except ValueError as exc:
-            parser.error(str(exc))
-        create_prototype_batch(module, body, spec.number_style, spec.intensity,
-                               args.batch, size=spec.size, resolved_trait=varied_trait)
-    elif args.handoff:
-        create_handoff(module, body, spec.number_style, spec.intensity, size=spec.size)
+            counts = list(map(int, entry.split()))
+            if len(counts) not in (6, 8):
+                raise ValueError("Enter six face counts, optionally followed by both extra counts.")
+            extra = counts[6:] or [0, 0]
+            api = import_module("tactile_dice.assessment")
+            print_roll_summary(api.summarize_rolls(counts[:6], cocked=extra[0], off_tray=extra[1]))
+            return 0
+        except ValueError as error:
+            print(error)
+
+
+def uses_design(command):
+    return command != "rolls"
+
+
+def configure(command, parser):
+    if command == "rolls":
+        add_roll_arguments(parser)
+    elif command == "batch":
+        parser.add_argument("--vary", required=True, choices=batch_traits(), help="Change one trait")
+    elif command == "export":
+        parser.add_argument("--handoff", action="store_true", help="Create a print-ready handoff")
+
+
+def execute(args, module, blueprint, values):
+    if args.command == "rolls":
+        rolls(args)
+    elif args.command == "design":
+        return design(module, blueprint, values)
+    elif args.command == "batch":
+        batch(module, blueprint, values, args.vary)
+    elif args.command == "export":
+        export(module, blueprint, values, handoff=args.handoff)
     else:
-        export_design(module, body, spec.number_style, spec.intensity, size=spec.size)
-
+        raise ValueError(f"Unsupported command {args.command}")
     return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

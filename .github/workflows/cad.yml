@@ -20,6 +20,6 @@ jobs:
       - name: Run geometry tests
         run: uv run pytest
       - name: Generate all CAD exports
-        run: uv run python tools/export_project.py --all
+        run: uv run cad export --all
       - name: Validate all generated meshes
-        run: uv run python tools/validate_mesh.py build
+        run: uv run cad validate build

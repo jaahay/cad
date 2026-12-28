@@ -245,3 +245,8 @@ def quality_report(blueprint: str, parameters: dict[str, str], parts: dict[str, 
     report = screen_die(parts["die"], int(spec.size))
     report["quality_notes"].extend(design_notes(spec))
     return report
+
+
+def cli_extension():
+    from . import application
+    return application

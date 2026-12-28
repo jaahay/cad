@@ -9,9 +9,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
-import preview_project as preview
-from project_registry import ProjectSpec
+from cad_workspace import preview
+from cad_workspace.registry import ProjectSpec, discover_projects
 
 
 class PreviewTests(unittest.TestCase):
@@ -33,7 +32,7 @@ class PreviewTests(unittest.TestCase):
             build=Mock(return_value=parts),
         )
         show = Mock()
-        with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=show)}):
+        with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=show, send_command=lambda *a, **kw: {"model_seq": show.call_count})}):
             with patch.object(preview, "load_project_module", return_value=module):
                 preview.preview(self.spec, "sample", 3939)
                 with self.assertRaisesRegex(ValueError, "Unknown blueprint"):
@@ -49,7 +48,7 @@ class PreviewTests(unittest.TestCase):
             build=Mock(side_effect=RuntimeError("bad geometry")),
         )
         show = Mock()
-        with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=show)}):
+        with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=show, send_command=lambda *a, **kw: {"model_seq": show.call_count})}):
             with patch.object(preview, "load_project_module", return_value=module):
                 with self.assertRaisesRegex(RuntimeError, "bad geometry"):
                     preview.preview(self.spec, "sample", 3939)
@@ -108,10 +107,10 @@ class PreviewTests(unittest.TestCase):
         by_label = {task["label"]: task for task in tasks}
         self.assertEqual(set(by_label), {
             "CAD: Start Viewer Backend", "CAD: Preview Blueprint Changes",
-            "CAD: Design Tactile Dice",
+            "CAD: Open Designer",
         })
-        explorer = by_label["CAD: Design Tactile Dice"]
-        self.assertEqual(explorer["args"], ["run", "python", "tools/tactile_dice.py", "--explore"])
+        explorer = by_label["CAD: Open Designer"]
+        self.assertEqual(explorer["args"], ["run", "cad"])
         for task in tasks:
             self.assertEqual(task["type"], "process")
             self.assertEqual(task["command"], "uv")
@@ -120,7 +119,7 @@ class PreviewTests(unittest.TestCase):
             "run", "python", "-m", "ocp_vscode", "--backend", "--port", "3939"
         ])
         self.assertEqual(by_label["CAD: Preview Blueprint Changes"]["args"], [
-            "run", "python", "tools/preview_project.py", "--watch"
+            "run", "cad", "preview", "--watch"
         ])
 
 
@@ -130,12 +129,12 @@ if __name__ == "__main__":
 
 def test_preview_and_export_share_resolved_design(tmp_path):
     import cadquery as cq
-    import export_project
+    from cad_workspace import export as export_project
     from tactile_dice import project
 
-    spec = preview.discover_projects()["tactile-dice"]
+    spec = discover_projects()["tactile-dice"]
     cube = cq.Workplane("XY").box(16, 16, 16).val()
-    with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=Mock())}), \
+    with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=Mock(), send_command=Mock(side_effect=[{"model_seq": 0}, {"model_seq": 1}]))}), \
          patch.object(project, "build", return_value={"die": cube}) as build, \
          patch.object(export_project, "repo_root", return_value=tmp_path), \
          patch.object(export_project, "export_parts", side_effect=lambda parts, path: path.mkdir(parents=True, exist_ok=True)):
@@ -147,3 +146,12 @@ def test_preview_and_export_share_resolved_design(tmp_path):
         assert json.loads((output / "quality.json").read_text())["nominal_size_mm"] == 16
         assert output == export_project.export_blueprint(spec, "d6", {"body": "facet"})
         assert output != export_project.export_blueprint(spec, "d6", {"body": "facet", "number_style": "paws"})
+
+
+def test_watch_rebuild_passes_public_project_flags():
+    spec = discover_projects()["tactile-dice"]
+    with patch.object(preview.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
+        assert preview.rebuild(spec, "d6", 3939, {"number_style": "paws", "size": "20"})
+    command = run.call_args.args[0]
+    assert ["-m", "cad_workspace", "preview", "tactile-dice"] == command[4:8]
+    assert command[-4:] == ["--numbers", "paws", "--size", "20"]
