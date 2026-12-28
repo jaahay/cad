@@ -37,7 +37,7 @@ BATCH_TRAIT_OPTIONS = (
     ("face", "Face treatment", "Compare face treatments."),
     ("texture", "Surface texture", "Compare surface textures."),
     ("numbers", "Number style", "Keep the other traits fixed and compare number styles."),
-    ("size", "Size", "Compare 24, 20 and 16 mm."),
+    ("size", "Size", "Compare 16, 20 and 24 mm."),
     ("intensity", "Tactile intensity", "Compare Gentle, Standard, and Bold."),
     ("surprise", "Surprise one trait", "Pick one trait for us to explore."),
 )
@@ -199,7 +199,7 @@ def choose(
             continue
         if raw in shortcuts:
             return shortcuts[raw]
-        if raw.isdigit():
+        if raw.isdecimal():
             index = int(raw)
             for number, option in visible:
                 if number == index:

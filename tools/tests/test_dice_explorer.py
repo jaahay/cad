@@ -14,7 +14,7 @@ from tactile_dice.blueprints.d6 import variations
 from tactile_dice.blueprints.d6.design import DesignSpec
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
-from dice_explorer import describe, explore, History
+from dice_explorer import describe, explore, History, history_lock, deliver_scene
 
 
 def session(monkeypatch, path, actions, show, initial=None):
@@ -32,7 +32,9 @@ def session(monkeypatch, path, actions, show, initial=None):
             assert choice in [row[0] for row in options]
         return choice
 
+    # A status query reports a model sequence updated by the viewer after show.
     explore(project, choose, handoff, back="back", show=show,
+            status=lambda: {"model_seq": show.call_count},
             history_path=path, initial=initial)
     assert list(steps) == []
     return build, handoff
@@ -174,3 +176,51 @@ def test_explorer_reaches_every_public_body_via_presets_and_trait_edits():
                 pending.extend(candidate for candidate in variations.variation_specs(spec, trait)[1:]
                                if candidate.body not in visited)
     assert visited == expected
+
+
+@pytest.mark.parametrize("payload", [
+    {"designs": [{}], "current": 0},
+    {"designs": [None], "current": 0},
+    {"designs": [{"body": "facet", "number_style": "pips",
+                   "intensity": "standard", "size": "16"}], "current": 0.5},
+    {"designs": [{"body": "facet", "number_style": "pips",
+                   "intensity": "standard", "size": "16"}], "current": True},
+])
+def test_malformed_history_never_overwritten(monkeypatch, tmp_path, payload):
+    path = tmp_path / "history.json"
+    original = json.dumps(payload)
+    path.write_text(original, encoding="utf-8")
+    show = Mock()
+    session(monkeypatch, path, [], show)
+    assert path.read_text(encoding="utf-8") == original
+    show.assert_not_called()
+
+
+def test_single_session_owns_history(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    show = Mock()
+    with history_lock(path):
+        session(monkeypatch, path, [], show)
+        show.assert_not_called()
+        assert not path.exists()
+    session(monkeypatch, path, [None], show)
+    assert path.exists()
+
+
+def test_viewer_return_without_model_acknowledgement_is_failure(monkeypatch):
+    import dice_explorer
+    ticks = iter((0, 11))
+    monkeypatch.setattr(dice_explorer, "monotonic", lambda: next(ticks))
+    show = Mock(return_value=None)
+    with pytest.raises(RuntimeError, match="did not confirm"):
+        deliver_scene(show, lambda: {"model_seq": 3}, ())
+    show.assert_called_once()
+
+
+def test_viewer_confirmation_waits_for_model_update(monkeypatch):
+    import dice_explorer
+    monkeypatch.setattr(dice_explorer, "sleep", lambda _: None)
+    statuses = iter(({"model_seq": 3}, {"model_seq": 3}, {"model_seq": 4}))
+    show = Mock()
+    deliver_scene(show, lambda: next(statuses), ())
+    show.assert_called_once()

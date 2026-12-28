@@ -1,6 +1,9 @@
 """Explore valid designs, retain discoveries and display the finished die."""
+from contextlib import contextmanager
 from functools import lru_cache
 import json
+import os
+from time import monotonic, sleep
 from pathlib import Path
 
 import cadquery as cq
@@ -11,10 +14,10 @@ from tactile_dice.blueprints.d6.body import resolve_body_spec
 from tactile_dice.blueprints.d6.design import DesignSpec
 
 
-def describe(module, spec):
+def selection_options(module, spec):
     body = resolve_body_spec(spec.body)
     return {
-        trait: options[key][0]
+        trait: options[key]
         for trait, options, key in (
             ("base", module.BASE_OPTIONS, body.base),
             ("edge", module.EDGE_OPTIONS, body.edge),
@@ -28,8 +31,40 @@ def describe(module, spec):
     }
 
 
+def describe(module, spec):
+    return {key: label for key, (label, _) in selection_options(module, spec).items()}
+
+
 def summary(module, spec):
     return " · ".join(describe(module, spec).values())
+
+
+@contextmanager
+def history_lock(path):
+    """One explorer per shared history, with an OS-released lock on exit."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.with_suffix(".lock").open("a+b") as lock:
+        lock.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise ValueError("Another design session may already be open") from error
+        yield
+
+
+def decode_design(module, item, *, favorite=False):
+    keys = {"body", "number_style", "intensity", "size"}
+    if favorite and isinstance(item, dict) and "size" not in item:
+        item = {**item, "size": "24"}
+    if (not isinstance(item, dict) or set(item) != keys
+            or any(not isinstance(value, str) for value in item.values())):
+        raise ValueError("Invalid saved design")
+    return DesignSpec(**module.resolve_design("d6", item))
 
 
 class History:
@@ -41,18 +76,21 @@ class History:
         self.index = -1
         if path.exists():
             data = json.loads(path.read_text(encoding="utf-8"))
-            self.designs = [DesignSpec(**module.resolve_design("d6", item))
-                            for item in data["designs"]]
-            self.index = data["current"]
-            if not self.designs or not 0 <= self.index < len(self.designs):
+            if (not isinstance(data, dict) or set(data) != {"designs", "current"}
+                    or not isinstance(data["designs"], list)
+                    or type(data["current"]) is not int
+                    or not 0 <= data["current"] < len(data["designs"])):
                 raise ValueError("Invalid design history")
+            self.designs = [decode_design(module, item) for item in data["designs"]]
+            self.index = data["current"]
+            if len(set(self.designs)) != len(self.designs):
+                raise ValueError("Duplicate saved designs")
         else:
             old = path.with_name("favorite.json")
             if old.exists():
                 try:
                     data = json.loads(old.read_text(encoding="utf-8"))
-                    data.setdefault("size", "24")
-                    self.designs.append(DesignSpec(**module.resolve_design("d6", data)))
+                    self.designs.append(decode_design(module, data, favorite=True))
                     self.index = 0
                 except (ValueError, TypeError, OSError):
                     print("Could not import the previous favorite. Its file is unchanged.")
@@ -62,6 +100,8 @@ class History:
         if spec not in designs:
             designs.append(spec)
         index = designs.index(spec)
+        if self.path.exists() and designs == self.designs and index == self.index:
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         pending = self.path.with_suffix(".tmp")
         pending.write_text(json.dumps({
@@ -71,11 +111,39 @@ class History:
         self.designs, self.index = designs, index
 
 
-def explore(module, choose, handoff, *, back, history_path=None, show=None, initial=None):
+def deliver_scene(show, status, objects, **kwargs):
+    """Confirm a model update: OCP show() can return normally on disconnect."""
+    previous = status()
+    previous_seq = previous.get("model_seq") if isinstance(previous, dict) else None
+    show(*objects, **kwargs)
+    deadline = monotonic() + 10
+    while True:
+        response = status()
+        seq = response.get("model_seq") if isinstance(response, dict) else None
+        if type(seq) is int and seq != previous_seq:
+            return
+        if monotonic() >= deadline:
+            raise RuntimeError("Viewer did not confirm the new model")
+        sleep(0.1)
+
+
+def explore(module, choose, handoff, *, back, history_path=None, show=None,
+            status=None, initial=None):
+    path = history_path or Path.home() / ".tactile-dice" / "history.json"
+    try:
+        with history_lock(path):
+            _explore(module, choose, handoff, back=back, path=path, show=show, status=status, initial=initial)
+    except (ValueError, OSError) as error:
+        print(f"Cannot open design session ({error}). Existing history preserved.")
+
+
+def _explore(module, choose, handoff, *, back, path, show, status, initial):
     from ocp_vscode import Camera, Render
     if show is None:
         from ocp_vscode import show
-    path = history_path or Path.home() / ".tactile-dice" / "history.json"
+    if status is None:
+        from ocp_vscode import send_command
+        status = lambda: send_command("status", port=3939)
     try:
         history = History(module, path)
     except (ValueError, KeyError, TypeError, OSError) as error:
@@ -109,7 +177,7 @@ def explore(module, choose, handoff, *, back, history_path=None, show=None, init
             names.append(label)
             for note in screen["quality_notes"]:
                 notes.setdefault(note, []).append(label)
-        show(*objects, names=names, modes=[Render.FACES] * len(objects),
+        deliver_scene(show, status, objects, names=names, modes=[Render.FACES] * len(objects),
              axes=False, axes0=False, grid=False, metalness=0.0, roughness=0.65,
              reset_camera=Camera.RESET if reset else Camera.KEEP, port=3939)
         for note, labels in notes.items():
@@ -183,8 +251,8 @@ def explore(module, choose, handoff, *, back, history_path=None, show=None, init
             elif action == "surprise":
                 candidate = variations.surprise(current)
             elif action == "history":
-                rows = [(str(i), f"{i+1}. {summary(module, spec)}",
-                         "Current" if i == history.index else "")
+                rows = [(str(i), summary(module, spec),
+                         f"Design {i+1}" + (" · Current" if i == history.index else ""))
                         for i, spec in reversed(list(enumerate(history.designs)))]
                 selected = choose("History", tuple(rows), allow_back=True)
                 if selected is None:
@@ -209,13 +277,12 @@ def explore(module, choose, handoff, *, back, history_path=None, show=None, init
                 variants = variations.variation_specs(current, action)
                 if action == "size":
                     variants = tuple(sorted(variants, key=lambda spec: int(spec.size)))
-                choices = [(str(i), describe(module, spec)[action],
-                            "Current" if spec == current else "")
-                           for i, spec in enumerate(variants)]
-                if action == "size":
-                    choices = [(key, label, module.SIZE_OPTIONS[variants[int(key)].size][1]
-                                + (" · Current" if variants[int(key)] == current else ""))
-                               for key, label, _ in choices]
+                choices = []
+                for i, spec in enumerate(variants):
+                    label, description = selection_options(module, spec)[action]
+                    if spec == current:
+                        description += " · Current"
+                    choices.append((str(i), label, description))
                 choices.append(("surprise", "Surprise me", "Randomize this characteristic"))
                 selected = choose(variations.TRAIT_LABELS[action], tuple(choices), allow_back=True,
                                   always_show=("surprise",))

@@ -43,6 +43,8 @@ Run **Tasks → Run Task → CAD: Design Tactile Dice** or `./dice --explore`.
 - **New design** restores defaults. **History** retains each distinct successfully
   viewed design in `~/.tactile-dice/history.json`; Previous and Next revisit discoveries.
   The explorer resumes the last viewed design. A previous favorite is imported once.
+  Close an existing design session before opening another, so discoveries cannot
+  overwrite each other.
 - **Set reference** keeps a design beside the current die. Replace, restore or clear
   it at any time. Only the current die is exported.
 - **Export print files** creates canonical STL/STEP and a separate print-ready STL

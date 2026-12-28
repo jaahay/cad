@@ -3,6 +3,7 @@ from itertools import product
 from math import cos, radians, sqrt
 
 import pytest
+import cadquery as cq
 
 from tactile_dice.blueprints.d6.body import BodySpec, PRESET_SPECS, count_surface_plane, resolve_body_spec
 from tactile_dice.blueprints.d6.design import INTENSITY_DEPTHS
@@ -11,6 +12,7 @@ from tactile_dice.blueprints.d6.motifs import MOTIF_FAMILIES
 from tactile_dice.blueprints.d6.face_marks import FACE_MARK_OPTIONS
 from tactile_dice.blueprints.d6.parameters import (
     FACE_VALUES, OPPOSITE_FACES, PIP_OFFSET, PIP_OPENING_DIAMETER, PIPS, SIZE,
+    HALF, NESTED_INNER_DEPTH,
 )
 from tactile_dice.manufacturing import (
     build_showcase_print,
@@ -473,10 +475,7 @@ def test_custom_design_is_one_valid_nominal_die(
     extents = (box.xlen, box.ylen, box.zlen)
     assert max(extents) - min(extents) < 0.05
     assert all(length == pytest.approx(16, abs=0.01) for length in extents)
-    if mark_style not in FACE_MARK_OPTIONS:
-        assert_local_count_depths(body_name, die, intensity, mark_style)
-    else:
-        assert die.Volume() < build_body(body_name, size="16").Volume()
+    assert_local_count_depths(body_name, die, intensity, mark_style)
 
 
 def test_default_d6_is_one_valid_16_mm_die() -> None:
@@ -711,3 +710,72 @@ def test_preview_faces_partition_canonical_die(style):
     assert [name for name, _, _ in groups] == ["Body", "Markings"]
     assert sum(group.Area() for _, group, _ in groups) == pytest.approx(preview.Area(), rel=1e-8)
     assert sum(len(group.Faces()) for _, group, _ in groups) == len(preview.Faces())
+    if style in FACE_MARK_OPTIONS:
+        assert_special_markings(preview, style, "16")
+    if style in ("pips", "mahjong-circles"):
+        scale = 16 / SIZE
+        floor = (HALF - NESTED_INNER_DEPTH) * scale - 0.65
+        u = 1.1 * scale if style == "mahjong-circles" else 0
+        cavity = cq.Vertex.makeVertex(*face_point("+Z", u, 0, floor))
+        intact = cq.Vertex.makeVertex(*face_point("+Z", 3.5 * scale, 0,
+                                                   (HALF - NESTED_INNER_DEPTH) * scale))
+        body_group, mark_group = groups[0][1], groups[1][1]
+        assert mark_group.distance(cavity) < 1e-6
+        assert body_group.distance(cavity) > 0.02
+        assert body_group.distance(intact) < 1e-6
+        assert mark_group.distance(intact) > 0.02
+
+
+def assert_special_markings(die, style, size):
+    # Nested Steps is a conservative flat counting field. Test semantic
+    # face-value geometry rather than relying only on total removed volume.
+    scale = int(size) / SIZE
+    depth = (HALF - NESTED_INNER_DEPTH) * scale - 0.03
+    pitch = 4.3 if scale < 1 else 4.7
+
+    solid = die.Solids()[0]
+
+    def recessed(face, u, v):
+        return not solid.isInside(face_point(face, u * scale, v * scale, depth), 1e-6)
+
+    for face, value in FACE_VALUES.items():
+        if style == "mahjong-characters":
+            samples = {
+                1: [(0, 0)],
+                2: [(0, 2.4), (0, -2.4)],
+                3: [(0, 3.6), (0, 0), (0, -3.6)],
+                4: [(-4.8, 0), (4.8, 0), (0, 3.6), (0, -3.6)],
+                5: [(0, 3.6), (0, 0.72), (0, -3.6)],
+                6: [(0.42, 4.56), (0, 1.8), (-2.82, -2.1), (2.82, -2.1)],
+            }
+            assert all(recessed(face, u, v) for u, v in samples[value])
+            if value == 4:
+                assert not recessed(face, -3.6, -1.2)
+            elif value == 6:
+                assert not recessed(face, 0.84, 2.85)
+        elif style == "mahjong-circles":
+            for x, y in PIPS[value]:
+                assert recessed(face, x * pitch + 1.1, y * pitch)
+                assert not recessed(face, x * pitch, y * pitch)
+        elif style == "mahjong-bamboo":
+            stalk_pitch = min(pitch, 4.5)
+            assert all(recessed(face, x * stalk_pitch, y * stalk_pitch)
+                       for x, y in PIPS[value])
+            if value == 6:
+                assert not recessed(face, stalk_pitch, stalk_pitch / 2)
+        elif style == "ace":
+            if value == 1:
+                assert recessed(face, 0, 0)
+                assert recessed(face, -1.8, 0.3)
+                assert not recessed(face, 0, 1.8)
+            else:
+                assert all(recessed(face, x * pitch, y * pitch)
+                           for x, y in PIPS[value])
+
+
+@pytest.mark.parametrize("style", FACE_MARK_OPTIONS)
+@pytest.mark.parametrize("size", ("20", "24"))
+def test_special_markings_on_larger_dice(style, size):
+    die = build_design("nested-steps", style, size=size)["die"]
+    assert die.isValid() and len(die.Solids()) == 1
+    assert_special_markings(die, style, size)
