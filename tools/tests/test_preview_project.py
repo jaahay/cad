@@ -124,12 +124,14 @@ if __name__ == "__main__":
 
 
 def test_preview_and_export_share_resolved_design(tmp_path):
+    import cadquery as cq
     import export_project
     from tactile_dice import project
 
     spec = preview.discover_projects()["tactile-dice"]
+    cube = cq.Workplane("XY").box(16, 16, 16).val()
     with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=Mock())}), \
-         patch.object(project, "build", return_value={"die": object()}) as build, \
+         patch.object(project, "build", return_value={"die": cube}) as build, \
          patch.object(export_project, "repo_root", return_value=tmp_path), \
          patch.object(export_project, "export_parts", side_effect=lambda parts, path: path.mkdir(parents=True, exist_ok=True)):
         preview.preview(spec, "d6", 3939, {"body": "facet"})
@@ -137,5 +139,6 @@ def test_preview_and_export_share_resolved_design(tmp_path):
         assert build.call_args_list[0] == build.call_args_list[1]
         metadata = json.loads((output / "design.json").read_text())
         assert metadata["parameters"] == build.call_args.kwargs
+        assert json.loads((output / "quality.json").read_text())["nominal_size_mm"] == 16
         assert output == export_project.export_blueprint(spec, "d6", {"body": "facet"})
         assert output != export_project.export_blueprint(spec, "d6", {"body": "facet", "number_style": "paws"})
