@@ -69,31 +69,24 @@ def export_showcase_stl(die, destination: Path, *, size: float) -> Path:
 def print_options(module) -> None:
     print("Tactile Dice")
     print()
-    print("Presets:")
-    for slug, label, description in module.body_options():
-        print(f"  {label:<18} {description}  [id: {slug}]")
-    print()
-    print("Build-your-own traits:")
-    for heading, options in (
+    sections = (
+        ("Presets", module.body_options()),
         ("Base character", module.base_options()),
         ("Edge treatment", module.edge_options()),
         ("Corner treatment", module.corner_options()),
         ("Face treatment", module.face_options()),
         ("Surface texture", module.texture_options()),
-    ):
-        print(f"  {heading}:")
-        for slug, label, description in options:
-            print(f"    {label:<18} {description}  [id: {slug}]")
-    print()
-    print("Number styles:")
-    for slug, label, description in module.mark_options():
-        print(f"  {label:<18} {description}  [id: {slug}]")
-    print()
-    print("Sizes (mm):", ", ".join(module.SIZE_OPTIONS))
-    print("Tactile intensity:")
-    for slug, label, description in module.intensity_options():
-        print(f"  {label:<18} {description}  [id: {slug}]")
-    print()
+        ("Number styles", module.mark_options()),
+        ("Sizes", tuple((key, *value) for key, value in module.SIZE_OPTIONS.items())),
+        ("Tactile intensity", module.intensity_options()),
+    )
+    width = max(len(label) for _, rows in sections for _, label, _ in rows)
+    detail = max(len(desc) for _, rows in sections for _, _, desc in rows)
+    for heading, rows in sections:
+        print(f"{heading}:")
+        for slug, label, description in rows:
+            print(f"  {label:<{width}}  {description:<{detail}}  [id: {slug}]")
+        print()
     print("Batch traits:", ", ".join(key for key, _, _ in BATCH_TRAIT_OPTIONS))
     print("For scripted use (omitted traits use their defaults):")
     print("  uv run cad export tactile-dice --size 20 --handoff")
@@ -137,7 +130,7 @@ def choose(
                  if key in shortcut_keys and not (paged and shortcut_keys[key] in {"n", "p"})}
     while True:
         pages = max(1, (len(matching) + page_size - 1) // page_size)
-        visible = (*matching[page * page_size:(page + 1) * page_size], *fixed)
+        visible = sorted((*matching[page * page_size:(page + 1) * page_size], *fixed))
         if redraw:
             print()
             print(f"{title}:")

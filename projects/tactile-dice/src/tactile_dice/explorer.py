@@ -38,9 +38,7 @@ def describe(module, spec):
 
 
 def summary(module, spec):
-    body = resolve_body_spec(spec.body)
-    return " · ".join(label for key, label in describe(module, spec).items()
-                      if getattr(body, key, None) != "plain")
+    return " · ".join(describe(module, spec).values())
 
 
 def compatible_edits(module, spec, trait):
@@ -262,14 +260,37 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             draft = result
         return draft
 
-    current = initial or (history.designs[history.index] if history.designs else None)
+    def select_design(*, startup):
+        rows = [("new", "New design", "Build step by step")] if startup else []
+        marker = "Last viewed" if startup else "Current"
+        for i in reversed(range(len(history.designs))):
+            label = f"Design {i + 1}"
+            if i == history.index:
+                label += f" · {marker}"
+            rows.append((str(i), label, summary(module, history.designs[i])))
+        return choose("Start designing" if startup else "History", tuple(rows),
+                      allow_back=True, always_show=("new",))
+
+    current = initial
     pinned = None
     while True:
         try:
             if current is None:
-                current = guided(None)
-                if current in (None, back):
+                selection = select_design(startup=True) if history.designs else "new"
+                if selection in (None, back):
                     return
+                if selection == "new":
+                    current = guided(None)
+                    if current is None:
+                        return
+                    if current == back:
+                        if not history.designs:
+                            return
+                        current = None
+                        continue
+                else:
+                    current = history.designs[int(selection)]
+                    display(current, pinned, reset=True)
             else:
                 display(current, pinned, reset=True)
             history.visit(current)
@@ -287,12 +308,15 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         reference_labels = describe(module, pinned) if pinned else None
         print(f"Design {history.index + 1} of {len(history.designs)}")
         if pinned:
-            print(f"{'Characteristic':<20} {'Reference':<24} Current")
+            rows = [("Characteristic", "Reference", "Current")]
             for key, label in labels.items():
                 old = reference_labels[key]
-                print(f"{variations.TRAIT_LABELS[key]:<20} {old:<24} {label}"
-                      f"{' *' if old != label else ''}")
-        options = [(key, variations.TRAIT_LABELS[key], "" if label == "Plain" else label)
+                rows.append((variations.TRAIT_LABELS[key], old, label + (" *" if old != label else "")))
+            key_width = max(len(row[0]) for row in rows)
+            ref_width = max(len(row[1]) for row in rows)
+            for name, old, value in rows:
+                print(f"{name:<{key_width}}  {old:<{ref_width}}  {value}")
+        options = [(key, variations.TRAIT_LABELS[key], label)
                    for key, label in labels.items()]
         options.extend([
             ("new", "New design", "Build step by step"),
@@ -336,10 +360,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             elif action == "surprise":
                 candidate = variations.surprise(current)
             elif action == "history":
-                rows = [(str(i), summary(module, spec),
-                         f"Design {i+1}" + (" · Current" if i == history.index else ""))
-                        for i, spec in reversed(list(enumerate(history.designs)))]
-                selected = choose("History", tuple(rows), allow_back=True)
+                selected = select_design(startup=False)
                 if selected is None:
                     return
                 if selected == back:

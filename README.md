@@ -22,7 +22,7 @@ Choose a project and then an activity. You can make print files without opening 
 
 Run `uv run cad` or choose **CAD: Open Designer** from **Tasks: Run Task** in VS Code. Enter the number beside a choice. At the activity menu, **B** returns to project selection and **Q** quits. A project with a single blueprint skips the blueprint prompt.
 
-For a first die, select **Tactile Dice → Design in 3D**. Your first session starts with a Balanced die and plain surfaces. Choose one setting at a time and watch the preview. Use **B** to revisit a step or **Finish now** to keep the remaining settings. Only the finished design enters history. Later sessions resume your last design. Choose **New design** to start the guided steps again.
+For a first die, select **Tactile Dice → Design in 3D**. Your first session starts with a Balanced die and plain surfaces. Choose one setting at a time and watch the preview. Use **B** to revisit a step or **Finish now** to keep the remaining settings. Only the finished design enters history. Later sessions offer **New design** and all saved designs, with **Last viewed** marked.
 
 When an option needs other changes, the menu lists them. Selecting it explains why and asks before applying them together. **Set reference** keeps one die visible while you edit the current one. **Export print files** exports only the current die. To work without a viewer, choose **Make print files** directly from the project menu.
 
@@ -57,7 +57,7 @@ uv run cad export --all
 uv run cad validate
 ```
 
-The single blueprint is selected automatically. You can specify it with `--blueprint d6` or `--blueprint rotary-vault` after the corresponding project name. Dice design, export, batch and preview share named options such as `--numbers paws` and `--size 20`. Opening the designer without traits resumes the last viewed design when history exists.
+The single blueprint is selected automatically. You can specify it with `--blueprint d6` or `--blueprint rotary-vault` after the corresponding project name. Dice design, export, batch and preview share named options such as `--numbers paws` and `--size 20`. Explicit starting traits bypass the saved design menu.
 
 `export --all` builds one default design per blueprint. `validate` checks existing STL files for watertightness, consistent winding and one connected component per file. It defaults to `build/` and accepts a file or directory, for example `uv run cad validate build/tactile-dice`.
 
