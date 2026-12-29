@@ -442,8 +442,7 @@ def create_prototype_batch(
             candidate_spec.number_style,
             candidate_spec.intensity, candidate_spec.size,
         )
-        candidate_name = f"{label}-{design.slug}"
-        candidate_dir = output / "candidates" / candidate_name
+        candidate_dir = output / "candidates" / label
 
         create_handoff(
             module,
@@ -459,13 +458,12 @@ def create_prototype_batch(
             candidate_dir / "print" / "showcase.stl",
             output / "plate",
             label,
-            design,
         )
         candidates.append(
             api.BatchCandidate(
                 label=label,
                 design=design,
-                handoff_dir=f"candidates/{candidate_name}",
+                handoff_dir=f"candidates/{label}",
                 plate_stl=f"plate/{plate_stl.name}",
                 quality_notes=tuple(screening["quality_screen"]["quality_notes"]),
             )

@@ -65,9 +65,7 @@ def _cut_counts(
     if spec.texture != "plain" and spec.coverage == "full":
         # Cut background first. Only the subsequent count cuts get preview ink.
         for face, markings in layouts.items():
-            detail = full_face_tools(spec, scale, face, markings)
-            if detail is not None:
-                body = body.cut(detail)
+            body = body.cut(full_face_tools(spec, scale, face, markings))
     for markings in layouts.values():
         for tool in markings:
             body = cut(body, tool)

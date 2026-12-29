@@ -60,9 +60,11 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 
 New designs start untextured. In Design in 3D, pick size and shape first, then markings and intensity. Choose a texture to reveal coverage and strength. Textures start at Full face and Distinct. They fit Natural faces and Nested Steps on Balanced or Faceted bodies with natural, scalloped or ribbed edges. On Nested Steps the full pattern stays inside the inner panel.
 
-The designer leaves a smooth outer land and omits pattern elements near markings. On a small, crowded face this can leave just a few elements. Try a larger size for more detail. These are engraved interpretations of materials. Wood grain uses flowing lines, Woven uses slanted stitches and Knurled uses diamond recesses.
+The designer leaves a smooth outer land and omits pattern elements near markings. On a small, crowded face this can leave just a few elements. Try a larger size for more detail. These are engraved interpretations of materials. Full-face Wood grain bends around an off-center whorl. Woven leaves broad ribbons between paired grooves, while Linen uses finer thread pairs. Pebbled leather leaves rounded islands at the original surface. Knurled crosses diagonal channels to form raised diamonds. Narrow borders use simplified motifs.
 
-For a print test, compare the same marking with smooth and textured backgrounds. Check the one and six by touch, check the face nearest the print rail, and verify that each face rests steadily. Fine grooves may soften with a 0.4 mm nozzle. Physical readability and roll behavior still need testing.
+Crowded faces try alternative pattern positions before reducing cell size. If the pattern still cannot fit safely, choose a larger die or Border. Full-face depth targets are 0.14, 0.22 and 0.30 mm. The six original border patterns retain their original middle depth and leave at least 0.06 mm between settings. These are geometric differences. Their feel depends on the print.
+
+For a print test, compare the same marking with smooth and textured backgrounds. Check the one, five and six by touch, check the face nearest the print rail, and verify that each face rests steadily. Fine grooves may soften with a 0.4 mm nozzle. Physical readability and roll behavior still need testing.
 - **Number style** — Recessed pips, Paws, and other recessed motifs from the list below.
 - **Size** — 16, 20 or 24 mm.
 - **Tactile intensity** — Gentle, Standard, or Bold.
@@ -120,19 +122,19 @@ build/tactile-dice/prototype-batches/mochi-soft--paws--standard--16mm--vary-inte
   batch.json
   README.md
   candidates/
-    A-mochi-soft--paws--standard--16mm/
+    A/
       manifest.json
       step/die.step
       stl/die.stl
-    B-.../
-    C-.../
+    B/
+    C/
   plate/
-    A-mochi-soft--paws--standard--16mm.stl
-    B-....stl
-    C-....stl
+    A.stl
+    B.stl
+    C.stl
 ```
 
-The `plate/` directory is intentionally flat: select all of its STLs and open or drag them into Bambu Studio together. Batch plate files use the same edge-down showcase geometry so the next comparison run exercises the support/orientation strategy consistently.
+The letter on each file matches its candidate folder and the full settings in `batch.json`. The `plate/` directory is intentionally flat: select all of its STLs and open or drag them into Bambu Studio together. Batch plate files use the same edge-down showcase geometry so the next comparison run exercises the support/orientation strategy consistently.
 
 There is **no `.3mf` generation** and no Bambu-specific project encoding. The CAD workspace owns geometry and neutral manufacturing handoff; the slicer owns slicing and plate state.
 

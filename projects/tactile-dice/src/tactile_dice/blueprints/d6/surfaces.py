@@ -4,6 +4,7 @@ import cadquery as cq
 
 from .geometry import FACES, face_plane
 from .parameters import HALF
+from .texture import DEPTH
 
 
 def cut_faces(body, cutter):
@@ -106,7 +107,6 @@ def _strip(texture, scale=1.0, *, ripple_height=0.27):
 
 
 def _border_cells(texture, scale, strength):
-    from .texture import DEPTH
     depth = DEPTH[strength] / scale
     # One row within the compact 1.65 mm construction terrace.
     cells = []
@@ -143,9 +143,13 @@ def apply_texture(body, texture, inset, scale=1.0, strength="distinct"):
         row = _terrace_strip(texture) if inset and scale < 1 else _strip(texture, scale)
         # Keep existing borders at their original depth. Change only the
         # recess depth, keeping the same lateral registration on every face.
-        factor = {"subtle": .65, "distinct": 1., "pronounced": 1.25}[strength]
-        if factor != 1:
-            row = [tool.translate((0, 0, tool.BoundingBox().zmin * (factor - 1))) for tool in row]
+        if strength != "distinct":
+            # Keep at least 0.06 mm between settings when a historical band
+            # already approaches or exceeds the usual physical depth target.
+            original = -row[0].BoundingBox().zmin * scale
+            target = (min(DEPTH[strength], original - .06) if strength == "subtle"
+                      else max(DEPTH[strength], original + .06))
+            row = [tool.translate((0, 0, (original-target)/scale)) for tool in row]
     else:
         row = _border_cells(texture, scale, strength)
     strip = cq.Compound.makeCompound(row).translate((0, center, -inset))

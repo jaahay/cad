@@ -33,11 +33,13 @@ def test_finish_variations_preserve_other_choices():
 
 
 @pytest.mark.parametrize("texture", list(project.TEXTURE_OPTIONS)[1:])
-def test_dense_nested_face_has_detail_and_clearance(texture):
+@pytest.mark.parametrize("value", [5, 6])
+def test_dense_nested_face_has_detail_and_clearance(texture, value):
     spec = BodySpec(face="nested", texture=texture)
     z = 11.55
-    tools = [pip_cutter(face_plane("+Z", 4.3*x, 4.3*y, z), .65,
-                        radius=pip_radius(.65, 3.68)) for x, y in PIPS[6]]
+    depth = .65 / (2/3)
+    tools = [pip_cutter(face_plane("+Z", 4.3*x, 4.3*y, z), depth,
+                        radius=pip_radius(depth, 3.68)) for x, y in PIPS[value]]
     detail = full_face_tools(spec, 2/3, "+Z", tools)
     assert detail is not None
     blank = cq.Workplane().box(24, 24, 2*z).val()
@@ -55,3 +57,46 @@ def test_new_border_preserves_center(texture):
     die = project.build_body(spec.slug, "16")
     assert die.isInside((0, 0, 7.99))
     assert die.Volume() < project.build_body(BodySpec().slug, "16").Volume()
+
+
+@pytest.mark.parametrize("intensity", [.65, .9, 1.15])
+def test_round_pip_clearance_matches_solid_distance(intensity):
+    from tactile_dice.blueprints.d6.texture import _clearance, MARGIN
+
+    scale = 2/3
+    depth = intensity * .65 / .9 / scale
+    plane = face_plane("-Y", 0, 0, 11.55)
+    tool = pip_cutter(face_plane("-Y", 4.3, 0, 11.55), depth, radius=pip_radius(depth, 3.68))
+    clear = _clearance(plane, scale, [tool])
+    for i in range(32):
+        x, y = i/10, .35
+        point = plane.toWorldCoords((x/scale, y/scale, 0))
+        distance = tool.distance(cq.Vertex.makeVertex(*point.toTuple())) * scale
+        assert clear(x, y, .54) == (distance >= MARGIN + .54)
+
+
+def test_impossible_pattern_reports_the_face():
+    obstacle = cq.Workplane().box(26, 26, 26).val()
+    with pytest.raises(ValueError, match="5 face"):
+        full_face_tools(BodySpec(texture="woven"), 2/3, "-Y", [obstacle])
+
+
+@pytest.mark.parametrize("texture", ["woven", "hammered", "honeycomb"])
+@pytest.mark.parametrize("intensity", [.65, 1.15])
+def test_compact_five_keeps_texture_at_both_depth_extremes(texture, intensity):
+    depth = intensity * .65 / .9 / (2/3)
+    tools = [pip_cutter(face_plane("-Y", 4.3*x, 4.3*y, 11.55), depth,
+                        radius=pip_radius(depth, 3.68)) for x, y in PIPS[5]]
+    spec = BodySpec(face="nested", texture=texture)
+    assert full_face_tools(spec, 2/3, "-Y", tools).Solids()
+
+
+@pytest.mark.parametrize("texture", ["satin", "fluted", "hammered", "linen"])
+def test_border_strength_separation_at_compact_size(monkeypatch, texture):
+    from tactile_dice.blueprints.d6 import surfaces
+
+    scale = 2/3
+    monkeypatch.setattr(surfaces, "cut_faces", lambda body, cutter: cutter)
+    depths = [-surfaces.apply_texture(None, texture, 0, scale, level).BoundingBox().zmin * scale
+              for level in ("subtle", "distinct", "pronounced")]
+    assert all(b - a >= .06 - 1e-6 for a, b in zip(depths, depths[1:]))

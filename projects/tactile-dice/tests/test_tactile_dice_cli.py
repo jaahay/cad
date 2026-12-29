@@ -171,6 +171,9 @@ def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_pat
     assert variant["quality_notes"] == ["Check rests."]
     assert "CAD check: Check rests." in capsys.readouterr().out
     for candidate in (baseline, variant):
+        assert candidate["handoff_dir"] == f"candidates/{candidate['label']}"
+        assert candidate["plate_stl"] == f"plate/{candidate['label']}.stl"
+        assert (manifest.parent / candidate["handoff_dir"] / "manifest.json").is_file()
         plate = manifest.parent / candidate["plate_stl"]
         assert plate.read_bytes() == candidate["design"]["body"].encode()
 

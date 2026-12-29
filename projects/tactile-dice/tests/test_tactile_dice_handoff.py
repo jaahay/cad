@@ -166,16 +166,16 @@ def test_single_handoff_manifest_records_intensity_and_is_neutral(tmp_path) -> N
 
 
 def test_batch_summary_and_plate_copy_preserve_candidate_identity(tmp_path) -> None:
-    handoff_dir = tmp_path / "candidates" / f"A-{BASELINE.slug}"
+    handoff_dir = tmp_path / "candidates" / "A"
     source = handoff_dir / "stl" / "die.stl"
     source.parent.mkdir(parents=True)
     source.write_bytes(b"fake-stl")
 
-    plate_stl = copy_plate_stl(source, tmp_path / "plate", "A", BASELINE)
+    plate_stl = copy_plate_stl(source, tmp_path / "plate", "A")
     candidate = BatchCandidate(
         label="A",
         design=BASELINE,
-        handoff_dir=f"candidates/A-{BASELINE.slug}",
+        handoff_dir="candidates/A",
         plate_stl=f"plate/{plate_stl.name}",
         quality_notes=("Check rests.",),
     )
