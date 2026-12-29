@@ -1,0 +1,38 @@
+# Geometry review for The Little Dice Workshop
+
+**Start with a button on Pillow.** Give it a shallow collar and three short folds. Compare a smooth face, a textured face and a border on that same corner. This tests the hardest shared problem cheaply. Can a corner change how an adjacent pattern ends without teaching every pattern what a button is?
+
+Keep the Workshop independent of the designer. A named study may inspire several reusable characteristics. Its name, narrative and unfinished combinations stay outside saved designs, random selection and production builds.
+
+## Where the construction order matters
+
+Source references are relative to `src/tactile_dice`. Geometry modules live in `blueprints/d6`.
+
+- `project._build` already serves preview and export. Keep that single CadQuery path. Preview tracks the number cuts through `MarkFaces`. Put new background relief before those cuts so it cannot acquire the marking color.
+- `body.build_body_spec` applies edges, corners, panels and borders before `die._cut_counts` lays out the marking tools. Full textures can check those tools in `texture._clearance`. Borders rely on predetermined spacing. A fold or seam crossing either region needs the same exclusions. Moving all surface work earlier would lose the most useful information in this pipeline.
+- `geometry.FaceProfile` samples the original rounded or crowned foundation. It cannot describe a later quilt, pocket or button. `body.count_surface_plane` separately handles crowns and panel offsets. Sampling a deformed marking site using the original tangent could cut a shallow or incomplete count. Keep those sites undeformed in the first study.
+- `manufacturing.orient_showcase_die` puts the lowest point of the rotated solid at contact height. A pearl elsewhere along that edge could lift its middle clear of the rail. The rail length scales with die size while its width stays fixed. Protect its actual footprint, including penetration, on the 1–2 edge and repeat the same smooth contact treatment on all equivalent edges.
+
+## Smallest useful change
+
+1. Extract the existing six marking layouts from `_cut_counts` so a finished build can plan them once after choosing the foundation and panel. Keep `project.build_body` usable without a number style. Any treatment that depends on the numbers belongs in finishing. Preserve the existing independent border path until a design needs marking clearance.
+2. Have a corner supply a protected footprint and a surrounding transition width in physical millimetres. Reuse the actual marking tools and contact regions as hard exclusions. Let a groove stop before the collar and a whole knit loop be omitted if it cannot fit. Fade only where the remaining relief is printable. Do not trim cells into fragments. Convert lengths once at the boundary with the 24 mm construction frame.
+3. Cut around a retained crest to suggest positive relief within the original envelope. Keep independent cutters when their footprints are disjoint. Where folds actually reshape a marking site, either provide the final surface and normal to the marking layout or reject that combination with a specific explanation. Defer a general deformation engine until a second study needs the same operation.
+
+## Five studies and the decisions they test
+
+| Study | First experiment | Evidence needed before expansion |
+|---|---|---|
+| Upholstered cushion | Pillow with Button corners, then add piping and short tension folds. Leave the existing flat Cushioned Panel off Pillow. | The collar reads by touch without clipping a border or crowding the six. Compare against a button without folds. |
+| Little treasure chest | Place paired half-runs of Pearls or Rope around a central binding on Faceted. Start with one edge and a plain corner, then terminate against a gemstone. | The binding joins the support across its intended span. No extra stable corner rest or isolated bead appears. |
+| Knitted sweater | Repeat rounded V loops inside one face. End complete stitches at a braided seam. | At 16 mm enough stitches survive around the six to distinguish Knit from Woven. Reduce repeats before shrinking strands. |
+| Dragon egg | Give one row of scales a shallow ramp and a rounded lip formed by recessing its surroundings. Mirror on opposing faces. | Stroking in opposite directions feels distinct. Inspect sliced layers for unsupported lips. If only arcs survive, keep it as a flat pattern. |
+| Carved wooden block | Sample concentric growth rings around one axis fixed in the solid. Intersect the same rings with two end faces and four side faces. | Corresponding grain lines meet across a rounded edge. Compare with existing face-local Wood grain. Check mass distribution and face rests because the two ends differ from the sides. |
+
+Face-local loops, edge paths, corner folds and grain in solid coordinates need different placement rules. Share clearance and depth calculations. A single flattened map would introduce avoidable seams at corners. For wood, clip only rings reaching the surface layer so interior voids cannot form.
+
+## Cost and verification
+
+`body.public_body_specs` caches a filtered Cartesian product. The seven bases, six edge choices, two corners, six face choices and thirteen textures currently form 6,552 candidates before filtering. Adding five edges, five corners and eight textures would yield 67,914. `explorer.compatible_edits` scans legal bodies for each edit. Keep structural compatibility cheap, prune incompatible prefixes before expanding textures as the catalogue grows, and reserve solid construction for the chosen design. Preserve the closest compatible edit and its disclosed changes. Keep size, marking style and intensity outside that product.
+
+For the first comparison, hold size and marks constant and vary only the corner. Probe the busiest face at 16 mm and repeat the chosen design at 20 and 24 mm. Check local depth, count clearance, one valid finished solid, the rail intersection and fused print, preview groups and the existing 26 resting positions. Preserve unchanged designs as controls. Record tactile recognition, snagging, support removal and actual rolls separately. This review evaluates code and design feasibility. No new study has been built or physically tested here.

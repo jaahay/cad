@@ -403,3 +403,7 @@ were restoring for each candidate.
 
 No sampled offset reaches 0.5% of the side length. Pebble is a priority for
 physical rest checks, with gentle Mochi as another useful comparison.
+
+## [The Little Dice Workshop](workshop/README.md)
+
+Browse creative studies, design cards and the geometry review. Concept cards may include ideas still awaiting development.
