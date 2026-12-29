@@ -6,6 +6,7 @@ import json
 from importlib import import_module
 from pathlib import Path
 import shutil
+from tempfile import TemporaryDirectory
 
 from cadquery import exporters
 
@@ -430,9 +431,53 @@ def create_prototype_batch(
     output = (repo_root() / "build" / PROJECT_SLUG / "prototype-batches"
               / f"{baseline.slug}--vary-{varied_trait}")
 
-    if output.exists():
-        shutil.rmtree(output)
+    # A late candidate can fail its geometry checks. Publish only completed
+    # batches, keeping the previous one intact during generation.
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent, prefix=".batch-") as temp:
+        staged = Path(temp) / "new"
+        staged.mkdir()
+        candidates = _write_candidates(module, api, staged, specs, baseline,
+                                       requested_trait, varied_trait)
+        # Keep the backup outside temporary cleanup if restoration itself fails.
+        backup = Path(temp + "-previous")
+        if output.exists():
+            output.rename(backup)
+        try:
+            staged.rename(output)
+        except BaseException:
+            if backup.exists():
+                backup.rename(output)
+            raise
+        if backup.exists():
+            shutil.rmtree(backup)
 
+    if announce:
+        print()
+        print(
+            f"Created prototype batch: {len(candidates)} candidates, "
+            f"varying {variations().TRAIT_LABELS[varied_trait].lower()}."
+        )
+        if requested_trait == "surprise":
+            print(f"Surprise chose: {variations().TRAIT_LABELS[varied_trait]}")
+        print(f"  {output.relative_to(repo_root())}")
+        print()
+        print("Drop all STL files from this folder into Bambu Studio:")
+        print(f"  {(output / 'plate').relative_to(repo_root())}")
+        print()
+        for candidate in candidates:
+            print(
+                f"  {candidate.label}) "
+                f"{candidate.design.shape_label} + "
+                f"{candidate.design.number_label} + "
+                f"{candidate.design.intensity_label} · {candidate.design.spec.size} mm"
+            )
+            print_quality_notes({"quality_notes": candidate.quality_notes})
+
+    return output
+
+
+def _write_candidates(module, api, output, specs, baseline, requested_trait, varied_trait):
     candidates = []
     for index, candidate_spec in enumerate(specs):
         label = api.candidate_label(index)
@@ -476,30 +521,7 @@ def create_prototype_batch(
         varied_trait,
         tuple(candidates),
     )
-
-    if announce:
-        print()
-        print(
-            f"Created prototype batch: {len(candidates)} candidates, "
-            f"varying {variations().TRAIT_LABELS[varied_trait].lower()}."
-        )
-        if requested_trait == "surprise":
-            print(f"Surprise chose: {variations().TRAIT_LABELS[varied_trait]}")
-        print(f"  {output.relative_to(repo_root())}")
-        print()
-        print("Drop all STL files from this folder into Bambu Studio:")
-        print(f"  {(output / 'plate').relative_to(repo_root())}")
-        print()
-        for candidate in candidates:
-            print(
-                f"  {candidate.label}) "
-                f"{candidate.design.shape_label} + "
-                f"{candidate.design.number_label} + "
-                f"{candidate.design.intensity_label} · {candidate.design.spec.size} mm"
-            )
-            print_quality_notes({"quality_notes": candidate.quality_notes})
-
-    return output
+    return candidates
 
 
 def run_single_interactive(module) -> str:

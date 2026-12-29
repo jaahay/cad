@@ -62,7 +62,7 @@ New designs start untextured. In Design in 3D, pick size and shape first, then m
 
 The designer leaves a smooth outer land and omits pattern elements near markings. On a small, crowded face this can leave just a few elements. Try a larger size for more detail. These are engraved interpretations of materials. Full-face Wood grain bends around an off-center whorl. Woven leaves broad ribbons between paired grooves, while Linen uses finer thread pairs. Pebbled leather leaves rounded islands at the original surface. Knurled crosses diagonal channels to form raised diamonds. Narrow borders use simplified motifs.
 
-Crowded faces try alternative pattern positions before reducing cell size. If the pattern still cannot fit safely, choose a larger die or Border. Full-face depth targets are 0.14, 0.22 and 0.30 mm. The six original border patterns retain their original middle depth and leave at least 0.06 mm between settings. These are geometric differences. Their feel depends on the print.
+Crowded faces try alternative pattern positions before reducing cell size. When a pattern cannot fit safely, the 3D designer offers Border. Press **B** to keep editing without switching. For example, some Mahjong characters on a 16 mm Nested Steps die need more room. Scripted exports report the affected face without changing the design. Full-face depth targets are 0.14, 0.22 and 0.30 mm. The six original border patterns retain their original middle depth and leave at least 0.06 mm between settings. These are geometric differences. Their feel depends on the print.
 
 For a print test, compare the same marking with smooth and textured backgrounds. Check the one, five and six by touch, check the face nearest the print rail, and verify that each face rests steadily. Fine grooves may soften with a 0.4 mm nozzle. Physical readability and roll behavior still need testing.
 - **Number style** — Recessed pips, Paws, and other recessed motifs from the list below.
@@ -114,6 +114,8 @@ Choose a baseline die from a preset or build your own, then choose exactly one t
 - **Surprise one trait** — pick one of the available traits to explore.
 
 Candidate **A** is always the baseline. Every other candidate changes only the selected visible trait; all other traits remain fixed. The grammar excludes incompatible alternatives rather than silently changing another trait. The interactive menu and Surprise only offer traits that have at least one compatible alternative for the baseline. Scripted requests for unavailable traits fail before generating files.
+
+A failed candidate leaves any previously completed batch in place. A successful rebuild replaces the batch for that design and comparison.
 
 A batch looks like:
 

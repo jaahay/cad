@@ -12,6 +12,7 @@ from tactile_dice.assessment import screen_die, design_notes
 from tactile_dice.blueprints.d6 import variations
 from tactile_dice.blueprints.d6.body import public_body_specs, resolve_body_spec, validate_body_spec
 from tactile_dice.blueprints.d6.design import DesignSpec
+from tactile_dice.blueprints.d6.texture import TextureFitError
 
 
 def selection_options(module, spec):
@@ -240,6 +241,20 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
 
     plain = DesignSpec(**module.resolve_design("d6", {"base": "balanced"}))
 
+    def preview_choice(candidate, reference, *, reset):
+        try:
+            display(candidate, reference, reset=reset)
+        except TextureFitError as error:
+            print(error)
+            answer = choose("Texture coverage", (("border", "Use border", "Keep the markings"),),
+                            allow_back=True)
+            if answer in (None, back):
+                return answer
+            body = replace(resolve_body_spec(candidate.body), coverage="border")
+            candidate = replace(candidate, body=body.slug)
+            display(candidate, reference, reset=reset)
+        return candidate
+
     def guided(reference):
         draft = plain
         previous = []
@@ -253,10 +268,16 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 if not previous:
                     return back
                 result = previous.pop()
+                if result != draft:
+                    display(result, reference, reset=result.size != draft.size)
             else:
+                if result != draft:
+                    result = preview_choice(result, reference, reset=result.size != draft.size)
+                    if result is None:
+                        return None
+                    if result == back:
+                        continue
                 previous.append(draft)
-            if result != draft:
-                display(result, reference, reset=result.size != draft.size)
             draft = result
         return draft
 
@@ -289,10 +310,14 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                         current = None
                         continue
                 else:
-                    current = history.designs[int(selection)]
-                    display(current, pinned, reset=True)
+                    current = preview_choice(history.designs[int(selection)], pinned, reset=True)
             else:
-                display(current, pinned, reset=True)
+                current = preview_choice(current, pinned, reset=True)
+            if current is None:
+                return
+            if current == back:
+                current = None
+                continue
             history.visit(current)
             break
         except (EOFError, KeyboardInterrupt):
@@ -384,7 +409,12 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             if action != "new":
                 if (candidate, reference) == (current, pinned):
                     continue
-                display(candidate, reference, reset=(candidate.size != current.size or reference != pinned))
+                candidate = preview_choice(candidate, reference,
+                                           reset=candidate.size != current.size or reference != pinned)
+                if candidate is None:
+                    return
+                if candidate == back:
+                    continue
             history.visit(candidate)
         except (EOFError, KeyboardInterrupt):
             return

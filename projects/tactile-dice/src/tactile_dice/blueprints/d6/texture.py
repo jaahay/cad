@@ -202,6 +202,10 @@ def _clearance(plane, scale, markings):
     return clear
 
 
+class TextureFitError(ValueError):
+    """The selected marks leave no printable space for the requested pattern."""
+
+
 def full_face_tools(spec, scale, face, markings):
     """Keep contact land, corner features and the nested step wall intact.
 
@@ -220,8 +224,11 @@ def full_face_tools(spec, scale, face, markings):
         pattern = _grooves
     tools = list(pattern(spec.texture, extent, DEPTH[spec.strength], clear))
     if not tools:
-        raise ValueError(f"No safe room for {spec.texture} on the {FACE_VALUES[face]} face. "
-                         "Choose Border coverage or a larger die.")
+        name = spec.texture.replace("-", " ")
+        raise TextureFitError(
+            f"No safe room for {name} on the {FACE_VALUES[face]} face. "
+            "Choose Border coverage or a larger die."
+        )
     group = cq.Compound.makeCompound(tools)
     if scale != 1:
         group = group.scale(1 / scale)

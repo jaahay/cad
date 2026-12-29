@@ -306,3 +306,29 @@ def test_handoff_and_raw_export_screen_the_built_solid(monkeypatch, tmp_path, ca
     assert refreshed == output
     assert not json.loads((refreshed / "quality.json").read_text())["offset_review_suggested"]
     assert build.call_count == 3
+
+
+def test_failed_rebuild_keeps_complete_batch(monkeypatch, tmp_path):
+    from tactile_dice import project
+
+    monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
+    def batch():
+        return cli.create_prototype_batch(project, "facet", "pips", "standard", "size",
+                                          size="16", announce=False)
+
+    def write(module, api, output, *args):
+        (output / "batch.json").write_text("original")
+        return []
+
+    monkeypatch.setattr(cli, "_write_candidates", write)
+    saved = batch()
+
+    def fail(module, api, output, *args):
+        (output / "batch.json").write_text("partial")
+        raise ValueError("No safe room")
+
+    monkeypatch.setattr(cli, "_write_candidates", fail)
+    with pytest.raises(ValueError, match="No safe room"):
+        batch()
+    assert (saved / "batch.json").read_text() == "original"
+    assert list(saved.parent.iterdir()) == [saved]

@@ -100,3 +100,16 @@ def test_border_strength_separation_at_compact_size(monkeypatch, texture):
     depths = [-surfaces.apply_texture(None, texture, 0, scale, level).BoundingBox().zmin * scale
               for level in ("subtle", "distinct", "pronounced")]
     assert all(b - a >= .06 - 1e-6 for a, b in zip(depths, depths[1:]))
+
+
+def test_crowded_mahjong_character_reports_specific_fit_failure():
+    from tactile_dice.blueprints.d6.body import count_surface_plane
+    from tactile_dice.blueprints.d6.face_marks import cutters
+    from tactile_dice.blueprints.d6.texture import TextureFitError
+
+    body = BodySpec(face="nested", texture="woven")
+    tools = cutters("mahjong-characters", 4, "-X",
+                    lambda face, x, y: count_surface_plane(body, face, x, y),
+                    4.30, .975, 2/3)
+    with pytest.raises(TextureFitError, match="4 face"):
+        full_face_tools(body, 2/3, "-X", tools)
