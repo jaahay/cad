@@ -39,6 +39,8 @@ BODY_OPTIONS = {
     "nested-steps": ("Nested Steps", "Layered tactile faces."),
 }
 
+PREVIEW_FACES_ONLY = True
+
 MARK_OPTIONS = {
     "pips": ("Recessed pips", "Classic dice."),
     **MOTIF_OPTIONS,

@@ -22,6 +22,9 @@ Use B to return to project selection or Q to quit.
 on port 3939. Stop any Preview Blueprint Changes watcher first so it won't replace your view.
 Run **Tasks → Run Task → CAD: Open Designer**, select Tactile Dice and Design in 3D, or run `uv run cad design tactile-dice`.
 
+- The number style menu uses the same numbers across pages and designs. Enter any
+  style number directly, use **N** or **P** to browse, or type `/whale` to search.
+  A search filters the list without changing the available numbers.
 - Change any characteristic directly; **Surprise me** inside its menu randomizes that
   characteristic. Top-level **Surprise me** generates a fresh compatible design.
 - **New design** guides you through a Balanced die one setting at a time. Use **B** to

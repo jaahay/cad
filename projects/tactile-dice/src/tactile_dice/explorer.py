@@ -8,8 +8,6 @@ from dataclasses import replace
 from cad_workspace.viewer import deliver_scene
 from pathlib import Path
 
-import cadquery as cq
-
 from tactile_dice.assessment import screen_die, design_notes
 from tactile_dice.blueprints.d6 import variations
 from tactile_dice.blueprints.d6.body import public_body_specs, resolve_body_spec, validate_body_spec
@@ -164,30 +162,28 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         screen["quality_notes"].extend(design_notes(spec))
         return die, groups, screen
 
-    def assembly(spec, label, offset):
-        die, groups, screen = shape(spec)
-        model = cq.Assembly(name=label)
-        for name, group, color in groups:
-            model.add(group.translate((offset, 0, 0)), name=name, color=cq.Color(*(int(color[i:i+2], 16)/255 for i in (1, 3, 5))))
-        return model, screen
-
     def display(spec, pinned, *, reset):
-        names, objects, notes = [], [], {}
+        names, objects, colors, notes = [], [], [], {}
         gap = (float(spec.size) + float(pinned.size)) / 4 + 2 if pinned else 0
         for design, label, offset in (
             ((pinned, "Reference", -gap), (spec, "Current", gap))
             if pinned else ((spec, "Current", 0),)
         ):
-            obj, screen = assembly(design, label, offset)
-            objects.append(obj)
-            names.append(label)
+            # Set face-only rendering on each group directly. Nested assembly
+            # children can otherwise inherit the viewer's edge display.
+            _, groups, screen = shape(design)
+            for name, group, color in groups:
+                objects.append(group.translate((offset, 0, 0)))
+                names.append(f"{label} {name}")
+                colors.append(color)
             for note in screen["quality_notes"]:
                 notes.setdefault(note, []).append(label)
         with warnings.catch_warnings():
             # Same-sized edits deliberately preserve the user's angle and zoom.
             warnings.filterwarnings("ignore", message=r"^reset_camera is set to KEEP\.",
                                     category=UserWarning)
-            deliver_scene(show, status, objects, names=names, modes=[Render.FACES] * len(objects),
+            deliver_scene(show, status, objects, names=names, colors=colors,
+                          modes=[Render.FACES] * len(objects),
                           axes=False, axes0=False, grid=False, metalness=0.0, roughness=0.65,
                           reset_camera=Camera.RESET if reset else Camera.KEEP, port=3939)
         print()
@@ -198,6 +194,8 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         if key in variations.BODY_TRAITS:
             edits = [(spec, ""), *compatible_edits(module, spec, key)]
             edits.sort(key=lambda item: bool(item[1]))
+        elif key == "numbers":
+            edits = [(replace(spec, number_style=style), "") for style in module.MARK_OPTIONS]
         else:
             edits = [(item, "") for item in variations.variation_specs(spec, key)]
             if key == "size":

@@ -134,11 +134,14 @@ def test_preview_and_export_share_resolved_design(tmp_path):
 
     spec = discover_projects()["tactile-dice"]
     cube = cq.Workplane("XY").box(16, 16, 16).val()
-    with patch.dict(sys.modules, {"ocp_vscode": SimpleNamespace(show=Mock(), send_command=Mock(side_effect=[{"model_seq": 0}, {"model_seq": 1}]))}), \
+    viewer = SimpleNamespace(show=Mock(), Render=SimpleNamespace(FACES="faces"),
+                             send_command=Mock(side_effect=[{"model_seq": 0}, {"model_seq": 1}]))
+    with patch.dict(sys.modules, {"ocp_vscode": viewer}), \
          patch.object(project, "build", return_value={"die": cube}) as build, \
          patch.object(export_project, "repo_root", return_value=tmp_path), \
          patch.object(export_project, "export_parts", side_effect=lambda parts, path: path.mkdir(parents=True, exist_ok=True)):
         preview.preview(spec, "d6", 3939, {"body": "facet"})
+        assert viewer.show.call_args.kwargs["modes"] == ["faces"]
         output = export_project.export_blueprint(spec, "d6", {"base": "faceted"})
         assert build.call_args_list[0] == build.call_args_list[1]
         metadata = json.loads((output / "design.json").read_text())

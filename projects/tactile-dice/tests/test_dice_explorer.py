@@ -52,6 +52,9 @@ def test_explicit_comparison_and_non_destructive_history(monkeypatch, tmp_path):
     assert len(show.call_args_list[0].args) == 1
     assert len(show.call_args_list[1].args) == 2
     assert len(show.call_args.args) == 1
+    assert show.call_args_list[1].kwargs["names"] == ["Reference Body", "Current Body"]
+    assert show.call_args_list[1].kwargs["colors"] == ["#E8E1D3", "#E8E1D3"]
+    assert show.call_args_list[1].kwargs["modes"] == [Render.FACES, Render.FACES]
     assert show.call_args.kwargs["modes"] == [Render.FACES]
     assert show.call_args.kwargs["reset_camera"] == Camera.RESET
     handoff.assert_called_once_with(project, history.designs[2].body, "paws",
@@ -253,3 +256,18 @@ def test_viewer_confirmation_waits_for_model_update(monkeypatch):
     show = Mock()
     deliver_scene(show, lambda: next(statuses), ())
     show.assert_called_once()
+
+
+def test_catalog_number_can_be_entered_from_any_page(monkeypatch):
+    from tactile_dice.application import choose
+    options = tuple(project.mark_options())
+    monkeypatch.setattr("builtins.input", lambda _: "24")
+    assert choose("Number style", options, allow_back=True) == options[23][0]
+
+
+def test_style_numbers_stay_fixed_after_selection(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    _, handoff = session(monkeypatch, path, [
+        "finish", "numbers", "1", "numbers", "0", "export", None,
+    ], Mock())
+    assert handoff.call_args.args[2] == "pips"

@@ -158,7 +158,7 @@ def choose(
             redraw = False
 
         prompt = (
-            f"Choose a number or shortcut (/search, N/P for pages, {commands}): "
+            f"Choose any number 1-{len(options)} (/search, N/P for pages, {commands}): "
             if paged else f"Choose 1-{len(options)} or a displayed shortcut ({commands}): "
         )
         raw = input(prompt).strip().lower()
@@ -187,9 +187,8 @@ def choose(
             return shortcuts[raw]
         if raw.isdecimal():
             index = int(raw)
-            for number, option in visible:
-                if number == index:
-                    return option[0]
+            if 1 <= index <= len(options):
+                return options[index - 1][0]
         print("That choice was not recognized.")
 
 
