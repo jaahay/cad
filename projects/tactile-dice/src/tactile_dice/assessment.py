@@ -123,9 +123,25 @@ def quality_notes(report):
 
 def design_notes(spec):
     """Known size-related considerations separate from geometric balance."""
-    if spec.size != "16":
-        return []
+    from .blueprints.d6.body import resolve_body_spec
+    from .blueprints.d6.design import intensity_depth
+    from .blueprints.d6.size_trial import PROFILES
+    from .blueprints.d6.texture import DEPTH
+
     notes = []
+    body = resolve_body_spec(spec.body)
+    if body.texture != "plain":
+        marking = (PROFILES[spec.size].standard_depth * intensity_depth(spec.intensity)
+                   / intensity_depth("standard"))
+        if body.coverage == "full" and DEPTH[body.strength] * 2 >= marking:
+            notes.append("Texture depth reaches at least half the marking depth. "
+                         "Try lighter texture or deeper markings if the count is hard to feel.")
+        if spec.size == "16" and (body.strength == "subtle" or
+                                  body.texture in {"satin", "linen", "grain", "stippled"}):
+            notes.append("Fine texture may soften at 16 mm. Check the sliced layers "
+                         "near the 1–2 edge before printing a batch.")
+    if spec.size != "16":
+        return notes
     if spec.number_style == "mahjong-bamboo":
         notes.append("Compact bamboo stalks omit fine joints at 16 mm.")
     if spec.number_style != "pips":

@@ -58,13 +58,23 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 - **Texture coverage** — Full face fills the usable flat area and leaves space around the number markings. Border adds four narrow decorative bands. Previously saved bands keep their original appearance.
 - **Texture strength** — Subtle, Distinct or Pronounced. This changes surface depth independently of number intensity.
 
-New designs start untextured. In Design in 3D, pick size and shape first, then markings and intensity. Choose a texture to reveal coverage and strength. Textures start at Full face and Distinct. They fit Natural faces and Nested Steps on Balanced or Faceted bodies with natural, scalloped or ribbed edges. On Nested Steps the full pattern stays inside the inner panel.
+New designs start untextured. In Design in 3D, pick size and shape first, then markings and intensity. Choose a texture to reveal coverage and strength. Textures start at Full face and Distinct. Both coverage options work on all seven bases with natural edges. Where available, scallops and ribs also work. Channels and other face frames need the same space. Nested Steps remain available on Balanced and Faceted. On Nested Steps the full pattern stays inside the inner panel.
 
 The designer leaves a smooth outer land and omits pattern elements near markings. On a small, crowded face this can leave just a few elements. Try a larger size for more detail. These are engraved interpretations of materials. Full-face Wood grain bends around an off-center whorl. Woven leaves broad ribbons between paired grooves, while Linen uses finer thread pairs. Pebbled leather leaves rounded islands at the original surface. Knurled crosses diagonal channels to form raised diamonds. Narrow borders use simplified motifs.
 
 Crowded faces try alternative pattern positions before reducing cell size. When a pattern cannot fit safely, the 3D designer offers Border. Press **B** to keep editing without switching. For example, some Mahjong characters on a 16 mm Nested Steps die need more room. Scripted exports report the affected face without changing the design. Full-face depth targets are 0.14, 0.22 and 0.30 mm. The six original border patterns retain their original middle depth and leave at least 0.06 mm between settings. These are geometric differences. Their feel depends on the print.
 
-For a print test, compare the same marking with smooth and textured backgrounds. Check the one, five and six by touch, check the face nearest the print rail, and verify that each face rests steadily. Fine grooves may soften with a 0.4 mm nozzle. Physical readability and roll behavior still need testing.
+Pillow and Pebble have domed faces. Barrel curves in one direction per face. Mochi and Spherocube have flat centers and rounded shoulders. The engraving follows these surfaces while leaving the transitions between faces smooth. On domed faces the pattern also leaves space at the center for contact with the table. Number markings can still occupy that center.
+
+For a first sample, try `uv run cad design tactile-dice --base pillow --texture wood-grain --numbers leaves --size 16`. Use **Set reference** and change the texture to Untextured to compare.
+
+**Physical sample check**
+
+1. Print the smooth and textured versions with the same material, layer height and supplied 1–2 edge orientation. Inspect the slicer preview for missing grooves near the rail. Check the shoulder after removing it.
+2. Without looking, distinguish the one, five and six by touch. Record mistaken counts separately from difficulty feeling the background. Compare the five and six under side lighting as well.
+3. Set each face down in turn. Record rocking, persistent edge or corner rests and damage at the rail. The CAD tilt screen does not establish roll fairness.
+4. If the pattern overwhelms the marks, compare strengths with `uv run cad batch tactile-dice --base pillow --numbers leaves --texture wood-grain --size 16 --vary strength`. If detail disappears, try 20 mm. Record the size, texture, depth setting, material, nozzle and layer height with the observations.
+
 - **Number style** — Recessed pips, Paws, and other recessed motifs from the list below.
 - **Size** — 16, 20 or 24 mm.
 - **Tactile intensity** — Gentle, Standard, or Bold.

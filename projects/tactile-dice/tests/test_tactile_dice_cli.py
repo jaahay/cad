@@ -127,11 +127,12 @@ def test_unavailable_scripted_batch_fails_before_geometry():
 
 def test_custom_batch_interactive_menu_filters_available_traits():
     # Create prototype batch -> custom -> Mochi + plain traits -> pips -> standard -> quit.
-    result = run_cli(input_text="1\n3\n2\n2\n1\n1\n1\n1\n2\n1\nq\n")
+    result = run_cli(input_text="1\n3\n2\n2\n1\n1\n1\n1\n1\n2\n1\nq\n")
     assert result.returncode == 0, result.stderr
     menu = result.stdout.split("What should change?:", 1)[1]
     assert "Base character" in menu
     assert "Edge treatment" in menu
+    assert "Surface texture" in menu
     assert "Corner treatment" not in menu
     assert "Face treatment" not in menu
     assert "Surprise one trait" in menu

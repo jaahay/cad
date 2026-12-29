@@ -4,11 +4,11 @@ from collections.abc import Callable
 
 import cadquery as cq
 
-from .texture import full_face_tools
+from .texture import DEPTH, full_face_tools
 from .body import BodySpec, count_surface_plane
 from .design import intensity_depth
 from .size_trial import PROFILES
-from .geometry import face_plane, motif_cutter, pip_cutter, pip_radius
+from .geometry import surface_profile, face_plane, motif_cutter, pip_cutter, pip_radius
 from .motifs import MOTIF_STYLES
 from .face_marks import FACE_MARK_OPTIONS, cutters
 from .parameters import FACE_VALUES, OPPOSITE_FACES, PIP_OFFSET, PIP_OPENING_DIAMETER, PIPS
@@ -64,8 +64,11 @@ def _cut_counts(
             layouts[face].append(cutter)
     if spec.texture != "plain" and spec.coverage == "full":
         # Cut background first. Only the subsequent count cuts get preview ink.
+        surface = surface_profile(spec.base, scale)
+        core = (surface.solid(DEPTH[spec.strength] / scale)
+                if surface and spec.texture != "hammered" else None)
         for face, markings in layouts.items():
-            body = body.cut(full_face_tools(spec, scale, face, markings))
+            body = body.cut(full_face_tools(spec, scale, face, markings, core=core))
     for markings in layouts.values():
         for tool in markings:
             body = cut(body, tool)
@@ -88,7 +91,7 @@ def finish_die(
     opening = profile.opening / scale if trial else PIP_OPENING_DIAMETER
     # Bound spline overshoot and leave a nozzle width both between counts
     # and inside the 6.75 mm half-panel in the construction frame.
-    if scale < 1 and (spec.face != "plain" or spec.texture != "plain"
+    if scale < 1 and (spec.face != "plain" or (spec.texture != "plain" and spec.base in {"balanced", "faceted"})
                       or spec.edge in {"channels", "wide-channels", "soft-ridges"}):
         pitch, opening = 4.30, 3.68
     limit = (pitch - 0.4 / scale) / 2 if scale < 1 else None

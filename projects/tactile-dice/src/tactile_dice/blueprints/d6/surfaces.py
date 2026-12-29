@@ -4,7 +4,7 @@ import cadquery as cq
 
 from .geometry import FACES, face_plane
 from .parameters import HALF
-from .texture import DEPTH
+from .texture import DEPTH, cup_on_surface
 
 
 def cut_faces(body, cutter):
@@ -131,7 +131,34 @@ def _border_cells(texture, scale, strength):
     return cells
 
 
-def apply_texture(body, texture, inset, scale=1.0, strength="distinct"):
+def _curved_border(body, surface, texture, row, depth):
+    # Keep the strip outside the count field. Reuse each planar footprint,
+    # changing only the floor so each groove follows its local surface.
+    # The outermost 16 mm Mochi pip ends at 6.89 in the construction
+    # frame. Even a 1.54-wide flute leaves over 0.4 physical mm clear.
+    center = 8.4
+    if texture == "hammered":
+        cups = []
+        for face in FACES:
+            for x in (-5.4, -3.6, -1.8, 0, 1.8, 3.6, 5.4):
+                for u, v in ((x, center), (x, -center), (center, x), (-center, x)):
+                    cups.append(cup_on_surface(surface, face, u, v, .62, depth))
+        return body.cut(*cups)
+    posts = []
+    for tool in row:
+        floor = min(tool.Faces(), key=lambda f: f.Center().z)
+        post = cq.Solid.extrudeLinear(floor.outerWire(), floor.innerWires(), (0, 0, 3.5))
+        posts.append(post.translate((0, center, -3 - floor.Center().z)))
+    strip = cq.Compound.makeCompound(posts)
+    frame = cq.Compound.makeCompound([strip.rotate((0, 0, 0), (0, 0, 1), angle)
+                                       for angle in range(0, 360, 90)])
+    core = surface.solid(depth)
+    for face in FACES:
+        body = body.cut(frame.moved(face_plane(face, 0, 0, HALF).location).cut(core))
+    return body
+
+
+def apply_texture(body, texture, inset, scale=1.0, strength="distinct", *, surface=None):
     # Repeat the same band on all four sides, clear of both the 6.75 mm
     # inner panel boundary and the outer land that supports a face-down die.
     center = 7.75
@@ -143,7 +170,7 @@ def apply_texture(body, texture, inset, scale=1.0, strength="distinct"):
         row = _terrace_strip(texture) if inset and scale < 1 else _strip(texture, scale)
         # Keep existing borders at their original depth. Change only the
         # recess depth, keeping the same lateral registration on every face.
-        if strength != "distinct":
+        if surface is None and strength != "distinct":
             # Keep at least 0.06 mm between settings when a historical band
             # already approaches or exceeds the usual physical depth target.
             original = -row[0].BoundingBox().zmin * scale
@@ -152,6 +179,8 @@ def apply_texture(body, texture, inset, scale=1.0, strength="distinct"):
             row = [tool.translate((0, 0, (original-target)/scale)) for tool in row]
     else:
         row = _border_cells(texture, scale, strength)
+    if surface:
+        return _curved_border(body, surface, texture, row, DEPTH[strength] / scale)
     strip = cq.Compound.makeCompound(row).translate((0, center, -inset))
     cutter = cq.Compound.makeCompound([
         strip.rotate((0, 0, 0), (0, 0, 1), angle) for angle in range(0, 360, 90)

@@ -1,5 +1,6 @@
 """Geometric primitives for the tactile d6."""
 
+from dataclasses import dataclass
 from functools import lru_cache
 from math import sqrt
 
@@ -116,7 +117,8 @@ def face_plane(
     )
 
 
-def crowned_cube(edge_radius: float, crown_radius: float, *, cylindrical: bool = False) -> cq.Shape:
+def crowned_cube(edge_radius: float, crown_radius: float, *,
+                 cylindrical: bool = False, inset: float = 0) -> cq.Shape:
     """Round edges, then give each nominal face a shallow convex crown.
 
     Spherical crowns curve in both face directions. Cylindrical ones curve
@@ -124,19 +126,77 @@ def crowned_cube(edge_radius: float, crown_radius: float, *, cylindrical: bool =
     six faces. The crown is tangent at the nominal face center, keeping the
     24 mm body envelope and conventional pip locations.
     """
-    body = rounded_cube(edge_radius)
+    # A concentric inner surface limits texture depth even across the fillet.
+    body = rounded_cube(edge_radius - inset, size=SIZE - 2*inset)
     for face in FACES:
         center = face_point(face, 0.0, 0.0, HALF - crown_radius)
         if cylindrical:
             axis = CROWN_CYLINDER_AXES[face[-1]]
             origin = tuple(c - a * (HALF + 1.0) for c, a in zip(center, axis))
             crown = cq.Solid.makeCylinder(
-                crown_radius, SIZE + 2.0, cq.Vector(*origin), cq.Vector(*axis),
+                crown_radius - inset, SIZE + 2.0, cq.Vector(*origin), cq.Vector(*axis),
             )
         else:
-            crown = wp_solid(cq.Workplane("XY").sphere(crown_radius).translate(center))
+            crown = wp_solid(cq.Workplane("XY").sphere(crown_radius - inset).translate(center))
         body = body.intersect(crown)
     return body
+
+
+# Share crown geometry between body construction and count-center placement.
+CROWN_PROFILES = {
+    "pillow": (4.2, 100.0, False),
+    "pebble": (6.6, 88.0, False),
+    "barrel": (2.8, 65.0, True),
+}
+
+
+@dataclass(frozen=True)
+class FaceProfile:
+    """Unscaled, shared surface and parallel engraving limit for all six faces."""
+
+    fillet: float
+    radius: float | None = None
+    cylindrical: bool = False
+
+    def solid(self, inset=0):
+        if self.radius is None:
+            return rounded_cube(self.fillet - inset, size=SIZE - 2*inset)
+        return crowned_cube(self.fillet, self.radius, cylindrical=self.cylindrical, inset=inset)
+
+    def sample(self, face, u, v):
+        """Height and outward normal of the lower of the crown and rounded box."""
+        land = HALF - self.fillet
+        du = u - max(-land, min(land, u))
+        dv = v - max(-land, min(land, v))
+        height = sqrt(self.fillet**2 - du**2 - dv**2)
+        z = land + height
+        normal = cq.Vector(*face_point(face, du, dv, height))
+        if self.radius is not None:
+            radial = cq.Vector(*face_point(face, u, v, 0))
+            if self.cylindrical:
+                axis = cq.Vector(*CROWN_CYLINDER_AXES[face[-1]])
+                radial = radial - axis.multiply(radial.dot(axis))
+            axial = sqrt(self.radius**2 - radial.dot(radial))
+            crown = HALF - self.radius + axial
+            if crown < z:
+                return crown, radial + cq.Vector(*face_normal(face)).multiply(axial)
+        return z, normal
+
+    def plane(self, face, u, v):
+        height, normal = self.sample(face, u, v)
+        return face_plane(face, u, v, height, normal)
+
+
+def surface_profile(base, scale):
+    if base == "mochi":
+        from .size_trial import PROFILES
+        profile = next(p for p in PROFILES.values() if p.scale == scale)
+        return FaceProfile(profile.mochi_fillet / scale)
+    if base == "spherocube":
+        return FaceProfile(5.8)
+    if base in CROWN_PROFILES:
+        return FaceProfile(*CROWN_PROFILES[base])
+    return None
 
 
 def ring_cutter(axis: str, pos: float, width: float, depth: float) -> cq.Shape:

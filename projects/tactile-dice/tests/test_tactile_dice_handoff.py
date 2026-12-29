@@ -109,7 +109,7 @@ def test_intensity_variations_preserve_body_and_marks(intensity):
 
 def test_availability_preserves_other_traits_and_uses_all_safe_alternatives():
     mochi = BASELINE.spec
-    assert available_traits(mochi) == ("base", "edge", "numbers", "intensity", "size")
+    assert available_traits(mochi) == ("base", "edge", "texture", "numbers", "intensity", "size")
     assert len(variation_specs(mochi, "base")) == 7
     assert len(variation_specs(mochi, "edge")) == 6
 
