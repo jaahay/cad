@@ -5,19 +5,22 @@ from __future__ import annotations
 from dataclasses import replace
 import random
 
-from .body import public_body_specs, resolve_body_spec
+from .body import COVERAGE_OPTIONS, STRENGTH_OPTIONS, public_body_specs, resolve_body_spec
 from .design import DesignSpec, INTENSITY_DEPTHS, PROFILES
 from .die import MARK_STYLES
 
 
 BODY_TRAITS = ("base", "edge", "corner", "face", "texture")
-TRAITS = (*BODY_TRAITS, "numbers", "intensity", "size")
+FINISH_OPTIONS = {"coverage": COVERAGE_OPTIONS, "strength": STRENGTH_OPTIONS}
+TRAITS = (*BODY_TRAITS, *FINISH_OPTIONS, "numbers", "intensity", "size")
 TRAIT_LABELS = {
     "base": "Base character",
     "edge": "Edge treatment",
     "corner": "Corner treatment",
     "face": "Face treatment",
     "texture": "Surface texture",
+    "coverage": "Texture coverage",
+    "strength": "Texture strength",
     "size": "Size",
     "numbers": "Number style",
     "intensity": "Tactile intensity",
@@ -31,9 +34,14 @@ def _variants(baseline: DesignSpec, trait: str) -> tuple[DesignSpec, ...]:
     if baseline.intensity not in INTENSITY_DEPTHS:
         raise ValueError(f"unknown baseline intensity: {baseline.intensity}")
 
+    if trait in FINISH_OPTIONS:
+        if body.texture == "plain":
+            return ()
+        return tuple(replace(baseline, body=replace(body, **{trait: value}).slug)
+                     for value in FINISH_OPTIONS[trait] if value != getattr(body, trait))
     if trait in BODY_TRAITS:
         return tuple(
-            replace(baseline, body=candidate.slug)
+            replace(baseline, body=candidate.with_finish_of(body).slug)
             for candidate in public_body_specs()
             if getattr(candidate, trait) != getattr(body, trait)
             and all(

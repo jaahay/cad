@@ -113,7 +113,7 @@ def test_cli_help_uses_trait_language_and_output_modes() -> None:
     assert "--size-trial" not in result.stdout
     assert "--handoff" in result.stdout
     batch_help = " ".join(run_cli("batch", "tactile-dice", "--help").stdout.split())
-    assert "--vary {base,edge,corner,face,texture,numbers,size,intensity,surprise}" in batch_help
+    assert "--vary {base,edge,corner,face,texture,coverage,strength,numbers,size,intensity,surprise}" in batch_help
     assert "one trait" in batch_help
     assert "one axis" not in normalized_help
 
@@ -171,6 +171,9 @@ def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_pat
     assert variant["quality_notes"] == ["Check rests."]
     assert "CAD check: Check rests." in capsys.readouterr().out
     for candidate in (baseline, variant):
+        assert candidate["handoff_dir"] == f"candidates/{candidate['label']}"
+        assert candidate["plate_stl"] == f"plate/{candidate['label']}.stl"
+        assert (manifest.parent / candidate["handoff_dir"] / "manifest.json").is_file()
         plate = manifest.parent / candidate["plate_stl"]
         assert plate.read_bytes() == candidate["design"]["body"].encode()
 
@@ -204,6 +207,12 @@ def test_all_public_body_compositions_are_reachable_in_cli(monkeypatch):
               "Choose a surface texture")
     for body in expected:
         def choose(title, options, **kwargs):
+            if title == "Choose texture coverage":
+                assert {row[0] for row in options} == {"border", "full"}
+                return body.coverage
+            if title == "Choose texture strength":
+                assert {row[0] for row in options} == {"subtle", "distinct", "pronounced"}
+                return body.strength
             index = titles.index(title)
             prefix = steps[:index]
             compatible = [item for item in expected
@@ -297,3 +306,29 @@ def test_handoff_and_raw_export_screen_the_built_solid(monkeypatch, tmp_path, ca
     assert refreshed == output
     assert not json.loads((refreshed / "quality.json").read_text())["offset_review_suggested"]
     assert build.call_count == 3
+
+
+def test_failed_rebuild_keeps_complete_batch(monkeypatch, tmp_path):
+    from tactile_dice import project
+
+    monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
+    def batch():
+        return cli.create_prototype_batch(project, "facet", "pips", "standard", "size",
+                                          size="16", announce=False)
+
+    def write(module, api, output, *args):
+        (output / "batch.json").write_text("original")
+        return []
+
+    monkeypatch.setattr(cli, "_write_candidates", write)
+    saved = batch()
+
+    def fail(module, api, output, *args):
+        (output / "batch.json").write_text("partial")
+        raise ValueError("No safe room")
+
+    monkeypatch.setattr(cli, "_write_candidates", fail)
+    with pytest.raises(ValueError, match="No safe room"):
+        batch()
+    assert (saved / "batch.json").read_text() == "original"
+    assert list(saved.parent.iterdir()) == [saved]

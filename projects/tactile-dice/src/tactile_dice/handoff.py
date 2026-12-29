@@ -112,13 +112,12 @@ def copy_plate_stl(
     source: Path,
     plate_dir: Path,
     label: str,
-    design: DesignRef,
 ) -> Path:
     if not source.is_file():
         raise FileNotFoundError(source)
 
     plate_dir.mkdir(parents=True, exist_ok=True)
-    target = plate_dir / f"{label}-{design.slug}.stl"
+    target = plate_dir / f"{label}.stl"
     shutil.copy2(source, target)
     return target
 

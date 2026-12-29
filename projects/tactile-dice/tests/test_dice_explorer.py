@@ -14,10 +14,12 @@ from tactile_dice.blueprints.d6.design import DesignSpec
 from tactile_dice.explorer import describe, explore, History, history_lock, deliver_scene
 
 
-def session(monkeypatch, path, actions, show, initial=None):
+def session(monkeypatch, path, actions, show, initial=None, *, check_preview=None):
     steps = iter(actions)
     handoff = Mock()
     def preview(spec):
+        if check_preview:
+            check_preview(spec)
         cube = cq.Workplane("XY").box(int(spec.size), int(spec.size), int(spec.size)).val()
         return cube, (("Body", cube, "#E8E1D3"),)
     build = Mock(side_effect=preview)
@@ -223,7 +225,7 @@ def test_guided_linked_edit_requires_confirmation(monkeypatch, tmp_path):
     path = tmp_path / "history.json"
     # Mochi is too round for pockets. Declining must leave the draft alone.
     show = Mock()
-    session(monkeypatch, path, ["1", "0", "1", "back", "1", "apply", "finish", None], show)
+    session(monkeypatch, path, ["0", "1", "0", "1", "back", "1", "apply", "finish", None], show)
     assert show.call_count == 3
     saved, = History(project, path).designs
     assert saved.as_dict() == project.resolve_design("d6", {"base": "balanced", "corner": "pockets"})
@@ -271,3 +273,34 @@ def test_style_numbers_stay_fixed_after_selection(monkeypatch, tmp_path):
         "finish", "numbers", "1", "numbers", "0", "export", None,
     ], Mock())
     assert handoff.call_args.args[2] == "pips"
+
+
+def test_guided_texture_settings_and_backtracking(monkeypatch, tmp_path):
+    from tactile_dice.blueprints.d6.body import resolve_body_spec
+    path = tmp_path / "history.json"
+    # Keep the first seven choices, try Satin, undo coverage, then choose a border.
+    session(monkeypatch, path, ["0"] * 7 + ["1", "0", "back", "1", "2", None], Mock())
+    saved, = History(project, path).designs
+    body = resolve_body_spec(saved.body)
+    assert (body.texture, body.coverage, body.strength) == ("satin", "border", "pronounced")
+
+
+def test_texture_fit_retry_preserves_draft_and_requires_consent(monkeypatch, tmp_path, capsys):
+    from tactile_dice.blueprints.d6.body import resolve_body_spec
+    from tactile_dice.blueprints.d6.texture import TextureFitError
+
+    def check_preview(spec):
+        body = resolve_body_spec(spec.body)
+        if body.texture == "woven" and body.coverage == "full":
+            raise TextureFitError("No safe room for woven on the 4 face.")
+
+    path = tmp_path / "history.json"
+    # Choose Paws, reject the border once, then accept it and finish.
+    actions = ["0"] * 5 + ["1", "0", "3", "back", "3", "border", "finish", None]
+    session(monkeypatch, path, actions, Mock(), check_preview=check_preview)
+    saved, = History(project, path).designs
+    assert saved.number_style == "paws"
+    assert resolve_body_spec(saved.body).coverage == "border"
+    output = capsys.readouterr().out
+    assert output.count("No safe room") == 2
+    assert "Check the viewer" not in output

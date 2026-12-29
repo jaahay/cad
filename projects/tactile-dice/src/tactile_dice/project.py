@@ -9,7 +9,7 @@ from .blueprints.d6.body import (
     CORNER_OPTIONS,
     EDGE_OPTIONS,
     FACE_OPTIONS,
-    TEXTURE_OPTIONS,
+    TEXTURE_OPTIONS, COVERAGE_OPTIONS, STRENGTH_OPTIONS,
     PRESET_SPECS,
     BodySpec,
     body_spec_label,
@@ -136,8 +136,10 @@ def make_custom_body_slug(
     corner: str = "plain",
     face: str = "plain",
     texture: str = "plain",
+    coverage: str = "full",
+    strength: str = "distinct",
 ) -> str:
-    return custom_body_slug(base, edge, corner, face, texture)
+    return custom_body_slug(base, edge, corner, face, texture, coverage, strength)
 
 
 def is_body_name(body_name: str) -> bool:
@@ -180,7 +182,9 @@ def build_body(body_name: str, size: str = DEFAULT_SIZE) -> cq.Shape:
 def resolve_design(blueprint: str, parameters: dict[str, str]) -> dict[str, str]:
     if blueprint != "d6":
         raise ValueError(f"Unknown tactile-dice blueprint: {blueprint}")
-    traits = {"base", "edge", "corner", "face", "texture"}
+    traits = {"base", "edge", "corner", "face", "texture", "coverage", "strength"}
+    if {"coverage", "strength"}.intersection(parameters) and parameters.get("texture", "plain") == "plain":
+        raise ValueError("Choose a texture before changing coverage or strength")
     unknown = parameters.keys() - traits - {"body", "number_style", "intensity", "size"}
     if unknown:
         raise ValueError(f"Unknown d6 parameters: {', '.join(sorted(unknown))}")
@@ -193,6 +197,8 @@ def resolve_design(blueprint: str, parameters: dict[str, str]) -> dict[str, str]
             parameters.get("corner", "plain"),
             parameters.get("face", "plain"),
             parameters.get("texture", "plain"),
+            parameters.get("coverage", "full"),
+            parameters.get("strength", "distinct"),
         )
     else:
         body = parameters.get("body", "mochi-soft")

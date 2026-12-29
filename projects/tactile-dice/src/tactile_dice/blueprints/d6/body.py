@@ -6,7 +6,7 @@ in the shared geometry primitives.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import product
 from math import sqrt
 from functools import cache, partial
@@ -56,14 +56,30 @@ CORNER_OPTIONS = {
     "pockets": ("Pockets", "Scooped corner shoulders with preserved crests."),
 }
 
+COVERAGE_OPTIONS = {
+    "full": ("Full face", "Across the face with smooth space around markings."),
+    "border": ("Border", "Four narrow bands around a smooth center."),
+}
+STRENGTH_OPTIONS = {
+    "subtle": ("Subtle", "Light surface detail."),
+    "distinct": ("Distinct", "Medium relief."),
+    "pronounced": ("Pronounced", "Deeper relief, still below the number markings."),
+}
+
 TEXTURE_OPTIONS = {
     "plain": ("Untextured", "Untextured surface."),
     "satin": ("Satin", "Fine linear engraving."),
     "ripples": ("Ripples", "Undulating grooves."),
-    "woven": ("Woven", "Alternating diagonal stitches."),
+    "woven": ("Woven", "Alternating broad ribbons."),
     "grain": ("Grain", "Staggered short impressions."),
     "fluted": ("Fluted", "Regular transverse flutes."),
     "hammered": ("Hammered", "Shallow rounded cups."),
+    "linen": ("Linen", "Fine paired threads."),
+    "wood-grain": ("Wood grain", "Flowing lines with uneven spacing."),
+    "pebbled-leather": ("Pebbled leather", "Irregular rounded pebbles."),
+    "honeycomb": ("Honeycomb", "Staggered hexagonal cells."),
+    "knurled": ("Knurled", "Diamond lattice."),
+    "stippled": ("Stippled", "Small evenly spaced dimples."),
 }
 
 FACE_OPTIONS = {
@@ -112,11 +128,24 @@ class BodySpec:
     corner: str = "plain"
     face: str = "plain"
     texture: str = "plain"
+    coverage: str = "full"
+    strength: str = "distinct"
+
+    def with_finish_of(self, original):
+        if self.texture == "plain":
+            return self
+        return replace(self, coverage=original.coverage, strength=original.strength)
 
     @property
     def slug(self) -> str:
         name = f"custom--{self.base}--{self.edge}--{self.corner}--{self.face}"
-        return name if self.texture == "plain" else f"{name}--{self.texture}"
+        if self.texture == "plain":
+            return name
+        textured = f"{name}--{self.texture}"
+        # Previously saved texture-only slugs describe a border.
+        if self.coverage == "border" and self.strength == "distinct":
+            return textured
+        return f"{textured}--{self.coverage}--{self.strength}"
 
     def as_dict(self) -> dict[str, str]:
         return {
@@ -125,6 +154,8 @@ class BodySpec:
             "corner": self.corner,
             "face": self.face,
             "texture": self.texture,
+            **({"coverage": self.coverage, "strength": self.strength}
+               if self.texture != "plain" else {}),
         }
 
 
@@ -145,6 +176,10 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
         raise ValueError(f"Unknown edge treatment: {spec.edge}")
     if spec.corner not in CORNER_OPTIONS:
         raise ValueError(f"Unknown corner treatment: {spec.corner}")
+    if spec.coverage not in COVERAGE_OPTIONS or spec.strength not in STRENGTH_OPTIONS:
+        raise ValueError("Unknown texture coverage or strength")
+    if spec.texture == "plain" and (spec.coverage != "full" or spec.strength != "distinct"):
+        raise ValueError("Choose a texture before changing coverage or strength")
     if spec.texture not in TEXTURE_OPTIONS:
         raise ValueError(f"Unknown texture: {spec.texture}")
     if spec.texture != "plain" and (
@@ -210,17 +245,19 @@ def custom_body_slug(
     corner: str = "plain",
     face: str = "plain",
     texture: str = "plain",
+    coverage: str = "full",
+    strength: str = "distinct",
 ) -> str:
-    spec = BodySpec(base, edge, corner, face, texture)
+    spec = BodySpec(base, edge, corner, face, texture, coverage, strength)
     validate_body_spec(spec, public=True)
     return spec.slug
 
 
 def parse_custom_body_slug(slug: str) -> BodySpec:
     parts = slug.split("--")
-    if len(parts) not in (5, 6) or parts[0] != "custom":
+    if len(parts) not in (5, 6, 8) or parts[0] != "custom":
         raise ValueError(f"Not a custom tactile-dice body slug: {slug}")
-    spec = BodySpec(*parts[1:])
+    spec = BodySpec(*parts[1:], coverage="border") if len(parts) == 6 else BodySpec(*parts[1:])
     validate_body_spec(spec, public=True)
     return spec
 
@@ -285,9 +322,9 @@ def build_body_spec(spec: BodySpec, profile=PROFILES["24"]) -> cq.Shape:
     elif spec.face != "plain":
         body = decorate_face(body, spec.face, profile.scale)
 
-    if spec.texture != "plain":
+    if spec.texture != "plain" and spec.coverage == "border":
         inset = NESTED_OUTER_DEPTH if spec.face == "nested" else 0.0
-        body = apply_texture(body, spec.texture, inset, profile.scale)
+        body = apply_texture(body, spec.texture, inset, profile.scale, spec.strength)
 
     if not body.isValid() or len(body.Solids()) != 1:
         raise ValueError(f"Body specification did not produce one valid solid: {spec}")
@@ -305,5 +342,6 @@ def body_spec_label(spec: BodySpec) -> str:
     if spec.face != "plain":
         labels.append(FACE_OPTIONS[spec.face][0])
     if spec.texture != "plain":
-        labels.append(TEXTURE_OPTIONS[spec.texture][0])
+        labels.extend((TEXTURE_OPTIONS[spec.texture][0], COVERAGE_OPTIONS[spec.coverage][0],
+                       STRENGTH_OPTIONS[spec.strength][0]))
     return " + ".join(labels)

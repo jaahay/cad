@@ -12,6 +12,7 @@ from tactile_dice.assessment import screen_die, design_notes
 from tactile_dice.blueprints.d6 import variations
 from tactile_dice.blueprints.d6.body import public_body_specs, resolve_body_spec, validate_body_spec
 from tactile_dice.blueprints.d6.design import DesignSpec
+from tactile_dice.blueprints.d6.texture import TextureFitError
 
 
 def selection_options(module, spec):
@@ -19,15 +20,18 @@ def selection_options(module, spec):
     return {
         trait: options[key]
         for trait, options, key in (
+            ("size", module.SIZE_OPTIONS, spec.size),
             ("base", module.BASE_OPTIONS, body.base),
             ("edge", module.EDGE_OPTIONS, body.edge),
             ("corner", module.CORNER_OPTIONS, body.corner),
             ("face", module.FACE_OPTIONS, body.face),
-            ("texture", module.TEXTURE_OPTIONS, body.texture),
-            ("size", module.SIZE_OPTIONS, spec.size),
             ("numbers", module.MARK_OPTIONS, spec.number_style),
             ("intensity", module.INTENSITY_OPTIONS, spec.intensity),
+            ("texture", module.TEXTURE_OPTIONS, body.texture),
+            ("coverage", module.COVERAGE_OPTIONS, body.coverage),
+            ("strength", module.STRENGTH_OPTIONS, body.strength),
         )
+        if body.texture != "plain" or trait not in variations.FINISH_OPTIONS
     }
 
 
@@ -52,7 +56,7 @@ def compatible_edits(module, spec, trait):
         if value not in best or len(changes) < len(best[value][1]):
             best[value] = (other, changes)
     for other, changes in best.values():
-        candidate = replace(spec, body=other.slug)
+        candidate = replace(spec, body=other.with_finish_of(body).slug)
         labels = describe(module, candidate)
         detail = ", ".join(f"{variations.TRAIT_LABELS[key]} → {labels[key]}" for key in changes)
         yield candidate, detail
@@ -237,12 +241,25 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
 
     plain = DesignSpec(**module.resolve_design("d6", {"base": "balanced"}))
 
+    def preview_choice(candidate, reference, *, reset):
+        try:
+            display(candidate, reference, reset=reset)
+        except TextureFitError as error:
+            print(error)
+            answer = choose("Texture coverage", (("border", "Use border", "Keep the markings"),),
+                            allow_back=True)
+            if answer in (None, back):
+                return answer
+            body = replace(resolve_body_spec(candidate.body), coverage="border")
+            candidate = replace(candidate, body=body.slug)
+            display(candidate, reference, reset=reset)
+        return candidate
+
     def guided(reference):
         draft = plain
-        steps = tuple(selection_options(module, draft))
         previous = []
         display(draft, reference, reset=True)
-        while len(previous) < len(steps):
+        while len(previous) < len(steps := tuple(selection_options(module, draft))):
             index = len(previous)
             result = pick(draft, steps[index], f"Step {index + 1} of {len(steps)} · ")
             if result is None or result == "finish":
@@ -251,10 +268,16 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 if not previous:
                     return back
                 result = previous.pop()
+                if result != draft:
+                    display(result, reference, reset=result.size != draft.size)
             else:
+                if result != draft:
+                    result = preview_choice(result, reference, reset=result.size != draft.size)
+                    if result is None:
+                        return None
+                    if result == back:
+                        continue
                 previous.append(draft)
-            if result != draft:
-                display(result, reference, reset=result.size != draft.size)
             draft = result
         return draft
 
@@ -287,10 +310,14 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                         current = None
                         continue
                 else:
-                    current = history.designs[int(selection)]
-                    display(current, pinned, reset=True)
+                    current = preview_choice(history.designs[int(selection)], pinned, reset=True)
             else:
-                display(current, pinned, reset=True)
+                current = preview_choice(current, pinned, reset=True)
+            if current is None:
+                return
+            if current == back:
+                current = None
+                continue
             history.visit(current)
             break
         except (EOFError, KeyboardInterrupt):
@@ -307,8 +334,9 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         print(f"Design {history.index + 1} of {len(history.designs)}")
         if pinned:
             rows = [("Characteristic", "Reference", "Current")]
-            for key, label in labels.items():
-                old = reference_labels[key]
+            for key in dict.fromkeys((*labels, *reference_labels)):
+                label = labels.get(key, "—")
+                old = reference_labels.get(key, "—")
                 rows.append((variations.TRAIT_LABELS[key], old, label + (" *" if old != label else "")))
             key_width = max(len(row[0]) for row in rows)
             ref_width = max(len(row[1]) for row in rows)
@@ -381,7 +409,12 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             if action != "new":
                 if (candidate, reference) == (current, pinned):
                     continue
-                display(candidate, reference, reset=(candidate.size != current.size or reference != pinned))
+                candidate = preview_choice(candidate, reference,
+                                           reset=candidate.size != current.size or reference != pinned)
+                if candidate is None:
+                    return
+                if candidate == back:
+                    continue
             history.visit(candidate)
         except (EOFError, KeyboardInterrupt):
             return

@@ -1,0 +1,235 @@
+"""Recessed face detail. Pattern coordinates and clearances are physical mm."""
+from math import asin, ceil, cos, degrees, exp, sin, sqrt
+
+import cadquery as cq
+from OCP.BRepAdaptor import BRepAdaptor_Surface
+
+from .geometry import face_plane
+from .parameters import HALF, NESTED_INNER_DEPTH, FACE_VALUES
+
+DEPTH = {"subtle": 0.14, "distinct": 0.22, "pronounced": 0.30}
+MARGIN = 0.42
+
+
+def _line_runs(kind, extent, clear, shift=0):
+    """Clip flowing grooves into printable runs. Leave a gap at each marking."""
+    pitch, width = {"satin": (1.05, .48), "fluted": (1.7, .88),
+                    "ripples": (1.55, .52), "wood-grain": (1.45, .49)}[kind]
+    bend = {"ripples": .33, "wood-grain": .34}.get(kind, 0)
+    n = int((extent - width / 2 - bend) / pitch)
+    span = extent - width / 2
+    steps = ceil(2 * span / .24)
+    for row in range(-n, n + 1):
+        run = []
+        for i in range(steps + 2):
+            x = -span + i * (2 * span / steps)
+            y = (row + shift) * pitch
+            if kind == "ripples":
+                y += bend * sin(1.25 * x)
+            elif kind == "wood-grain":
+                # Bend adjacent grain lines around an off-center whorl.
+                y += .17 * sin(.82 * x + row * .65) + .12 * cos(.48 * x - row * .46)
+                y += (.68 if row >= 1 else -.68) * exp(-((x-2.5)/1.8)**2 - ((row-.5)/2)**2)
+            # Every point between samples lies within another 0.14 mm.
+            if i <= steps and abs(y) + width/2 <= extent and clear(x, y, width / 2 + .14):
+                run.append((x, y))
+            else:
+                if len(run) >= 5:
+                    yield run, width, bend
+                run = []
+
+
+def _grooves(kind, extent, depth, clear):
+    runs = list(_line_runs(kind, extent, clear))
+    if len(runs) < 2:
+        runs = max((runs, list(_line_runs(kind, extent, clear, .5)),
+                    list(_line_runs(kind, extent, clear, -.5))), key=len)
+    for points, width, bend in runs:
+        x, y = points[0]
+        end = points[-1][0]
+        floor = cq.Workplane("XY", origin=(0, 0, -depth))
+        if bend:
+            low = [(a, b - width / 2) for a, b in points]
+            high = [(a, b + width / 2) for a, b in reversed(points)]
+            path = (floor.spline(low).lineTo(*high[0])
+                    .spline(high[1:], includeCurrent=True).close())
+        else:
+            path = floor.center((x + end) / 2, y).slot2D(end - x + width, width)
+        yield path.extrude(depth + .25).val()
+
+
+# Pitch and enclosing radius in mm. The radius includes the entire relief,
+# including the surrounding channel of a raised cell.
+CELLS = {
+    "woven": (2.58, 1.04), "grain": (1.52, .53), "hammered": (1.94, .72),
+    "linen": (2.12, .84), "pebbled-leather": (2.68, 1.08),
+    "honeycomb": (2.12, .82), "knurled": (2.48, 1.02), "stippled": (1.30, .32),
+}
+
+
+def _layout(kind, extent, clear):
+    """Try translated lattices on crowded faces before compacting the cell."""
+    pitch, radius = CELLS[kind]
+    stagger = kind in ("honeycomb", "pebbled-leather", "hammered", "knurled")
+    best = []
+    # Finally try the clear land at the axes, between four corner pips.
+    for factor, at_rim in ((1., False), (.86, False), (.86, True)):
+        r = radius * factor
+        step = max(extent - r if at_rim else pitch * factor, 2*r + .42)
+        dx = step * sqrt(3) / 2 if stagger and not at_rim else step
+        n = ceil(extent / dx)
+        for sx, sy in ((0, 0), (.5, 0), (0, .5), (.5, .5)):
+            cells = []
+            for j in range(-n, n + 1):
+                for i in range(-n, n + 1):
+                    x = dx * (i + sx)
+                    y = step * (j + sy + (.5 if stagger and i % 2 else 0))
+                    if max(abs(x), abs(y)) + r <= extent and clear(x, y, r):
+                        cells.append((x, y, i, j, r))
+            if len(cells) > len(best):
+                best = cells
+            if len(best) >= 4:
+                return best
+        if len(best) >= 2:
+            return best
+    return best
+
+
+def _knurl(kind, extent, depth, clear):
+    """Join diagonal runs at safe crossings, leaving raised diamonds between."""
+    width = .46
+    best = set()
+    for pitch in (1.38, 1.12):
+        delta = pitch / sqrt(2)
+        reach = (pitch + width) / 2
+        n = int((extent - reach) / delta)
+        for parity in (0, 1):
+            nodes = {(i, j) for i in range(-n, n+1) for j in range(-n, n+1)
+                     if (i+j) % 2 == parity and clear(i*delta, j*delta, reach)}
+            if len(nodes) > len(best):
+                best = nodes
+        if best:
+            break
+    if not best:
+        yield from _tiles(kind, extent, depth, clear)
+        return
+    # Every point in a stroke is within reach of its nearest crossing.
+    # Form two sets of parallel strokes, then intersect them only once.
+    strokes = []
+    for sign in (-1, 1):
+        for i, j in sorted(best):
+            if (i-1, j-sign) in best:
+                continue
+            count = 1
+            while (i+count, j+sign*count) in best:
+                count += 1
+            mid = (count-1)/2
+            plane = cq.Workplane("XY", origin=((i+mid)*delta, (j+sign*mid)*delta, -depth))
+            strokes.append(plane.slot2D(count*pitch + width, width, sign*45)
+                           .extrude(depth + .25).val())
+    yield strokes[0].fuse(*strokes[1:]).clean()
+
+
+def _tiles(kind, extent, depth, clear):
+    for x, y, i, j, radius in _layout(kind, extent, clear):
+        phase = 7*i + 13*j
+        wp = cq.Workplane("XY", origin=(x, y, -depth))
+        if kind == "hammered":
+            r = radius * (.91 + .09 * sin(phase))
+            sphere = (r*r + depth*depth) / (2*depth)
+            height = sphere - depth
+            yield cq.Solid.makeSphere(sphere, (x, y, height), angleDegrees1=-90,
+                                      angleDegrees2=degrees(asin((.04-height)/sphere)))
+            continue
+        if kind == "pebbled-leather":
+            # Leave the rounded center at the original surface, recessed around it.
+            a, b = radius, radius * (.87 + .08 * sin(phase))
+            wp = wp.ellipse(a, b, phase * 37).ellipse(a-.44, b-.44, phase * 37)
+        elif kind == "stippled":
+            wp = wp.circle(radius)
+        elif kind == "honeycomb":
+            wp = wp.polygon(6, radius * 2)
+        elif kind == "knurled":
+            # Two pairs of diagonal channels enclose a raised diamond.
+            wp = wp.polygon(4, radius * 2).polygon(4, 2*(radius - .42 * sqrt(2)))
+        elif kind in ("linen", "woven"):
+            # Alternate the warp and weft at each crossing. Linen has two
+            # fine threads, while woven leaves a broad ribbon between cuts.
+            wide = kind == "woven"
+            offset = (.59 if wide else .44) * radius / CELLS[kind][1]
+            width = .46 if wide else .40
+            offset = max(offset, (width + .40)/2)
+            along = (i+j) % 2 == 0
+            length = 2*(sqrt((radius-width/2)**2 - offset**2) + width/2)
+            points = [(0, -offset), (0, offset)] if along else [(-offset, 0), (offset, 0)]
+            wp = wp.pushPoints(points).slot2D(length, width, 0 if along else 90)
+        else:
+            wp = wp.slot2D(2*radius, .48, phase*37)
+        yield from wp.extrude(depth + .25, combine=False).vals()
+
+
+def _clearance(plane, scale, markings):
+    """Exact planar exclusion for spheres, exact solid distances for other tools."""
+    spheres, other = [], []
+    for tool in markings:
+        faces = tool.Faces()
+        if len(faces) == 1 and faces[0].geomType() == "SPHERE":
+            sphere = BRepAdaptor_Surface(faces[0].wrapped).Sphere()
+            center = plane.toLocalCoords(cq.Vector(*sphere.Location().Coord()))
+            spheres.append((center.x, center.y, center.z**2, sphere.Radius()))
+        else:
+            other.append((tool, tool.BoundingBox()))
+
+    def clear(x, y, radius):
+        u, v = x / scale, y / scale
+        gap = (MARGIN + radius) / scale
+        for cx, cy, z2, r in spheres:
+            if (u-cx)**2 + (v-cy)**2 + z2 < (r+gap)**2:
+                return False
+        if not other:
+            return True
+        point = plane.toWorldCoords((u, v, 0))
+        vertex = None
+        for tool, box in other:
+            if (box.xmin-gap <= point.x <= box.xmax+gap and
+                    box.ymin-gap <= point.y <= box.ymax+gap and
+                    box.zmin-gap <= point.z <= box.zmax+gap):
+                if vertex is None:
+                    vertex = cq.Vertex.makeVertex(*point.toTuple())
+                if tool.distance(vertex) < gap:
+                    return False
+        return True
+    return clear
+
+
+class TextureFitError(ValueError):
+    """The selected marks leave no printable space for the requested pattern."""
+
+
+def full_face_tools(spec, scale, face, markings):
+    """Keep contact land, corner features and the nested step wall intact.
+
+    Query the very same solid tools used for counts, including merged glyphs.
+    A bounding sphere around each surface detail avoids clipping small slivers.
+    """
+    nested = spec.face == "nested"
+    extent = (6.75 if nested else 8.45) * scale - MARGIN
+    plane = face_plane(face, 0, 0, HALF - (NESTED_INNER_DEPTH if nested else 0))
+    clear = _clearance(plane, scale, markings)
+    if spec.texture == "knurled":
+        pattern = _knurl
+    elif spec.texture in CELLS:
+        pattern = _tiles
+    else:
+        pattern = _grooves
+    tools = list(pattern(spec.texture, extent, DEPTH[spec.strength], clear))
+    if not tools:
+        name = spec.texture.replace("-", " ")
+        raise TextureFitError(
+            f"No safe room for {name} on the {FACE_VALUES[face]} face. "
+            "Choose Border coverage or a larger die."
+        )
+    group = cq.Compound.makeCompound(tools)
+    if scale != 1:
+        group = group.scale(1 / scale)
+    return group.moved(plane.location)

@@ -6,6 +6,7 @@ import json
 from importlib import import_module
 from pathlib import Path
 import shutil
+from tempfile import TemporaryDirectory
 
 from cadquery import exporters
 
@@ -28,6 +29,8 @@ BATCH_TRAIT_OPTIONS = (
     ("corner", "Corner treatment", "Compare corner treatments."),
     ("face", "Face treatment", "Compare face treatments."),
     ("texture", "Surface texture", "Compare surface textures."),
+    ("coverage", "Texture coverage", "Compare full faces and borders."),
+    ("strength", "Texture strength", "Compare relief depths."),
     ("numbers", "Number style", "Keep the other traits fixed and compare number styles."),
     ("size", "Size", "Compare 16, 20 and 24 mm."),
     ("intensity", "Tactile intensity", "Compare Gentle, Standard, and Bold."),
@@ -76,6 +79,8 @@ def print_options(module) -> None:
         ("Corner treatment", module.corner_options()),
         ("Face treatment", module.face_options()),
         ("Surface texture", module.texture_options()),
+        ("Texture coverage", tuple((k, *v) for k, v in module.COVERAGE_OPTIONS.items())),
+        ("Texture strength", tuple((k, *v) for k, v in module.STRENGTH_OPTIONS.items())),
         ("Number styles", module.mark_options()),
         ("Sizes", tuple((key, *value) for key, value in module.SIZE_OPTIONS.items())),
         ("Tactile intensity", module.intensity_options()),
@@ -194,13 +199,15 @@ def choose(
 
 def choose_custom_body(module) -> str | None:
     """Interactively compose one public body specification."""
-    steps = ("base", "edge", "corner", "face", "texture")
+    steps = ("base", "edge", "corner", "face", "texture", "coverage", "strength")
     titles = {
         "base": "Choose a base character",
         "edge": "Choose an edge treatment",
         "corner": "Choose a corner treatment",
         "face": "Choose a face treatment",
         "texture": "Choose a surface texture",
+        "coverage": "Choose texture coverage",
+        "strength": "Choose texture strength",
     }
     selected: dict[str, str] = {}
     index = 0
@@ -213,6 +220,10 @@ def choose_custom_body(module) -> str | None:
             options = tuple(module.edge_options(selected["base"]))
         elif trait == "corner":
             options = tuple(module.corner_options(selected["base"]))
+        elif trait in ("coverage", "strength"):
+            if selected["texture"] == "plain":
+                break
+            options = tuple((k, *v) for k, v in variations().FINISH_OPTIONS[trait].items())
         elif trait == "texture":
             options = module.texture_options(**selected)
             if len(options) == 1:
@@ -237,12 +248,7 @@ def choose_custom_body(module) -> str | None:
         selected[trait] = choice
         index += 1
 
-    return module.make_custom_body_slug(
-        selected["base"],
-        selected["edge"],
-        selected["corner"],
-        selected["face"], selected["texture"],
-    )
+    return module.make_custom_body_slug(**selected)
 
 
 def choose_body(module) -> str | None:
@@ -425,54 +431,26 @@ def create_prototype_batch(
     output = (repo_root() / "build" / PROJECT_SLUG / "prototype-batches"
               / f"{baseline.slug}--vary-{varied_trait}")
 
-    if output.exists():
-        shutil.rmtree(output)
-
-    candidates = []
-    for index, candidate_spec in enumerate(specs):
-        label = api.candidate_label(index)
-        design = design_ref(
-            module,
-            candidate_spec.body,
-            candidate_spec.number_style,
-            candidate_spec.intensity, candidate_spec.size,
-        )
-        candidate_name = f"{label}-{design.slug}"
-        candidate_dir = output / "candidates" / candidate_name
-
-        create_handoff(
-            module,
-            candidate_spec.body,
-            candidate_spec.number_style,
-            candidate_spec.intensity,
-            size=candidate_spec.size,
-            output=candidate_dir,
-            announce=False,
-        )
-        screening = json.loads((candidate_dir / "manifest.json").read_text(encoding="utf-8"))
-        plate_stl = api.copy_plate_stl(
-            candidate_dir / "print" / "showcase.stl",
-            output / "plate",
-            label,
-            design,
-        )
-        candidates.append(
-            api.BatchCandidate(
-                label=label,
-                design=design,
-                handoff_dir=f"candidates/{candidate_name}",
-                plate_stl=f"plate/{plate_stl.name}",
-                quality_notes=tuple(screening["quality_screen"]["quality_notes"]),
-            )
-        )
-
-    api.write_batch_summary(
-        output,
-        baseline,
-        requested_trait,
-        varied_trait,
-        tuple(candidates),
-    )
+    # A late candidate can fail its geometry checks. Publish only completed
+    # batches, keeping the previous one intact during generation.
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent, prefix=".batch-") as temp:
+        staged = Path(temp) / "new"
+        staged.mkdir()
+        candidates = _write_candidates(module, api, staged, specs, baseline,
+                                       requested_trait, varied_trait)
+        # Keep the backup outside temporary cleanup if restoration itself fails.
+        backup = Path(temp + "-previous")
+        if output.exists():
+            output.rename(backup)
+        try:
+            staged.rename(output)
+        except BaseException:
+            if backup.exists():
+                backup.rename(output)
+            raise
+        if backup.exists():
+            shutil.rmtree(backup)
 
     if announce:
         print()
@@ -497,6 +475,53 @@ def create_prototype_batch(
             print_quality_notes({"quality_notes": candidate.quality_notes})
 
     return output
+
+
+def _write_candidates(module, api, output, specs, baseline, requested_trait, varied_trait):
+    candidates = []
+    for index, candidate_spec in enumerate(specs):
+        label = api.candidate_label(index)
+        design = design_ref(
+            module,
+            candidate_spec.body,
+            candidate_spec.number_style,
+            candidate_spec.intensity, candidate_spec.size,
+        )
+        candidate_dir = output / "candidates" / label
+
+        create_handoff(
+            module,
+            candidate_spec.body,
+            candidate_spec.number_style,
+            candidate_spec.intensity,
+            size=candidate_spec.size,
+            output=candidate_dir,
+            announce=False,
+        )
+        screening = json.loads((candidate_dir / "manifest.json").read_text(encoding="utf-8"))
+        plate_stl = api.copy_plate_stl(
+            candidate_dir / "print" / "showcase.stl",
+            output / "plate",
+            label,
+        )
+        candidates.append(
+            api.BatchCandidate(
+                label=label,
+                design=design,
+                handoff_dir=f"candidates/{label}",
+                plate_stl=f"plate/{plate_stl.name}",
+                quality_notes=tuple(screening["quality_screen"]["quality_notes"]),
+            )
+        )
+
+    api.write_batch_summary(
+        output,
+        baseline,
+        requested_trait,
+        varied_trait,
+        tuple(candidates),
+    )
+    return candidates
 
 
 def run_single_interactive(module) -> str:
@@ -679,6 +704,8 @@ def parameters(module):
         "corner": ("--corner", tuple(module.CORNER_OPTIONS), "Corner treatment"),
         "face": ("--face", tuple(module.FACE_OPTIONS), "Face treatment"),
         "texture": ("--texture", tuple(module.TEXTURE_OPTIONS), "Surface texture"),
+        "coverage": ("--coverage", tuple(module.COVERAGE_OPTIONS), "Texture coverage"),
+        "strength": ("--strength", tuple(module.STRENGTH_OPTIONS), "Texture strength"),
         "number_style": ("--numbers", tuple(module.MARK_OPTIONS), "Number style"),
         "intensity": ("--intensity", tuple(module.INTENSITY_OPTIONS), "Tactile intensity"),
         "size": ("--size", tuple(module.SIZE_OPTIONS), "Nominal die size in mm (default 16)"),
