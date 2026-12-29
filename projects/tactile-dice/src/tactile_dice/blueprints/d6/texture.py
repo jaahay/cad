@@ -4,7 +4,7 @@ from math import asin, ceil, cos, degrees, exp, sin, sqrt
 import cadquery as cq
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 
-from .geometry import face_plane
+from .geometry import face_plane, face_point, surface_profile
 from .parameters import HALF, NESTED_INNER_DEPTH, FACE_VALUES
 
 DEPTH = {"subtle": 0.14, "distinct": 0.22, "pronounced": 0.30}
@@ -168,27 +168,36 @@ def _tiles(kind, extent, depth, clear):
         yield from wp.extrude(depth + .25, combine=False).vals()
 
 
-def _clearance(plane, scale, markings):
-    """Exact planar exclusion for spheres, exact solid distances for other tools."""
+def _clearance(plane, scale, markings, *, surface=None, face=None):
+    """Measure clearance at the skin, using analytic distances for round pips."""
     spheres, other = [], []
     for tool in markings:
         faces = tool.Faces()
         if len(faces) == 1 and faces[0].geomType() == "SPHERE":
             sphere = BRepAdaptor_Surface(faces[0].wrapped).Sphere()
             center = plane.toLocalCoords(cq.Vector(*sphere.Location().Coord()))
-            spheres.append((center.x, center.y, center.z**2, sphere.Radius()))
+            spheres.append((center.x, center.y, center.z, sphere.Radius()))
         else:
             other.append((tool, tool.BoundingBox()))
 
     def clear(x, y, radius):
         u, v = x / scale, y / scale
         gap = (MARGIN + radius) / scale
-        for cx, cy, z2, r in spheres:
-            if (u-cx)**2 + (v-cy)**2 + z2 < (r+gap)**2:
+        z = 0.
+        if surface:
+            # Keep the crown apex available for face-down contact. The relief
+            # stays below the surface and never adds a new high point.
+            if surface.radius and x*x + y*y < (radius + MARGIN)**2:
+                return False
+            z = surface.sample(face, u, v)[0] - HALF
+            # Bound rise over a cell, including a crossing onto the fillet.
+            gap += min(-z, radius / scale)
+        for cx, cy, cz, r in spheres:
+            if (u-cx)**2 + (v-cy)**2 + (z-cz)**2 < (r+gap)**2:
                 return False
         if not other:
             return True
-        point = plane.toWorldCoords((u, v, 0))
+        point = plane.toWorldCoords((u, v, z))
         vertex = None
         for tool, box in other:
             if (box.xmin-gap <= point.x <= box.xmax+gap and
@@ -206,7 +215,20 @@ class TextureFitError(ValueError):
     """The selected marks leave no printable space for the requested pattern."""
 
 
-def full_face_tools(spec, scale, face, markings):
+def cup_on_surface(surface, face, u, v, radius, depth):
+    """Place a spherical cup on the local normal. Limit its cap above the skin."""
+    plane = face_plane(face, 0, 0, HALF)
+    if plane.yDir.dot(cq.Vector(*face_point(face, 0, 1, 0))) < 0:
+        v = -v
+    local = surface.plane(face, u, v)
+    sphere = (radius**2 + depth**2) / (2*depth)
+    height = sphere - depth
+    cap = cq.Solid.makeSphere(sphere, (0, 0, height), angleDegrees1=-90,
+                              angleDegrees2=degrees(asin((.04-height)/sphere)))
+    return cap.moved(local.location)
+
+
+def full_face_tools(spec, scale, face, markings, *, core=None):
     """Keep contact land, corner features and the nested step wall intact.
 
     Query the very same solid tools used for counts, including merged glyphs.
@@ -215,14 +237,27 @@ def full_face_tools(spec, scale, face, markings):
     nested = spec.face == "nested"
     extent = (6.75 if nested else 8.45) * scale - MARGIN
     plane = face_plane(face, 0, 0, HALF - (NESTED_INNER_DEPTH if nested else 0))
-    clear = _clearance(plane, scale, markings)
+    surface = surface_profile(spec.base, scale)
+    clear = _clearance(plane, scale, markings, surface=surface, face=face)
     if spec.texture == "knurled":
         pattern = _knurl
     elif spec.texture in CELLS:
         pattern = _tiles
     else:
         pattern = _grooves
-    tools = list(pattern(spec.texture, extent, DEPTH[spec.strength], clear))
+    depth = DEPTH[spec.strength]
+    if surface and spec.texture == "hammered":
+        cups = [cup_on_surface(surface, face, x/scale, y/scale,
+                               r*(.91 + .09*sin(7*i + 13*j))/scale, depth/scale)
+                for x, y, i, j, r in _layout(spec.texture, extent, clear)]
+        if not cups:
+            raise TextureFitError(f"No room for hammered cups on the {FACE_VALUES[face]} face. "
+                                  "Choose Border coverage or a larger die.")
+        return cq.Compound.makeCompound(cups)
+    # Project through the shoulder, then trim against the concentric inner
+    # solid. A 3 mm stroke in the construction frame spans the deepest rolloff.
+    stroke = 3 * scale if surface else depth
+    tools = list(pattern(spec.texture, extent, stroke, clear))
     if not tools:
         name = spec.texture.replace("-", " ")
         raise TextureFitError(
@@ -232,4 +267,9 @@ def full_face_tools(spec, scale, face, markings):
     group = cq.Compound.makeCompound(tools)
     if scale != 1:
         group = group.scale(1 / scale)
-    return group.moved(plane.location)
+    group = group.moved(plane.location)
+    if surface:
+        if core is None:
+            core = surface.solid(depth / scale)
+        group = group.cut(core)
+    return group

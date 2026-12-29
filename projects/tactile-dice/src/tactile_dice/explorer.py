@@ -194,7 +194,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         for note, labels in notes.items():
             print(f"  {', '.join(labels) + ': ' if pinned else ''}{note}")
 
-    def pick(spec, key, prefix=""):
+    def pick(spec, key, prefix="", back_label="go back"):
         if key in variations.BODY_TRAITS:
             edits = [(spec, ""), *compatible_edits(module, spec, key)]
             edits.sort(key=lambda item: bool(item[1]))
@@ -218,7 +218,8 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             rows.append(("surprise", "Surprise me", "Change only this setting"))
         while True:
             selected = choose(prefix + variations.TRAIT_LABELS[key], tuple(rows),
-                              allow_back=True, always_show=("surprise", "finish"))
+                              allow_back=True, always_show=("surprise", "finish"),
+                              back_label=back_label)
             if selected in (None, back, "finish"):
                 return selected
             if selected == "surprise":
@@ -255,31 +256,42 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             display(candidate, reference, reset=reset)
         return candidate
 
-    def guided(reference):
-        draft = plain
-        previous = []
-        display(draft, reference, reset=True)
+    completed_steps = []
+
+    def back_hint(previous):
+        if not previous:
+            return "leave the builder"
+        key, _ = previous[-1]
+        return f"redo {variations.TRAIT_LABELS[key]}"
+
+    def guided(reference, *, resume_from=None):
+        previous = completed_steps.copy() if resume_from is not None else []
+        draft = previous.pop()[1] if resume_from is not None else plain
+        display(draft, reference, reset=resume_from is None or resume_from.size != draft.size)
         while len(previous) < len(steps := tuple(selection_options(module, draft))):
             index = len(previous)
-            result = pick(draft, steps[index], f"Step {index + 1} of {len(steps)} · ")
-            if result is None or result == "finish":
-                return None if result is None else draft
+            result = pick(draft, steps[index], f"Step {index + 1} of {len(steps)} · ",
+                          back_hint(previous))
+            if result is None:
+                return None, []
+            if result == "finish":
+                break
             if result == back:
                 if not previous:
-                    return back
-                result = previous.pop()
+                    return back, []
+                _, result = previous.pop()
                 if result != draft:
                     display(result, reference, reset=result.size != draft.size)
             else:
                 if result != draft:
                     result = preview_choice(result, reference, reset=result.size != draft.size)
                     if result is None:
-                        return None
+                        return None, []
                     if result == back:
                         continue
-                previous.append(draft)
+                previous.append((steps[index], draft))
             draft = result
-        return draft
+        return draft, previous
 
     def select_design(*, startup):
         rows = [("new", "New design", "Build step by step")] if startup else []
@@ -301,7 +313,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 if selection in (None, back):
                     return
                 if selection == "new":
-                    current = guided(None)
+                    current, completed_steps = guided(None)
                     if current is None:
                         return
                     if current == back:
@@ -358,18 +370,20 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         if pinned:
             options.extend([("clear", "Clear reference", ""), ("restore", "Restore reference", "")])
         options.append(("export", "Export print files", "Current die only"))
-        action = choose("Design options", options, allow_back=False)
+        action = choose("Design options", options, allow_back=bool(completed_steps),
+                        back_label=back_hint(completed_steps))
         if action is None:
             return
         candidate, reference = current, pinned
+        next_steps = completed_steps
         try:
             if action == "export":
                 die, _, screen = shape(current)
                 handoff(module, current.body, current.number_style, current.intensity,
                         size=current.size, prepared=(die, screen))
                 continue
-            if action == "new":
-                candidate = guided(pinned)
+            if action in ("new", back):
+                candidate, next_steps = guided(pinned, resume_from=current if action == back else None)
                 if candidate is None:
                     return
                 if candidate == back:
@@ -406,7 +420,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                     return
                 if candidate == back:
                     continue
-            if action != "new":
+            if action not in ("new", back):
                 if (candidate, reference) == (current, pinned):
                     continue
                 candidate = preview_choice(candidate, reference,
@@ -425,4 +439,6 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             except Exception:
                 print("Could not restore the viewer. Check the connection.")
             continue
-        current, pinned = candidate, reference
+        if action not in ("new", back) and candidate != current:
+            next_steps = []
+        current, pinned, completed_steps = candidate, reference, next_steps

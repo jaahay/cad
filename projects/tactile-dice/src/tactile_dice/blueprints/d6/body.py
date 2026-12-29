@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from itertools import product
-from math import sqrt
 from functools import cache, partial
 
 import cadquery as cq
@@ -16,17 +15,15 @@ import cadquery as cq
 from .size_trial import PROFILES
 from .surfaces import PANEL_DEPTH, apply_texture, decorate_face
 from .geometry import (
-    CROWN_CYLINDER_AXES,
+    CROWN_PROFILES,
+    surface_profile,
     apply_corner_pockets,
     apply_edge_channels,
     apply_edge_ribs,
     apply_edge_scallops,
     apply_nested_steps,
     faceted_cube,
-    face_point,
-    face_normal,
     face_plane,
-    crowned_cube,
     rounded_cube,
 )
 from .parameters import HALF, NESTED_INNER_DEPTH, NESTED_OUTER_DEPTH
@@ -91,21 +88,11 @@ FACE_OPTIONS = {
     "nested": ("Nested Steps", "Two shallow inset face levels."),
 }
 
-# Share crown geometry between body construction and count-center placement.
-_CROWN_PROFILES = {
-    "pillow": (4.2, 100.0, False),
-    "pebble": (6.6, 88.0, False),
-    "barrel": (2.8, 65.0, True),
-}
-
 # Hidden implementation profiles. These are intentionally not CLI controls.
 _BASE_BUILDERS = {
     "balanced": partial(rounded_cube, 3.0),
-    "mochi": partial(rounded_cube, 3.8),
-    "spherocube": partial(rounded_cube, 5.8),
     "faceted": faceted_cube,
-    **{base: partial(crowned_cube, edge, radius, cylindrical=cylindrical)
-       for base, (edge, radius, cylindrical) in _CROWN_PROFILES.items()},
+
 }
 
 _EDGE_BUILDERS = {
@@ -170,7 +157,7 @@ PRESET_SPECS = {
 
 
 def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
-    if spec.base not in _BASE_BUILDERS:
+    if spec.base not in BASE_OPTIONS:
         raise ValueError(f"Unknown base character: {spec.base}")
     if spec.edge not in EDGE_OPTIONS:
         raise ValueError(f"Unknown edge treatment: {spec.edge}")
@@ -183,10 +170,10 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
     if spec.texture not in TEXTURE_OPTIONS:
         raise ValueError(f"Unknown texture: {spec.texture}")
     if spec.texture != "plain" and (
-        spec.base not in {"balanced", "faceted"} or spec.face not in {"plain", "nested"}
+        spec.face not in {"plain", "nested"}
         or spec.edge not in {"plain", "scallops", "ribs"}
     ):
-        raise ValueError("Texture needs a free flat border on Balanced or Faceted")
+        raise ValueError("Texture needs a natural face or Nested Steps with natural edges, scallops or ribs")
     if spec.face not in FACE_OPTIONS:
         raise ValueError(f"Unknown face treatment: {spec.face}")
 
@@ -282,23 +269,16 @@ def count_surface_plane(spec: BodySpec, face: str, u: float, v: float) -> cq.Pla
         return face_plane(face, u, v, HALF - NESTED_INNER_DEPTH)
     if spec.face in PANEL_DEPTH:
         return face_plane(face, u, v, HALF - PANEL_DEPTH[spec.face])
-    if spec.base in _CROWN_PROFILES:
-        _, radius, cylindrical = _CROWN_PROFILES[spec.base]
-        radial = cq.Vector(*face_point(face, u, v, 0.0))
-        if cylindrical:
-            axis = cq.Vector(*CROWN_CYLINDER_AXES[face[-1]])
-            radial = radial - axis.multiply(radial.dot(axis))
-        axial = sqrt(radius * radius - radial.dot(radial))
-        normal = radial + cq.Vector(*face_normal(face)).multiply(axial)
-        return face_plane(face, u, v, HALF - radius + axial, normal)
+    if spec.base in CROWN_PROFILES:
+        return surface_profile(spec.base, 1.0).plane(face, u, v)
     return face_plane(face, u, v, HALF)
 
 
 def build_body_spec(spec: BodySpec, profile=PROFILES["24"]) -> cq.Shape:
     validate_body_spec(spec)
     # Work in the common 24 mm construction frame until all cuts are complete.
-    body = (rounded_cube(profile.mochi_fillet / profile.scale)
-            if spec.base == "mochi" else _BASE_BUILDERS[spec.base]())
+    surface = surface_profile(spec.base, profile.scale)
+    body = surface.solid() if surface else _BASE_BUILDERS[spec.base]()
 
     compact = profile.scale < 1
     if compact and spec.edge == "ribs" and spec.corner == "pockets":
@@ -324,7 +304,7 @@ def build_body_spec(spec: BodySpec, profile=PROFILES["24"]) -> cq.Shape:
 
     if spec.texture != "plain" and spec.coverage == "border":
         inset = NESTED_OUTER_DEPTH if spec.face == "nested" else 0.0
-        body = apply_texture(body, spec.texture, inset, profile.scale, spec.strength)
+        body = apply_texture(body, spec.texture, inset, profile.scale, spec.strength, surface=surface)
 
     if not body.isValid() or len(body.Solids()) != 1:
         raise ValueError(f"Body specification did not produce one valid solid: {spec}")

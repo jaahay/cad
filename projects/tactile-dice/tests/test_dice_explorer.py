@@ -304,3 +304,63 @@ def test_texture_fit_retry_preserves_draft_and_requires_consent(monkeypatch, tmp
     output = capsys.readouterr().out
     assert output.count("No safe room") == 2
     assert "Check the viewer" not in output
+
+
+def test_redo_last_step_after_first_design(monkeypatch, tmp_path):
+    from tactile_dice.blueprints.d6.body import resolve_body_spec
+
+    path = tmp_path / "history.json"
+    # Finish untextured, reopen Texture, try Satin, then redo Strength.
+    actions = ["0"] * 8 + ["back", "1", "0", "2", "back", "0", None]
+    show = Mock()
+    session(monkeypatch, path, actions, show)
+    assert show.call_args.kwargs["reset_camera"] == Camera.KEEP
+    bodies = [resolve_body_spec(spec.body) for spec in History(project, path).designs]
+    assert [body.texture for body in bodies] == ["plain", "satin", "satin"]
+    assert bodies[1].strength == "pronounced"
+    assert bodies[2].strength == "distinct"
+
+
+def test_back_names_previous_step_during_search(monkeypatch):
+    from tactile_dice.application import BACK, choose
+
+    prompts = []
+    replies = iter(["n", "/leaf", "b"])
+
+    def respond(prompt):
+        prompts.append(prompt)
+        return next(replies)
+
+    monkeypatch.setattr("builtins.input", respond)
+    rows = tuple((str(i), f"leaf {i}", "") for i in range(25))
+    assert choose("Number style", rows, allow_back=True, back_label="redo Face treatment") == BACK
+    assert len(prompts) == 3
+    assert all("B to redo Face treatment" in prompt for prompt in prompts)
+
+
+def test_close_tilt_results_identify_the_contact():
+    from tactile_dice.assessment import quality_notes
+
+    notes = quality_notes({"offset_review_suggested": False, "rest_samples": [
+        {"kind": "edge", "downward_faces": [1, 2], "finding": "inconclusive"},
+        {"kind": "edge", "downward_faces": [2, 4], "finding": "downhill"},
+    ]})
+    assert len(notes) == 1
+    assert "edge 1–2 down" in notes[0]
+    assert "2–4" not in notes[0]
+
+
+def test_failed_save_keeps_previous_builder_steps(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    visit = History.visit
+
+    def save(history, design):
+        if design.size == "24":
+            raise OSError("disk full")
+        visit(history, design)
+
+    monkeypatch.setattr(History, "visit", save)
+    # The saved builder ended after Size. The failed one ended after Base.
+    actions = ["1", "finish", "new", "2", "0", "finish", "back", "finish", None]
+    session(monkeypatch, path, actions, Mock())
+    assert [spec.size for spec in History(project, path).designs] == ["20", "16"]
