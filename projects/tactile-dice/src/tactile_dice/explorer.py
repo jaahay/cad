@@ -3,6 +3,8 @@ from contextlib import contextmanager
 from functools import lru_cache
 import json
 import os
+import warnings
+from dataclasses import replace
 from cad_workspace.viewer import deliver_scene
 from pathlib import Path
 
@@ -10,7 +12,7 @@ import cadquery as cq
 
 from tactile_dice.assessment import screen_die, design_notes
 from tactile_dice.blueprints.d6 import variations
-from tactile_dice.blueprints.d6.body import resolve_body_spec
+from tactile_dice.blueprints.d6.body import public_body_specs, resolve_body_spec
 from tactile_dice.blueprints.d6.design import DesignSpec
 
 
@@ -36,7 +38,28 @@ def describe(module, spec):
 
 
 def summary(module, spec):
-    return " · ".join(describe(module, spec).values())
+    body = resolve_body_spec(spec.body)
+    return " · ".join(label for key, label in describe(module, spec).items()
+                      if getattr(body, key, None) != "plain")
+
+
+def compatible_edits(module, spec, trait):
+    """One closest valid body per alternative, with every side effect disclosed."""
+    body = resolve_body_spec(spec.body)
+    best = {}
+    for other in public_body_specs():
+        value = getattr(other, trait)
+        if value == getattr(body, trait):
+            continue
+        changes = [key for key in variations.BODY_TRAITS if key != trait
+                   and getattr(body, key) != getattr(other, key)]
+        if value not in best or len(changes) < len(best[value][1]):
+            best[value] = (other, changes)
+    for other, changes in best.values():
+        candidate = replace(spec, body=other.slug)
+        labels = describe(module, candidate)
+        detail = ", ".join(f"{variations.TRAIT_LABELS[key]} → {labels[key]}" for key in changes)
+        yield candidate, labels[trait], detail
 
 
 @contextmanager
@@ -162,9 +185,14 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             names.append(label)
             for note in screen["quality_notes"]:
                 notes.setdefault(note, []).append(label)
-        deliver_scene(show, status, objects, names=names, modes=[Render.FACES] * len(objects),
-             axes=False, axes0=False, grid=False, metalness=0.0, roughness=0.65,
-             reset_camera=Camera.RESET if reset else Camera.KEEP, port=3939)
+        with warnings.catch_warnings():
+            # Same-sized edits deliberately preserve the user's angle and zoom.
+            warnings.filterwarnings("ignore", message=r"^reset_camera is set to KEEP\.",
+                                    category=UserWarning)
+            deliver_scene(show, status, objects, names=names, modes=[Render.FACES] * len(objects),
+                          axes=False, axes0=False, grid=False, metalness=0.0, roughness=0.65,
+                          reset_camera=Camera.RESET if reset else Camera.KEEP, port=3939,
+                          progress=None)
         for note, labels in notes.items():
             print(f"  {', '.join(labels) + ': ' if pinned else ''}{note}")
 
@@ -196,9 +224,18 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 print(f"{variations.TRAIT_LABELS[key]:<20} {old:<24} {label}"
                       f"{' *' if old != label else ''}")
         available = variations.available_traits(current)
-        options = [(key, variations.TRAIT_LABELS[key], label if key in available else
-                    f"{label} (change other body selections first)")
-                   for key, label in labels.items()]
+        options = []
+        linked = {}
+        for key, label in labels.items():
+            detail = "" if label == "Plain" else label
+            if key not in available:
+                edits = tuple(compatible_edits(module, current, key))
+                if not edits:
+                    continue
+                linked[key] = edits
+                hint = f"Try {edits[0][2]}"
+                detail = f"{detail}  ({hint})" if detail else hint
+            options.append((key, variations.TRAIT_LABELS[key], detail))
         options.extend([
             ("new", "New design", "Start with defaults"),
             ("preset", "Pick a shape", "Replace body traits, keep markings"),
@@ -213,7 +250,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         if pinned:
             options.extend([("clear", "Clear reference", ""), ("restore", "Restore reference", "")])
         options.append(("export", "Export print files", "Current die only"))
-        action = choose("What would you like to do?", options, allow_back=False)
+        action = choose("Design options", options, allow_back=False)
         if action is None:
             return
         candidate, reference = current, pinned
@@ -253,10 +290,17 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 reference = None
             elif action == "restore":
                 candidate = pinned
-            elif action not in available:
-                print("No compatible alternative with your other body selections. "
-                      "Change another body trait or pick a shape.")
-                continue
+            elif action in linked:
+                edits = linked[action]
+                rows = tuple((str(i), label, detail)
+                             for i, (_, label, detail) in enumerate(edits))
+                selected = choose(f"{variations.TRAIT_LABELS[action]} (also applies the changes shown)",
+                                  rows, allow_back=True)
+                if selected is None:
+                    return
+                if selected == back:
+                    continue
+                candidate = edits[int(selected)][0]
             else:
                 # Include the current selection for stable, ascending size numbering.
                 variants = variations.variation_specs(current, action)

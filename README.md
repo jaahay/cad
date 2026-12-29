@@ -64,11 +64,23 @@ The single blueprint is selected automatically. You can specify it with `--bluep
 Install the [OCP CAD Viewer extension](https://github.com/bernhard-42/vscode-ocp-cad-viewer)
 matching the workspace's `ocp-vscode` 4.4.x dependency, run `uv sync`, and select the
 workspace `.venv` Python interpreter. Start the viewer from its Viewer Manager (port 3939).
-If the extension starts a PowerShell terminal but its quoted Python command fails with
-`Unexpected token '-m'`, keep the viewer open and run **Tasks: Run Task → CAD: Start Viewer Backend**
-instead. This process task bypasses shell quoting. Do not start a second backend if one
-is already running. If needed, retry the Viewer Manager action to establish the extension
-listener first. The backend flag is for the VS Code extension, not a standalone viewer.
+
+**PowerShell users** can open the repository with `code cad-powershell.code-workspace`
+from the repository root, then start the viewer in that window. This workspace adds
+the PowerShell call operator (`& `) before the extension's quoted Python path.
+For an existing workspace, set `"OcpCadViewer.advanced.shellCommandPrefix": "& "`
+in its VS Code settings instead. Use this setting only with PowerShell.
+
+If you see `Unexpected token '-m'`, the extension opened the viewer but PowerShell
+could not launch its measurement backend. You can still rotate the model and edit
+designs. To restore measurements and properties in the current session, keep the
+viewer open and run **Tasks: Run Task → CAD: Start Viewer Backend** once.
+Skip this task if the backend is already running.
+
+The designer keeps your zoom and viewing angle when editing the same size.
+If the die moves out of view, use **Resize** and select a view in the viewer toolbar.
+When a treatment needs other changes, the menu suggests one compatible setup.
+Open the treatment to see the changes for each choice. Press **B** to cancel.
 
 ### Watching blueprint changes
 
