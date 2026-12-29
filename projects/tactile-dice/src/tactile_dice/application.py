@@ -83,7 +83,12 @@ def print_options(module) -> None:
     width = max(len(label) for _, rows in sections for _, label, _ in rows)
     detail = max(len(desc) for _, rows in sections for _, _, desc in rows)
     for heading, rows in sections:
-        print(f"{heading}:")
+        if heading == "Base character":
+            print("Build-your-own traits:")
+        if heading == "Sizes":
+            print("Sizes (mm):", ", ".join(module.SIZE_OPTIONS))
+        else:
+            print(f"{heading}:")
         for slug, label, description in rows:
             print(f"  {label:<{width}}  {description:<{detail}}  [id: {slug}]")
         print()

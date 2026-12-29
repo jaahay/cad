@@ -56,7 +56,7 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 - **Size** — 16, 20 or 24 mm.
 - **Tactile intensity** — Gentle, Standard, or Bold.
 
-The CAD-facing dimensions behind those choices stay internal. For example, users choose **Channels**, not a groove width in millimeters. Compatibility is likewise handled by the grammar: **Pockets** are hidden for the very round Mochi and Spherocube bases because they would add little useful geometry, and **Nested Steps** are hidden there because the current panel proportions would shrink the nominal envelope.
+The CAD-facing dimensions behind those choices stay internal. For example, users choose **Channels**, not a groove width in millimeters. In the 3D designer, choosing Pockets on a rounded base such as Mochi shows why it needs a different shape. Review the proposed changes and confirm them together, or press **B** to keep your current shape. The print-only builder lists compatible treatments for the shape you chose.
 
 The grammar exposes compatible body traits with any count style and tactile intensity. Standard intensity remains the default mark geometry.
 
