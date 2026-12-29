@@ -264,22 +264,21 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         key, _ = previous[-1]
         return f"redo {variations.TRAIT_LABELS[key]}"
 
-    def guided(reference, *, resume=False):
-        nonlocal completed_steps
-        previous = completed_steps.copy() if resume else []
-        draft = previous.pop()[1] if resume else plain
-        display(draft, reference, reset=True)
+    def guided(reference, *, resume_from=None):
+        previous = completed_steps.copy() if resume_from is not None else []
+        draft = previous.pop()[1] if resume_from is not None else plain
+        display(draft, reference, reset=resume_from is None or resume_from.size != draft.size)
         while len(previous) < len(steps := tuple(selection_options(module, draft))):
             index = len(previous)
             result = pick(draft, steps[index], f"Step {index + 1} of {len(steps)} · ",
                           back_hint(previous))
             if result is None:
-                return None
+                return None, []
             if result == "finish":
                 break
             if result == back:
                 if not previous:
-                    return back
+                    return back, []
                 _, result = previous.pop()
                 if result != draft:
                     display(result, reference, reset=result.size != draft.size)
@@ -287,13 +286,12 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 if result != draft:
                     result = preview_choice(result, reference, reset=result.size != draft.size)
                     if result is None:
-                        return None
+                        return None, []
                     if result == back:
                         continue
                 previous.append((steps[index], draft))
             draft = result
-        completed_steps = previous
-        return draft
+        return draft, previous
 
     def select_design(*, startup):
         rows = [("new", "New design", "Build step by step")] if startup else []
@@ -315,7 +313,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 if selection in (None, back):
                     return
                 if selection == "new":
-                    current = guided(None)
+                    current, completed_steps = guided(None)
                     if current is None:
                         return
                     if current == back:
@@ -377,6 +375,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         if action is None:
             return
         candidate, reference = current, pinned
+        next_steps = completed_steps
         try:
             if action == "export":
                 die, _, screen = shape(current)
@@ -384,7 +383,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                         size=current.size, prepared=(die, screen))
                 continue
             if action in ("new", back):
-                candidate = guided(pinned, resume=action == back)
+                candidate, next_steps = guided(pinned, resume_from=current if action == back else None)
                 if candidate is None:
                     return
                 if candidate == back:
@@ -441,5 +440,5 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 print("Could not restore the viewer. Check the connection.")
             continue
         if action not in ("new", back) and candidate != current:
-            completed_steps = []
-        current, pinned = candidate, reference
+            next_steps = []
+        current, pinned, completed_steps = candidate, reference, next_steps

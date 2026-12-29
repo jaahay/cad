@@ -312,7 +312,9 @@ def test_redo_last_step_after_first_design(monkeypatch, tmp_path):
     path = tmp_path / "history.json"
     # Finish untextured, reopen Texture, try Satin, then redo Strength.
     actions = ["0"] * 8 + ["back", "1", "0", "2", "back", "0", None]
-    session(monkeypatch, path, actions, Mock())
+    show = Mock()
+    session(monkeypatch, path, actions, show)
+    assert show.call_args.kwargs["reset_camera"] == Camera.KEEP
     bodies = [resolve_body_spec(spec.body) for spec in History(project, path).designs]
     assert [body.texture for body in bodies] == ["plain", "satin", "satin"]
     assert bodies[1].strength == "pronounced"
@@ -346,3 +348,19 @@ def test_close_tilt_results_identify_the_contact():
     assert len(notes) == 1
     assert "edge 1–2 down" in notes[0]
     assert "2–4" not in notes[0]
+
+
+def test_failed_save_keeps_previous_builder_steps(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    visit = History.visit
+
+    def save(history, design):
+        if design.size == "24":
+            raise OSError("disk full")
+        visit(history, design)
+
+    monkeypatch.setattr(History, "visit", save)
+    # The saved builder ended after Size. The failed one ended after Base.
+    actions = ["1", "finish", "new", "2", "0", "finish", "back", "finish", None]
+    session(monkeypatch, path, actions, Mock())
+    assert [spec.size for spec in History(project, path).designs] == ["20", "16"]
