@@ -12,7 +12,7 @@ import cadquery as cq
 
 from tactile_dice.assessment import screen_die, design_notes
 from tactile_dice.blueprints.d6 import variations
-from tactile_dice.blueprints.d6.body import public_body_specs, resolve_body_spec
+from tactile_dice.blueprints.d6.body import public_body_specs, resolve_body_spec, validate_body_spec
 from tactile_dice.blueprints.d6.design import DesignSpec
 
 
@@ -59,7 +59,7 @@ def compatible_edits(module, spec, trait):
         candidate = replace(spec, body=other.slug)
         labels = describe(module, candidate)
         detail = ", ".join(f"{variations.TRAIT_LABELS[key]} → {labels[key]}" for key in changes)
-        yield candidate, labels[trait], detail
+        yield candidate, detail
 
 
 @contextmanager
@@ -191,22 +191,91 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                                     category=UserWarning)
             deliver_scene(show, status, objects, names=names, modes=[Render.FACES] * len(objects),
                           axes=False, axes0=False, grid=False, metalness=0.0, roughness=0.65,
-                          reset_camera=Camera.RESET if reset else Camera.KEEP, port=3939,
-                          progress=None)
+                          reset_camera=Camera.RESET if reset else Camera.KEEP, port=3939)
+        print()
         for note, labels in notes.items():
             print(f"  {', '.join(labels) + ': ' if pinned else ''}{note}")
 
-    def commit(spec, reference, *, reset=False):
-        display(spec, reference, reset=reset)
-        history.visit(spec)
+    def pick(spec, key, prefix=""):
+        if key in variations.BODY_TRAITS:
+            edits = [(spec, ""), *compatible_edits(module, spec, key)]
+            edits.sort(key=lambda item: bool(item[1]))
+        else:
+            edits = [(item, "") for item in variations.variation_specs(spec, key)]
+            if key == "size":
+                edits.sort(key=lambda item: int(item[0].size))
+        rows = []
+        for i, (item, changes) in enumerate(edits):
+            label, description = selection_options(module, item)[key]
+            if item == spec:
+                description = f"Keep current · {description}"
+            if changes:
+                description += f"  Also changes {changes}"
+            rows.append((str(i), label, description))
+        if prefix:
+            rows.append(("finish", "Finish now", "Keep remaining settings"))
+        elif any(not changes for _, changes in edits[1:]) or key not in variations.BODY_TRAITS:
+            rows.append(("surprise", "Surprise me", "Change only this setting"))
+        while True:
+            selected = choose(prefix + variations.TRAIT_LABELS[key], tuple(rows),
+                              allow_back=True, always_show=("surprise", "finish"))
+            if selected in (None, back, "finish"):
+                return selected
+            if selected == "surprise":
+                return variations.surprise(spec, trait=key)
+            item, changes = edits[int(selected)]
+            if changes:
+                requested = getattr(resolve_body_spec(item.body), key)
+                try:
+                    validate_body_spec(replace(resolve_body_spec(spec.body), **{key: requested}), public=True)
+                except ValueError as reason:
+                    print(reason)
+                print(f"To use {describe(module, item)[key]}, also change {changes}.")
+                answer = choose("Apply together", (("apply", "Apply changes", summary(module, item)),),
+                                allow_back=True)
+                if answer is None:
+                    return None
+                if answer == back:
+                    continue
+            return item
 
-    current = initial or (history.designs[history.index] if history.designs else
-                          DesignSpec(**module.resolve_design("d6", {})))
+    plain = DesignSpec(**module.resolve_design("d6", {"base": "balanced"}))
+
+    def guided(reference):
+        draft = plain
+        steps = tuple(selection_options(module, draft))
+        previous = []
+        display(draft, reference, reset=True)
+        while len(previous) < len(steps):
+            index = len(previous)
+            result = pick(draft, steps[index], f"Step {index + 1} of {len(steps)} · ")
+            if result is None or result == "finish":
+                return None if result is None else draft
+            if result == back:
+                if not previous:
+                    return back
+                result = previous.pop()
+            else:
+                previous.append(draft)
+            if result != draft:
+                display(result, reference, reset=result.size != draft.size)
+            draft = result
+        return draft
+
+    current = initial or (history.designs[history.index] if history.designs else None)
     pinned = None
     while True:
         try:
-            commit(current, pinned, reset=True)
+            if current is None:
+                current = guided(None)
+                if current in (None, back):
+                    return
+            else:
+                display(current, pinned, reset=True)
+            history.visit(current)
             break
+        except (EOFError, KeyboardInterrupt):
+            return
         except Exception as error:
             print(f"Preview or history unavailable ({error}). Check the viewer on port 3939.")
             if choose("Viewer", (("retry", "Try again", ""),), allow_back=False) is None:
@@ -223,21 +292,10 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 old = reference_labels[key]
                 print(f"{variations.TRAIT_LABELS[key]:<20} {old:<24} {label}"
                       f"{' *' if old != label else ''}")
-        available = variations.available_traits(current)
-        options = []
-        linked = {}
-        for key, label in labels.items():
-            detail = "" if label == "Plain" else label
-            if key not in available:
-                edits = tuple(compatible_edits(module, current, key))
-                if not edits:
-                    continue
-                linked[key] = edits
-                hint = f"Try {edits[0][2]}"
-                detail = f"{detail}  ({hint})" if detail else hint
-            options.append((key, variations.TRAIT_LABELS[key], detail))
+        options = [(key, variations.TRAIT_LABELS[key], "" if label == "Plain" else label)
+                   for key, label in labels.items()]
         options.extend([
-            ("new", "New design", "Start with defaults"),
+            ("new", "New design", "Build step by step"),
             ("preset", "Pick a shape", "Replace body traits, keep markings"),
             ("surprise", "Surprise me", "Generate a new design"),
             ("history", "History", "Browse all discovered designs"),
@@ -261,7 +319,12 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                         size=current.size, prepared=(die, screen))
                 continue
             if action == "new":
-                candidate = DesignSpec(**module.resolve_design("d6", {}))
+                candidate = guided(pinned)
+                if candidate is None:
+                    return
+                if candidate == back:
+                    display(current, pinned, reset=True)
+                    continue
             elif action == "preset":
                 body = choose("Pick a shape", module.body_options(), allow_back=True)
                 if body is None:
@@ -290,41 +353,17 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 reference = None
             elif action == "restore":
                 candidate = pinned
-            elif action in linked:
-                edits = linked[action]
-                rows = tuple((str(i), label, detail)
-                             for i, (_, label, detail) in enumerate(edits))
-                selected = choose(f"{variations.TRAIT_LABELS[action]} (also applies the changes shown)",
-                                  rows, allow_back=True)
-                if selected is None:
-                    return
-                if selected == back:
-                    continue
-                candidate = edits[int(selected)][0]
             else:
-                # Include the current selection for stable, ascending size numbering.
-                variants = variations.variation_specs(current, action)
-                if action == "size":
-                    variants = tuple(sorted(variants, key=lambda spec: int(spec.size)))
-                choices = []
-                for i, spec in enumerate(variants):
-                    label, description = selection_options(module, spec)[action]
-                    if spec == current:
-                        description += " · Current"
-                    choices.append((str(i), label, description))
-                choices.append(("surprise", "Surprise me", "Randomize this characteristic"))
-                selected = choose(variations.TRAIT_LABELS[action], tuple(choices), allow_back=True,
-                                  always_show=("surprise",))
-                if selected is None:
+                candidate = pick(current, action)
+                if candidate is None:
                     return
-                if selected == back:
+                if candidate == back:
                     continue
-                candidate = (variations.surprise(current, trait=action)
-                             if selected == "surprise" else variants[int(selected)])
-            if (candidate, reference) == (current, pinned) and action != "new":
-                continue
-            commit(candidate, reference, reset=(action == "new" or
-                   candidate.size != current.size or reference != pinned))
+            if action != "new":
+                if (candidate, reference) == (current, pinned):
+                    continue
+                display(candidate, reference, reset=(candidate.size != current.size or reference != pinned))
+            history.visit(candidate)
         except (EOFError, KeyboardInterrupt):
             return
         except Exception as error:

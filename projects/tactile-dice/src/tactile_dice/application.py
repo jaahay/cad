@@ -145,11 +145,16 @@ def choose(
                 suffix = f" matching {query!r}" if query else ""
                 noun = "choice" if len(matching) == 1 else "choices"
                 print(f"  {len(matching)} {noun}{suffix} · Page {page + 1}/{pages}")
+            formatted = []
             for index, (key, label, description) in visible:
                 shortcut = shortcut_keys.get(key)
                 if shortcut and shortcut in shortcuts:
                     label = f"[{shortcut.upper()}] {label}"
-                print(f"  {index}) {label:<20} {description}")
+                formatted.append((index, label, description))
+            width = max((len(label) for _, label, _ in formatted), default=0)
+            digits = len(str(len(options)))
+            for index, label, description in formatted:
+                print(f"  {index:>{digits}}) {label:<{width}}  {description}".rstrip())
             if not matching:
                 print("  No matching choices. Use / to clear the search.")
             redraw = False
