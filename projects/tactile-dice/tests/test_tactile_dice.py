@@ -208,7 +208,7 @@ def test_faceted_edge_crest_is_unstable_in_both_tipping_directions() -> None:
 
 def test_public_body_grammar_is_bounded_and_meaningful() -> None:
     specs = public_custom_body_specs()
-    assert len(specs) == 260
+    assert len(specs) == 404
     assert {spec.base for spec in specs} == {slug for slug, _, _ in base_options()}
     assert tuple(slug for slug, _, _ in edge_options("pebble")) == ("plain",)
     assert all(spec.edge == "plain" for spec in specs if spec.base == "pebble")
@@ -604,7 +604,7 @@ def test_panel_preserves_all_counts_and_support(face):
 
 @pytest.mark.parametrize("texture", ("satin", "ripples", "woven", "grain", "fluted", "hammered"))
 def test_textured_border_preserves_count_field(texture):
-    spec = BodySpec("faceted", face="nested", texture=texture)
+    spec = BodySpec("faceted", face="nested", texture=texture, coverage="border")
     body = unmarked_reference(spec.slug)
     assert body.isValid()
     assert body.Volume() < unmarked_reference(BodySpec("faceted", face="nested").slug).Volume() - 1

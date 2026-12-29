@@ -113,7 +113,7 @@ def test_cli_help_uses_trait_language_and_output_modes() -> None:
     assert "--size-trial" not in result.stdout
     assert "--handoff" in result.stdout
     batch_help = " ".join(run_cli("batch", "tactile-dice", "--help").stdout.split())
-    assert "--vary {base,edge,corner,face,texture,numbers,size,intensity,surprise}" in batch_help
+    assert "--vary {base,edge,corner,face,texture,coverage,strength,numbers,size,intensity,surprise}" in batch_help
     assert "one trait" in batch_help
     assert "one axis" not in normalized_help
 
@@ -204,6 +204,12 @@ def test_all_public_body_compositions_are_reachable_in_cli(monkeypatch):
               "Choose a surface texture")
     for body in expected:
         def choose(title, options, **kwargs):
+            if title == "Choose texture coverage":
+                assert {row[0] for row in options} == {"border", "full"}
+                return body.coverage
+            if title == "Choose texture strength":
+                assert {row[0] for row in options} == {"subtle", "distinct", "pronounced"}
+                return body.strength
             index = titles.index(title)
             prefix = steps[:index]
             compatible = [item for item in expected

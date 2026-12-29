@@ -19,15 +19,18 @@ def selection_options(module, spec):
     return {
         trait: options[key]
         for trait, options, key in (
+            ("size", module.SIZE_OPTIONS, spec.size),
             ("base", module.BASE_OPTIONS, body.base),
             ("edge", module.EDGE_OPTIONS, body.edge),
             ("corner", module.CORNER_OPTIONS, body.corner),
             ("face", module.FACE_OPTIONS, body.face),
-            ("texture", module.TEXTURE_OPTIONS, body.texture),
-            ("size", module.SIZE_OPTIONS, spec.size),
             ("numbers", module.MARK_OPTIONS, spec.number_style),
             ("intensity", module.INTENSITY_OPTIONS, spec.intensity),
+            ("texture", module.TEXTURE_OPTIONS, body.texture),
+            ("coverage", module.COVERAGE_OPTIONS, body.coverage),
+            ("strength", module.STRENGTH_OPTIONS, body.strength),
         )
+        if body.texture != "plain" or trait not in variations.FINISH_OPTIONS
     }
 
 
@@ -52,7 +55,7 @@ def compatible_edits(module, spec, trait):
         if value not in best or len(changes) < len(best[value][1]):
             best[value] = (other, changes)
     for other, changes in best.values():
-        candidate = replace(spec, body=other.slug)
+        candidate = replace(spec, body=other.with_finish_of(body).slug)
         labels = describe(module, candidate)
         detail = ", ".join(f"{variations.TRAIT_LABELS[key]} → {labels[key]}" for key in changes)
         yield candidate, detail
@@ -239,10 +242,9 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
 
     def guided(reference):
         draft = plain
-        steps = tuple(selection_options(module, draft))
         previous = []
         display(draft, reference, reset=True)
-        while len(previous) < len(steps):
+        while len(previous) < len(steps := tuple(selection_options(module, draft))):
             index = len(previous)
             result = pick(draft, steps[index], f"Step {index + 1} of {len(steps)} · ")
             if result is None or result == "finish":
@@ -307,8 +309,9 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         print(f"Design {history.index + 1} of {len(history.designs)}")
         if pinned:
             rows = [("Characteristic", "Reference", "Current")]
-            for key, label in labels.items():
-                old = reference_labels[key]
+            for key in dict.fromkeys((*labels, *reference_labels)):
+                label = labels.get(key, "—")
+                old = reference_labels.get(key, "—")
                 rows.append((variations.TRAIT_LABELS[key], old, label + (" *" if old != label else "")))
             key_width = max(len(row[0]) for row in rows)
             ref_width = max(len(row[1]) for row in rows)

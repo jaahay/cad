@@ -54,7 +54,15 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 - **Edge treatment** — Natural edges, Channels, Wide Channels, Scallops, Ribs, or Soft Ridges.
 - **Corner treatment** — Natural corners or Pockets.
 - **Face treatment** — Natural faces, Nested Steps, Recessed Frame, Cushioned Panel, Contour Frame or Beveled Panel. On Balanced and Faceted, use `--face frame`, `cushioned`, `contour` or `beveled` with plain, scalloped or ribbed edges. The panel centers remain flat for the marks. The cushioned profile rounds the transition, while the bevel uses an angular slope.
-- **Surface texture** — Untextured, Satin, Ripples, Woven, Grain, Fluted or Hammered. Use `uv run cad export tactile-dice --base balanced --texture woven --numbers paws --handoff` or `uv run cad batch tactile-dice --base balanced --vary texture` on an untextured baseline. The four shallow bands around each count field fit Natural faces and Nested Steps on Balanced and Faceted with plain, scalloped or ribbed edges. Other frames and perimeter channels occupy that space. Satin uses fine engraved lines. Woven uses alternating diagonal impressions. At 16 mm, Satin uses one line per side. Fine details such as motif tips and shallow textures may soften on a 0.4 mm nozzle. Use 20 or 24 mm for more definition.
+- **Surface texture** — leave the surface smooth or choose Satin, Ripples, Woven, Grain, Fluted, Hammered, Linen, Wood grain, Pebbled leather, Honeycomb, Knurled or Stippled.
+- **Texture coverage** — Full face fills the usable flat area and leaves space around the number markings. Border adds four narrow decorative bands. Previously saved bands keep their original appearance.
+- **Texture strength** — Subtle, Distinct or Pronounced. This changes surface depth independently of number intensity.
+
+New designs start untextured. In Design in 3D, pick size and shape first, then markings and intensity. Choose a texture to reveal coverage and strength. Textures start at Full face and Distinct. They fit Natural faces and Nested Steps on Balanced or Faceted bodies with natural, scalloped or ribbed edges. On Nested Steps the full pattern stays inside the inner panel.
+
+The designer leaves a smooth outer land and omits pattern elements near markings. On a small, crowded face this can leave just a few elements. Try a larger size for more detail. These are engraved interpretations of materials. Wood grain uses flowing lines, Woven uses slanted stitches and Knurled uses diamond recesses.
+
+For a print test, compare the same marking with smooth and textured backgrounds. Check the one and six by touch, check the face nearest the print rail, and verify that each face rests steadily. Fine grooves may soften with a 0.4 mm nozzle. Physical readability and roll behavior still need testing.
 - **Number style** — Recessed pips, Paws, and other recessed motifs from the list below.
 - **Size** — 16, 20 or 24 mm.
 - **Tactile intensity** — Gentle, Standard, or Bold.
@@ -96,7 +104,8 @@ Choose a baseline die from a preset or build your own, then choose exactly one t
 - **Edge treatment** — compare compatible grooves, scoops and ridges.
 - **Corner treatment** — compare Natural corners and Pockets.
 - **Face treatment** — compare compatible panels and frames.
-- **Surface texture** — compare six textures with the plain control on a compatible body.
+- **Surface texture** — compare twelve textures with the smooth control on a compatible body.
+- **Texture coverage** and **Texture strength** — compare positions or depths on an already textured baseline.
 - **Number style** — compare all number styles (a large batch; use individual handoffs for a smaller trial).
 - **Size** — compare all three sizes with the same treatments and markings.
 - **Tactile intensity** — compare Gentle, Standard, and Bold.
@@ -244,7 +253,9 @@ uv run cad export tactile-dice --body mochi-soft --numbers paws --intensity bold
 # Compose a body without exposing CAD dimensions
 uv run cad export tactile-dice --base balanced --edge channels --face nested --numbers paws
 uv run cad export tactile-dice --base faceted --corner pockets --numbers pips --intensity bold
-uv run cad design tactile-dice --base balanced --texture woven --size 20
+uv run cad design tactile-dice --base balanced --texture wood-grain --numbers leaves --size 20
+uv run cad design tactile-dice --base faceted --texture honeycomb --coverage border --strength subtle
+uv run cad batch tactile-dice --texture linen --vary strength
 
 # Create one neutral print handoff
 uv run cad export tactile-dice --body mochi-soft --numbers paws --intensity bold --handoff

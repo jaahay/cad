@@ -105,7 +105,33 @@ def _strip(texture, scale=1.0, *, ripple_height=0.27):
     raise ValueError(texture)
 
 
-def apply_texture(body, texture, inset, scale=1.0):
+def _border_cells(texture, scale, strength):
+    from .texture import DEPTH
+    depth = DEPTH[strength] / scale
+    # One row within the compact 1.65 mm construction terrace.
+    cells = []
+    count = int(6 * scale / 1.45)
+    for i in range(-count, count + 1):
+        x = i * 1.45 / scale
+        wp = cq.Workplane("XY", origin=(x, 0, -depth))
+        if texture == "wood-grain":
+            cells.append(slot(x, .08 * (-1)**i, 1.04 / scale, .45 / scale, depth, 9 * (-1)**i))
+            continue
+        if texture == "linen":
+            wp = wp.slot2D(.91 / scale, .46 / scale, 90 * (i % 2))
+        elif texture == "pebbled-leather":
+            wp = wp.ellipse(.49 / scale, .31 / scale, i * 23)
+        elif texture == "stippled":
+            wp = wp.circle(.27 / scale)
+        elif texture in ("honeycomb", "knurled"):
+            wp = wp.polygon(6 if texture == "honeycomb" else 4, .93 / scale)
+        else:
+            raise ValueError(texture)
+        cells.append(wp.extrude(depth + .5).val())
+    return cells
+
+
+def apply_texture(body, texture, inset, scale=1.0, strength="distinct"):
     # Repeat the same band on all four sides, clear of both the 6.75 mm
     # inner panel boundary and the outer land that supports a face-down die.
     center = 7.75
@@ -113,9 +139,15 @@ def apply_texture(body, texture, inset, scale=1.0):
         # The compact terrace runs from 6.75 to 8.4. Shorten transverse
         # cuts and center them so they cannot nick either step wall.
         center = (6.75 + 8.4) / 2
-        row = _terrace_strip(texture)
+    if texture in {"satin", "ripples", "woven", "grain", "fluted", "hammered"}:
+        row = _terrace_strip(texture) if inset and scale < 1 else _strip(texture, scale)
+        # Keep existing borders at their original depth. Change only the
+        # recess depth, keeping the same lateral registration on every face.
+        factor = {"subtle": .65, "distinct": 1., "pronounced": 1.25}[strength]
+        if factor != 1:
+            row = [tool.translate((0, 0, tool.BoundingBox().zmin * (factor - 1))) for tool in row]
     else:
-        row = _strip(texture, scale)
+        row = _border_cells(texture, scale, strength)
     strip = cq.Compound.makeCompound(row).translate((0, center, -inset))
     cutter = cq.Compound.makeCompound([
         strip.rotate((0, 0, 0), (0, 0, 1), angle) for angle in range(0, 360, 90)

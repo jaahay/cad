@@ -223,7 +223,7 @@ def test_guided_linked_edit_requires_confirmation(monkeypatch, tmp_path):
     path = tmp_path / "history.json"
     # Mochi is too round for pockets. Declining must leave the draft alone.
     show = Mock()
-    session(monkeypatch, path, ["1", "0", "1", "back", "1", "apply", "finish", None], show)
+    session(monkeypatch, path, ["0", "1", "0", "1", "back", "1", "apply", "finish", None], show)
     assert show.call_count == 3
     saved, = History(project, path).designs
     assert saved.as_dict() == project.resolve_design("d6", {"base": "balanced", "corner": "pockets"})
@@ -271,3 +271,13 @@ def test_style_numbers_stay_fixed_after_selection(monkeypatch, tmp_path):
         "finish", "numbers", "1", "numbers", "0", "export", None,
     ], Mock())
     assert handoff.call_args.args[2] == "pips"
+
+
+def test_guided_texture_settings_and_backtracking(monkeypatch, tmp_path):
+    from tactile_dice.blueprints.d6.body import resolve_body_spec
+    path = tmp_path / "history.json"
+    # Keep the first seven choices, try Satin, undo coverage, then choose a border.
+    session(monkeypatch, path, ["0"] * 7 + ["1", "0", "back", "1", "2", None], Mock())
+    saved, = History(project, path).designs
+    body = resolve_body_spec(saved.body)
+    assert (body.texture, body.coverage, body.strength) == ("satin", "border", "pronounced")

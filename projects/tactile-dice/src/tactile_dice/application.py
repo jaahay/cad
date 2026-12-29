@@ -28,6 +28,8 @@ BATCH_TRAIT_OPTIONS = (
     ("corner", "Corner treatment", "Compare corner treatments."),
     ("face", "Face treatment", "Compare face treatments."),
     ("texture", "Surface texture", "Compare surface textures."),
+    ("coverage", "Texture coverage", "Compare full faces and borders."),
+    ("strength", "Texture strength", "Compare relief depths."),
     ("numbers", "Number style", "Keep the other traits fixed and compare number styles."),
     ("size", "Size", "Compare 16, 20 and 24 mm."),
     ("intensity", "Tactile intensity", "Compare Gentle, Standard, and Bold."),
@@ -76,6 +78,8 @@ def print_options(module) -> None:
         ("Corner treatment", module.corner_options()),
         ("Face treatment", module.face_options()),
         ("Surface texture", module.texture_options()),
+        ("Texture coverage", tuple((k, *v) for k, v in module.COVERAGE_OPTIONS.items())),
+        ("Texture strength", tuple((k, *v) for k, v in module.STRENGTH_OPTIONS.items())),
         ("Number styles", module.mark_options()),
         ("Sizes", tuple((key, *value) for key, value in module.SIZE_OPTIONS.items())),
         ("Tactile intensity", module.intensity_options()),
@@ -194,13 +198,15 @@ def choose(
 
 def choose_custom_body(module) -> str | None:
     """Interactively compose one public body specification."""
-    steps = ("base", "edge", "corner", "face", "texture")
+    steps = ("base", "edge", "corner", "face", "texture", "coverage", "strength")
     titles = {
         "base": "Choose a base character",
         "edge": "Choose an edge treatment",
         "corner": "Choose a corner treatment",
         "face": "Choose a face treatment",
         "texture": "Choose a surface texture",
+        "coverage": "Choose texture coverage",
+        "strength": "Choose texture strength",
     }
     selected: dict[str, str] = {}
     index = 0
@@ -213,6 +219,10 @@ def choose_custom_body(module) -> str | None:
             options = tuple(module.edge_options(selected["base"]))
         elif trait == "corner":
             options = tuple(module.corner_options(selected["base"]))
+        elif trait in ("coverage", "strength"):
+            if selected["texture"] == "plain":
+                break
+            options = tuple((k, *v) for k, v in variations().FINISH_OPTIONS[trait].items())
         elif trait == "texture":
             options = module.texture_options(**selected)
             if len(options) == 1:
@@ -237,12 +247,7 @@ def choose_custom_body(module) -> str | None:
         selected[trait] = choice
         index += 1
 
-    return module.make_custom_body_slug(
-        selected["base"],
-        selected["edge"],
-        selected["corner"],
-        selected["face"], selected["texture"],
-    )
+    return module.make_custom_body_slug(**selected)
 
 
 def choose_body(module) -> str | None:
@@ -679,6 +684,8 @@ def parameters(module):
         "corner": ("--corner", tuple(module.CORNER_OPTIONS), "Corner treatment"),
         "face": ("--face", tuple(module.FACE_OPTIONS), "Face treatment"),
         "texture": ("--texture", tuple(module.TEXTURE_OPTIONS), "Surface texture"),
+        "coverage": ("--coverage", tuple(module.COVERAGE_OPTIONS), "Texture coverage"),
+        "strength": ("--strength", tuple(module.STRENGTH_OPTIONS), "Texture strength"),
         "number_style": ("--numbers", tuple(module.MARK_OPTIONS), "Number style"),
         "intensity": ("--intensity", tuple(module.INTENSITY_OPTIONS), "Tactile intensity"),
         "size": ("--size", tuple(module.SIZE_OPTIONS), "Nominal die size in mm (default 16)"),

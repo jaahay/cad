@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 import cadquery as cq
 
+from .texture import full_face_tools
 from .body import BodySpec, count_surface_plane
 from .design import intensity_depth
 from .size_trial import PROFILES
@@ -41,17 +42,18 @@ def validate_mark_style(mark_style: str) -> None:
 def _cut_counts(
     body: cq.Shape, mark_style: str, depth: float,
     surface_at: Callable[[str, float, float], cq.Plane],
-    *, pitch: float, radius: float, limit: float | None, scale: float, cut=None,
+    *, spec: BodySpec, pitch: float, radius: float, limit: float | None, scale: float, cut=None,
 ) -> cq.Shape:
     validate_definition()
     validate_mark_style(mark_style)
     cut = cut or (lambda body, tool: body.cut(tool))
+    layouts = {}
     for face, value in FACE_VALUES.items():
         tools = cutters(mark_style, value, face, surface_at, pitch, depth, scale)
         if tools is not None:
-            for tool in tools:
-                body = cut(body, tool)
+            layouts[face] = list(tools)
             continue
+        layouts[face] = []
         for x, y in PIPS[value]:
             u, v = x * pitch, y * pitch
             surface = surface_at(face, u, v)
@@ -59,7 +61,16 @@ def _cut_counts(
                 cutter = pip_cutter(surface, depth, radius=radius)
             else:
                 cutter = motif_cutter(face, surface, MOTIF_STYLES[mark_style], depth, limit=limit)
-            body = cut(body, cutter)
+            layouts[face].append(cutter)
+    if spec.texture != "plain" and spec.coverage == "full":
+        # Cut background first. Only the subsequent count cuts get preview ink.
+        for face, markings in layouts.items():
+            detail = full_face_tools(spec, scale, face, markings)
+            if detail is not None:
+                body = body.cut(detail)
+    for markings in layouts.values():
+        for tool in markings:
+            body = cut(body, tool)
     return body
 
 
@@ -86,6 +97,6 @@ def finish_die(
     die = _cut_counts(
         body, mark_style, depth,
         lambda face, u, v: count_surface_plane(spec, face, u, v),
-        pitch=pitch, radius=pip_radius(depth, opening), limit=limit, scale=scale, cut=cut,
+        spec=spec, pitch=pitch, radius=pip_radius(depth, opening), limit=limit, scale=scale, cut=cut,
     )
     return die if scale == 1 else die.scale(scale)
