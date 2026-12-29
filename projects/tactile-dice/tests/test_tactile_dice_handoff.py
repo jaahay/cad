@@ -1,9 +1,12 @@
 import json
 import random
+from dataclasses import replace
 
 import pytest
 
-from tactile_dice.blueprints.d6.body import PRESET_SPECS, public_body_specs, resolve_body_spec
+from tactile_dice.blueprints.d6.body import (
+    PRESET_SPECS, public_body_specs, resolve_body_spec, validate_body_spec,
+)
 from tactile_dice.blueprints.d6.design import DesignSpec, INTENSITY_DEPTHS
 from tactile_dice.blueprints.d6.die import MARK_STYLES
 from tactile_dice.blueprints.d6.variations import (
@@ -58,12 +61,19 @@ def assert_one_trait_variation(baseline, trait, available):
     assert len(variants) > 1
     assert len({tuple(visible_traits(v).values()) for v in variants}) == len(variants)
     for candidate in variants[1:]:
-        changed = {
-            key for key, value in visible_traits(candidate).items()
-            if original[key] != value
-        }
+        visible = visible_traits(candidate)
+        # Only texture can reveal or hide the two dependent settings.
+        if original.keys() != visible.keys():
+            assert trait == "texture"
+            assert (original.keys() ^ visible.keys()) == {"coverage", "strength"}
+            assert "plain" in (original["texture"], visible["texture"])
+        changed = {key for key in original.keys() & visible.keys()
+                   if original[key] != visible[key]}
         assert changed == {trait}
-        assert resolve_body_spec(candidate.body) in public_body_specs()
+        body = resolve_body_spec(candidate.body)
+        validate_body_spec(body, public=True)
+        assert resolve_body_spec(body.slug) == body
+        assert replace(body, coverage="full", strength="distinct") in public_body_specs()
 
 
 @pytest.mark.parametrize(
@@ -104,7 +114,7 @@ def test_availability_preserves_other_traits_and_uses_all_safe_alternatives():
     assert len(variation_specs(mochi, "edge")) == 6
 
     decorated = DesignSpec("custom--balanced--channels--pockets--nested", "paws")
-    assert available_traits(decorated) == tuple(t for t in TRAITS if t != "texture")
+    assert available_traits(decorated) == tuple(t for t in TRAITS if t not in ("texture", "coverage", "strength"))
     assert tuple(v.body for v in variation_specs(decorated, "base")) == (
         decorated.body, "custom--faceted--channels--pockets--nested",
     )
@@ -197,13 +207,12 @@ def test_texture_batch_preserves_decorated_baseline():
     variants = variation_specs(baseline, "texture")
     assert [resolve_body_spec(v.body).texture for v in variants] == [
         "plain", "satin", "ripples", "woven", "grain", "fluted", "hammered",
+        "linen", "wood-grain", "pebbled-leather", "honeycomb", "knurled", "stippled",
     ]
     assert_one_trait_variation(baseline, "texture", available_traits(baseline))
 
 
 def test_size_batch_preserves_other_traits_and_scales_support(tmp_path):
-    from dataclasses import replace
-
     baseline = replace(BASELINE.spec, size="20")
     batch = variation_specs(baseline, "size")
     assert [v.size for v in batch] == ["20", "24", "16"]

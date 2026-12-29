@@ -255,6 +255,7 @@ uv run cad export tactile-dice --base balanced --edge channels --face nested --n
 uv run cad export tactile-dice --base faceted --corner pockets --numbers pips --intensity bold
 uv run cad design tactile-dice --base balanced --texture wood-grain --numbers leaves --size 20
 uv run cad design tactile-dice --base faceted --texture honeycomb --coverage border --strength subtle
+uv run cad batch tactile-dice --base balanced --vary texture
 uv run cad batch tactile-dice --texture linen --vary strength
 
 # Create one neutral print handoff
