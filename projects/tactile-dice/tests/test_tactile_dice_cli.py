@@ -40,7 +40,7 @@ def test_cli_lists_friendly_choices_and_script_ids() -> None:
     assert "[id: hearts]" in result.stdout
     assert "[id: recessed-hearts]" not in result.stdout
     assert "[id: bubbles]" not in result.stdout
-    assert "[id: buttons]" not in result.stdout
+    assert "[id: buttons]" not in result.stdout.split("Number styles:", 1)[1]
     assert "Tactile intensity:" in result.stdout
     assert "Gentle" in result.stdout
     assert "[id: bold]" in result.stdout

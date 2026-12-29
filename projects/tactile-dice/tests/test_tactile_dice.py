@@ -208,7 +208,7 @@ def test_faceted_edge_crest_is_unstable_in_both_tipping_directions() -> None:
 
 def test_public_body_grammar_is_bounded_and_meaningful() -> None:
     specs = public_custom_body_specs()
-    assert len(specs) == 536
+    assert len(specs) == 549
     assert {spec.base for spec in specs} == {slug for slug, _, _ in base_options()}
     assert tuple(slug for slug, _, _ in edge_options("pebble")) == ("plain",)
     assert all(spec.edge == "plain" for spec in specs if spec.base == "pebble")
@@ -779,3 +779,48 @@ def test_special_markings_on_larger_dice(style, size):
     die = build_design("nested-steps", style, size=size)["die"]
     assert die.isValid() and len(die.Solids()) == 1
     assert_special_markings(die, style, size)
+
+
+def test_button_choices_follow_the_selected_edge():
+    assert [key for key, *_ in corner_options("pillow", "plain")] == ["plain", "buttons"]
+    assert [key for key, *_ in corner_options("pillow", "ribs")] == ["plain"]
+    with pytest.raises(ValueError, match="natural edges"):
+        make_custom_body_slug("pillow", edge="ribs", corner="buttons")
+
+
+@pytest.mark.parametrize("size", ["16", "20", "24"])
+def test_pillow_button_retains_tip_and_gathers_three_folds(size):
+    from math import sin
+
+    shape = build_body(make_custom_body_slug("pillow", corner="buttons"), size)
+    scale = int(size) / 24
+    center = cq.Vector(7.8, 7.8, 7.8)
+    diagonal = cq.Vector(1, 1, 1).normalized()
+
+    def inside(direction, depth):
+        return shape.isInside((center.multiply(scale) +
+                               direction.multiply(4.2 * scale - depth)).toTuple())
+
+    assert inside(diagonal, .02)
+    for axis in range(3):
+        along = cq.Vector(*(-2 if i == axis else 1 for i in range(3))).normalized()
+        collar = diagonal.multiply(cos(.38)) - along.multiply(sin(.38))
+        assert not inside(collar, .22)
+        assert inside(collar, .30)
+        fold = diagonal.multiply(cos(.62)) + along.multiply(sin(.62))
+        assert not inside(fold, .12)
+        assert inside(fold, .30)
+
+
+def test_gathers_remove_material_without_cutting_the_button_or_face():
+    from tactile_dice.blueprints.d6.geometry import apply_pillow_buttons, surface_profile
+
+    pillow = surface_profile("pillow", 1).solid()
+    collar = apply_pillow_buttons(pillow, 1, folds=False)
+    gathered = apply_pillow_buttons(pillow, 1)
+    assert gathered.Volume() < collar.Volume() < pillow.Volume()
+    for signs in product((-1, 1), repeat=3):
+        assert gathered.isInside(tuple(sign * 10.20 for sign in signs))
+    # The six's outermost pips and surrounding face field stay clear.
+    for face in FACE_VALUES:
+        assert gathered.isInside(face_point(face, 6.6, 4.7, 11.6))

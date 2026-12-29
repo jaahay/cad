@@ -17,7 +17,7 @@ from .surfaces import PANEL_DEPTH, apply_texture, decorate_face
 from .geometry import (
     CROWN_PROFILES,
     surface_profile,
-    apply_corner_pockets,
+    apply_corner_pockets, apply_pillow_buttons,
     apply_edge_channels,
     apply_edge_ribs,
     apply_edge_scallops,
@@ -50,6 +50,7 @@ EDGE_OPTIONS = {
 
 CORNER_OPTIONS = {
     "plain": ("Natural corners", "Keep the base corners."),
+    "buttons": ("Buttons", "A rounded tip gathered into three folds on Pillow."),
     "pockets": ("Pockets", "Scooped corner shoulders with preserved crests."),
 }
 
@@ -163,6 +164,9 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
         raise ValueError(f"Unknown edge treatment: {spec.edge}")
     if spec.corner not in CORNER_OPTIONS:
         raise ValueError(f"Unknown corner treatment: {spec.corner}")
+    if spec.corner == "buttons" and (spec.base != "pillow" or spec.edge != "plain"):
+        raise ValueError("Buttons follow Pillow’s rounded corners. Choose Pillow with natural edges "
+                         "to leave room for the three folds.")
     if spec.coverage not in COVERAGE_OPTIONS or spec.strength not in STRENGTH_OPTIONS:
         raise ValueError("Unknown texture coverage or strength")
     if spec.texture == "plain" and (spec.coverage != "full" or spec.strength != "distinct"):
@@ -297,6 +301,8 @@ def build_body_spec(spec: BodySpec, profile=PROFILES["24"]) -> cq.Shape:
         body = _EDGE_BUILDERS[spec.edge](body)
     if spec.corner == "pockets":
         body = apply_corner_pockets(body)
+    elif spec.corner == "buttons":
+        body = apply_pillow_buttons(body, profile.scale)
     if spec.face == "nested":
         body = apply_nested_steps(body, outer=16.8) if compact else apply_nested_steps(body)
     elif spec.face != "plain":
