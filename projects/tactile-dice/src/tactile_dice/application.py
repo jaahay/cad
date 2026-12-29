@@ -119,6 +119,7 @@ def choose(
     allow_back: bool,
     always_show: tuple[str, ...] = (),
     focus: str | None = None,
+    back_label: str = "go back",
 ) -> str | None:
     # Small menus retain their ordinary numbered presentation. Large catalogues
     # offer search and paging with stable original choice numbers.
@@ -133,7 +134,7 @@ def choose(
     query = ""
     redraw = True
 
-    commands = "B to go back, Q to quit" if allow_back else "Q to quit"
+    commands = f"B to {back_label}, Q to quit" if allow_back else "Q to quit"
     shortcut_keys = {"new": "d", "surprise": "s", "history": "h", "reference": "r",
                      "clear": "c", "export": "e", "previous": "p", "next": "n"}
     shortcuts = {shortcut_keys[key]: key for key, _, _ in options

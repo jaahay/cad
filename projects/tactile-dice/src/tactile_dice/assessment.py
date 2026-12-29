@@ -116,8 +116,13 @@ def quality_notes(report):
                if row["kind"] == kind):
             notes.append(f"May stop on an {kind}." if kind == "edge" else
                          "May stop on a corner.")
-    if any(row["finding"] == "inconclusive" for row in report["rest_samples"]):
-        notes.append("Some resting positions are uncertain. Test rolls on a printed sample.")
+    for kind in ("face", "edge", "corner"):
+        positions = ["–".join(map(str, row["downward_faces"])) for row in report["rest_samples"]
+                     if row["kind"] == kind and row["finding"] == "inconclusive"]
+        if positions:
+            label = kind + ("s" if len(positions) > 1 else "")
+            notes.append(f"With {label} {', '.join(positions)} down, the tilt test was too "
+                         "close to call. Check whether the printed die stays there or tips over.")
     return notes
 
 

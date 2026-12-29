@@ -28,7 +28,10 @@ Run **Tasks → Run Task → CAD: Open Designer**, select Tactile Dice and Desig
 - Change any characteristic directly; **Surprise me** inside its menu randomizes that
   characteristic. Top-level **Surprise me** generates a fresh compatible design.
 - **New design** guides you through a Balanced die one setting at a time. Use **B** to
-  revisit a step or **Finish now** to keep the rest. Only the finished design enters history.
+  undo the last choice and try that step again. The prompt names the step, even during
+  a search. **Finish now** keeps the remaining settings. From Design options, **B** still
+  revisits the last completed step until you change designs or edit a setting directly.
+  Completed designs stay in history. Intermediate previews do not.
   Later sessions offer **New design** and the saved designs, with **Last viewed** marked.
   **History** stores distinct designs in discovery order in `~/.tactile-dice/history.json`.
   Previous and Next revisit discoveries. A previous favorite is imported once.
