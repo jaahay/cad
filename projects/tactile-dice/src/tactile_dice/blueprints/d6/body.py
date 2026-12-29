@@ -43,7 +43,7 @@ BASE_OPTIONS = {
 }
 
 EDGE_OPTIONS = {
-    "plain": ("Plain", "No added edge treatment."),
+    "plain": ("Natural edges", "No added edge treatment."),
     "channels": ("Channels", "Shallow perimeter grooves."),
     "wide-channels": ("Wide Channels", "Broader, deeper perimeter grooves."),
     "scallops": ("Scallops", "Paired soft scoops along the twelve edges."),
@@ -52,12 +52,12 @@ EDGE_OPTIONS = {
 }
 
 CORNER_OPTIONS = {
-    "plain": ("Plain", "Keep the base corners."),
+    "plain": ("Natural corners", "Keep the base corners."),
     "pockets": ("Pockets", "Scooped corner shoulders with preserved crests."),
 }
 
 TEXTURE_OPTIONS = {
-    "plain": ("Plain", "Untextured surface."),
+    "plain": ("Untextured", "Untextured surface."),
     "satin": ("Satin", "Fine linear engraving."),
     "ripples": ("Ripples", "Undulating grooves."),
     "woven": ("Woven", "Alternating diagonal stitches."),
@@ -67,7 +67,7 @@ TEXTURE_OPTIONS = {
 }
 
 FACE_OPTIONS = {
-    "plain": ("Plain", "Keep the base faces."),
+    "plain": ("Natural faces", "Keep the base faces."),
     "frame": ("Recessed Frame", "One broad rounded groove."),
     "cushioned": ("Cushioned Panel", "A softly rolled transition into the count field."),
     "contour": ("Contour Frame", "Two concentric rounded grooves."),

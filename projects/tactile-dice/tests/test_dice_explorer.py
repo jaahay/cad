@@ -41,7 +41,7 @@ def test_explicit_comparison_and_non_destructive_history(monkeypatch, tmp_path):
     path = tmp_path / "history.json"
     show = Mock()
     _, handoff = session(monkeypatch, path, [
-        "reference", "numbers", "1", "size", "1", "previous",
+        "finish", "reference", "numbers", "1", "size", "1", "previous",
         "preset", "facet", "history", "2", "export", "clear", None,
     ], show)
     history = History(project, path)
@@ -52,16 +52,19 @@ def test_explicit_comparison_and_non_destructive_history(monkeypatch, tmp_path):
     assert len(show.call_args_list[0].args) == 1
     assert len(show.call_args_list[1].args) == 2
     assert len(show.call_args.args) == 1
+    assert show.call_args_list[1].kwargs["names"] == ["Reference Body", "Current Body"]
+    assert show.call_args_list[1].kwargs["colors"] == ["#E8E1D3", "#E8E1D3"]
+    assert show.call_args_list[1].kwargs["modes"] == [Render.FACES, Render.FACES]
     assert show.call_args.kwargs["modes"] == [Render.FACES]
     assert show.call_args.kwargs["reset_camera"] == Camera.RESET
     handoff.assert_called_once_with(project, history.designs[2].body, "paws",
                                     "standard", size="20", prepared=ANY)
 
 
-def test_resume_new_and_no_duplicate_designs(monkeypatch, tmp_path):
+def test_choose_saved_design_and_no_duplicate_designs(monkeypatch, tmp_path):
     path = tmp_path / "history.json"
-    session(monkeypatch, path, ["numbers", "1", None], Mock())
-    _, handoff = session(monkeypatch, path, ["export", "new", "next", "export", None], Mock())
+    session(monkeypatch, path, ["finish", "numbers", "1", None], Mock())
+    _, handoff = session(monkeypatch, path, ["1", "export", "new", "finish", "next", "export", None], Mock())
     assert [call.args[2] for call in handoff.call_args_list] == ["paws", "paws"]
     assert len(History(project, path).designs) == 2
 
@@ -69,7 +72,7 @@ def test_resume_new_and_no_duplicate_designs(monkeypatch, tmp_path):
 def test_failed_preview_retains_current_and_history(monkeypatch, tmp_path):
     path = tmp_path / "history.json"
     show = Mock(side_effect=[None, RuntimeError("offline"), None])
-    _, handoff = session(monkeypatch, path, ["numbers", "1", "export", None], show)
+    _, handoff = session(monkeypatch, path, ["finish", "numbers", "1", "export", None], show)
     assert len(History(project, path).designs) == 1
     assert handoff.call_args.args[2] == "pips"
 
@@ -79,7 +82,7 @@ def test_import_previous_favorite(monkeypatch, tmp_path):
     favorite = tmp_path / "favorite.json"
     favorite.write_text(json.dumps({"body": "facet", "number_style": "paws",
                                     "intensity": "standard"}), encoding="utf-8")
-    _, handoff = session(monkeypatch, path, ["export", None], Mock())
+    _, handoff = session(monkeypatch, path, ["0", "export", None], Mock())
     assert handoff.call_args.args[2] == "paws"
     assert handoff.call_args.kwargs["size"] == "24"
     assert favorite.exists()
@@ -196,8 +199,44 @@ def test_single_session_owns_history(monkeypatch, tmp_path):
         session(monkeypatch, path, [], show)
         show.assert_not_called()
         assert not path.exists()
-    session(monkeypatch, path, [None], show)
+    session(monkeypatch, path, ["finish", None], show)
     assert path.exists()
+
+
+def test_cancel_first_build_does_not_save_partial_design(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    session(monkeypatch, path, ["1", "back", None], Mock())
+    assert not path.exists()
+
+
+def test_saved_design_menu_precedes_preview(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    session(monkeypatch, path, ["finish", "numbers", "1", None], Mock())
+    show = Mock()
+    session(monkeypatch, path, [None], show)
+    show.assert_not_called()
+    _, handoff = session(monkeypatch, path, ["new", "back", "0", "export", None], Mock())
+    assert handoff.call_args.args[2] == "pips"
+
+
+def test_guided_linked_edit_requires_confirmation(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    # Mochi is too round for pockets. Declining must leave the draft alone.
+    show = Mock()
+    session(monkeypatch, path, ["1", "0", "1", "back", "1", "apply", "finish", None], show)
+    assert show.call_count == 3
+    saved, = History(project, path).designs
+    assert saved.as_dict() == project.resolve_design("d6", {"base": "balanced", "corner": "pockets"})
+
+
+def test_menu_columns_include_shortcut_and_number_width(monkeypatch, capsys):
+    from tactile_dice.application import choose
+    rows = tuple((str(i), "Base", "Value") for i in range(14))
+    monkeypatch.setattr("builtins.input", lambda _: "q")
+    choose("Menu", rows + (("export", "Export print files", "Value"),), allow_back=False)
+    lines = [line for line in capsys.readouterr().out.splitlines() if "Value" in line]
+    assert len(lines) == 15
+    assert len({line.index("Value") for line in lines}) == 1
 
 
 def test_viewer_return_without_model_acknowledgement_is_failure(monkeypatch):
@@ -217,3 +256,18 @@ def test_viewer_confirmation_waits_for_model_update(monkeypatch):
     show = Mock()
     deliver_scene(show, lambda: next(statuses), ())
     show.assert_called_once()
+
+
+def test_catalog_number_can_be_entered_from_any_page(monkeypatch):
+    from tactile_dice.application import choose
+    options = tuple(project.mark_options())
+    monkeypatch.setattr("builtins.input", lambda _: "24")
+    assert choose("Number style", options, allow_back=True) == options[23][0]
+
+
+def test_style_numbers_stay_fixed_after_selection(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    _, handoff = session(monkeypatch, path, [
+        "finish", "numbers", "1", "numbers", "0", "export", None,
+    ], Mock())
+    assert handoff.call_args.args[2] == "pips"

@@ -22,11 +22,16 @@ Use B to return to project selection or Q to quit.
 on port 3939. Stop any Preview Blueprint Changes watcher first so it won't replace your view.
 Run **Tasks → Run Task → CAD: Open Designer**, select Tactile Dice and Design in 3D, or run `uv run cad design tactile-dice`.
 
+- The number style menu uses the same numbers across pages and designs. Enter any
+  style number directly, use **N** or **P** to browse, or type `/whale` to search.
+  A search filters the list without changing the available numbers.
 - Change any characteristic directly; **Surprise me** inside its menu randomizes that
   characteristic. Top-level **Surprise me** generates a fresh compatible design.
-- **New design** restores defaults. **History** retains each distinct successfully
-  viewed design in `~/.tactile-dice/history.json`; Previous and Next revisit discoveries.
-  The explorer resumes the last viewed design. A previous favorite is imported once.
+- **New design** guides you through a Balanced die one setting at a time. Use **B** to
+  revisit a step or **Finish now** to keep the rest. Only the finished design enters history.
+  Later sessions offer **New design** and the saved designs, with **Last viewed** marked.
+  **History** stores distinct designs in discovery order in `~/.tactile-dice/history.json`.
+  Previous and Next revisit discoveries. A previous favorite is imported once.
   Close an existing design session before opening another, so discoveries cannot
   overwrite each other.
 - **Set reference** keeps a design beside the current die. Replace, restore or clear
@@ -46,15 +51,15 @@ samples for tactile clarity, especially detailed designs. Restart after source c
 Start from one of the six familiar presets, or choose **Build your own** and compose the body from semantic traits:
 
 - **Base character** — Balanced, Mochi, Spherocube, Faceted, Pillow, Pebble, or Barrel.
-- **Edge treatment** — Plain, Channels, Wide Channels, Scallops, Ribs, or Soft Ridges.
-- **Corner treatment** — Plain or Pockets.
-- **Face treatment** — Plain, Nested Steps, Recessed Frame, Cushioned Panel, Contour Frame or Beveled Panel. On Balanced and Faceted, use `--face frame`, `cushioned`, `contour` or `beveled` with plain, scalloped or ribbed edges. The panel centers remain flat for the marks. The cushioned profile rounds the transition, while the bevel uses an angular slope.
-- **Surface texture** — Plain, Satin, Ripples, Woven, Grain, Fluted or Hammered. Use `uv run cad export tactile-dice --base balanced --texture woven --numbers paws --handoff` or `uv run cad batch tactile-dice --base balanced --vary texture` on an untextured baseline. The four shallow bands around each count field fit Plain and Nested Steps on Balanced and Faceted with plain, scalloped or ribbed edges. Other frames and perimeter channels occupy that space. Satin uses fine engraved lines. Woven uses alternating diagonal impressions. At 16 mm, Satin uses one line per side. Fine details such as motif tips and shallow textures may soften on a 0.4 mm nozzle. Use 20 or 24 mm for more definition.
+- **Edge treatment** — Natural edges, Channels, Wide Channels, Scallops, Ribs, or Soft Ridges.
+- **Corner treatment** — Natural corners or Pockets.
+- **Face treatment** — Natural faces, Nested Steps, Recessed Frame, Cushioned Panel, Contour Frame or Beveled Panel. On Balanced and Faceted, use `--face frame`, `cushioned`, `contour` or `beveled` with plain, scalloped or ribbed edges. The panel centers remain flat for the marks. The cushioned profile rounds the transition, while the bevel uses an angular slope.
+- **Surface texture** — Untextured, Satin, Ripples, Woven, Grain, Fluted or Hammered. Use `uv run cad export tactile-dice --base balanced --texture woven --numbers paws --handoff` or `uv run cad batch tactile-dice --base balanced --vary texture` on an untextured baseline. The four shallow bands around each count field fit Natural faces and Nested Steps on Balanced and Faceted with plain, scalloped or ribbed edges. Other frames and perimeter channels occupy that space. Satin uses fine engraved lines. Woven uses alternating diagonal impressions. At 16 mm, Satin uses one line per side. Fine details such as motif tips and shallow textures may soften on a 0.4 mm nozzle. Use 20 or 24 mm for more definition.
 - **Number style** — Recessed pips, Paws, and other recessed motifs from the list below.
 - **Size** — 16, 20 or 24 mm.
 - **Tactile intensity** — Gentle, Standard, or Bold.
 
-The CAD-facing dimensions behind those choices stay internal. For example, users choose **Channels**, not a groove width in millimeters. Compatibility is likewise handled by the grammar: **Pockets** are hidden for the very round Mochi and Spherocube bases because they would add little useful geometry, and **Nested Steps** are hidden there because the current panel proportions would shrink the nominal envelope.
+The CAD-facing dimensions behind those choices stay internal. For example, users choose **Channels**, not a groove width in millimeters. In the 3D designer, choosing Pockets on a rounded base such as Mochi shows why it needs a different shape. Review the proposed changes and confirm them together, or press **B** to keep your current shape. The print-only builder lists compatible treatments for the shape you chose.
 
 The grammar exposes compatible body traits with any count style and tactile intensity. Standard intensity remains the default mark geometry.
 
@@ -89,7 +94,7 @@ Choose a baseline die from a preset or build your own, then choose exactly one t
 
 - **Base character** — compare compatible foundational silhouettes.
 - **Edge treatment** — compare compatible grooves, scoops and ridges.
-- **Corner treatment** — compare Plain and Pockets.
+- **Corner treatment** — compare Natural corners and Pockets.
 - **Face treatment** — compare compatible panels and frames.
 - **Surface texture** — compare six textures with the plain control on a compatible body.
 - **Number style** — compare all number styles (a large batch; use individual handoffs for a smaller trial).
@@ -227,7 +232,7 @@ Every design keeps the same d6 rules:
 
 Scripted exports and batches default to 16 mm Mochi with standard recessed pips. Choose a preset with `--body` or compose a custom body with individual traits. Custom bodies start with Balanced and plain treatments. Equivalent preset and custom selections share a raw export directory. Handoffs and batches retain descriptive preset names.
 
-Use [developer preview](../../README.md#watching-blueprint-changes) to follow source changes. For interactive editing, `uv run cad design tactile-dice` resumes history unless you specify starting traits.
+Use [developer preview](../../README.md#watching-blueprint-changes) to follow source changes. For interactive editing, `uv run cad design tactile-dice` offers a choice of new or saved designs unless you specify starting traits.
 
 ```sh
 # Show names, descriptions, and ids

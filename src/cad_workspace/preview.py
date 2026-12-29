@@ -57,8 +57,13 @@ def preview(spec: ProjectSpec, blueprint: str, port: int, parameters: dict[str, 
         raise TypeError("parts must be a non-empty mapping")
     if any(not isinstance(name, str) or not name for name in parts):
         raise TypeError("part names must be non-empty strings")
+    settings = {}
+    if getattr(module, "PREVIEW_FACES_ONLY", False):
+        from ocp_vscode import Render
+        settings = dict(modes=[Render.FACES] * len(parts), axes=False, axes0=False,
+                        grid=False, metalness=0.0, roughness=0.65)
     deliver_scene(show, lambda: send_command("status", port=port),
-                  tuple(parts.values()), names=list(parts), port=port)
+                  tuple(parts.values()), names=list(parts), port=port, **settings)
     print(f"Previewed {spec.slug}/{blueprint}", flush=True)
 
 
