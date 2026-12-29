@@ -121,8 +121,8 @@ def quality_notes(report):
                      if row["kind"] == kind and row["finding"] == "inconclusive"]
         if positions:
             label = kind + ("s" if len(positions) > 1 else "")
-            notes.append(f"With {label} {', '.join(positions)} down, the tilt test was too "
-                         "close to call. Check whether the printed die stays there or tips over.")
+            notes.append(f"With {label} {', '.join(positions)} down, the tilt test is uncertain."
+                         " Check whether the printed die stays there or tips over.")
     return notes
 
 
