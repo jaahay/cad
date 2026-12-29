@@ -55,7 +55,7 @@ Start from one of the six familiar presets, or choose **Build your own** and com
 
 - **Base character** — Balanced, Mochi, Spherocube, Faceted, Pillow, Pebble, or Barrel.
 - **Edge treatment** — Natural edges, Channels, Wide Channels, Scallops, Ribs, or Soft Ridges.
-- **Corner treatment** — Natural corners or Pockets.
+- **Corner treatment** — Natural corners, Pockets or Buttons.
 - **Face treatment** — Natural faces, Nested Steps, Recessed Frame, Cushioned Panel, Contour Frame or Beveled Panel. On Balanced and Faceted, use `--face frame`, `cushioned`, `contour` or `beveled` with plain, scalloped or ribbed edges. The panel centers remain flat for the marks. The cushioned profile rounds the transition, while the bevel uses an angular slope.
 - **Surface texture** — leave the surface smooth or choose Satin, Ripples, Woven, Grain, Fluted, Hammered, Linen, Wood grain, Pebbled leather, Honeycomb, Knurled or Stippled.
 - **Texture coverage** — Full face fills the usable flat area and leaves space around the number markings. Border adds four narrow decorative bands. Previously saved bands keep their original appearance.
@@ -117,7 +117,7 @@ Choose a baseline die from a preset or build your own, then choose exactly one t
 
 - **Base character** — compare compatible foundational silhouettes.
 - **Edge treatment** — compare compatible grooves, scoops and ridges.
-- **Corner treatment** — compare Natural corners and Pockets.
+- **Corner treatment** — compare Natural corners with Pockets or Buttons where available.
 - **Face treatment** — compare compatible panels and frames.
 - **Surface texture** — compare twelve textures with the smooth control on a compatible body.
 - **Texture coverage** and **Texture strength** — compare positions or depths on an already textured baseline.
@@ -407,3 +407,18 @@ physical rest checks, with gentle Mochi as another useful comparison.
 ## [The Little Dice Workshop](workshop/README.md)
 
 Browse creative studies, design cards and the geometry review. Concept cards may include ideas still awaiting development.
+
+### The Button Cushion
+
+Choose **Pillow → Natural edges → Buttons**. The rounded tip stays at its original height.
+A recessed ring surrounds it and three short folds run out along the edges. Other edge
+treatments would use that space. The existing Cushioned Panel needs a flatter face.
+
+```powershell
+uv run cad design tactile-dice --base pillow --corner buttons --size 16
+```
+
+Set a reference and switch to Natural corners to compare. Try Wood grain across the face
+or Fluted as a border to see where the gathers end. To print a matched pair, use
+`uv run cad batch tactile-dice --base pillow --corner buttons --numbers pips --size 16 --vary corner`.
+Check that the ring feels separate from the six pips and the folds survive slicing.

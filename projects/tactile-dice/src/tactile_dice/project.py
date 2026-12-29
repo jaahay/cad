@@ -83,14 +83,15 @@ def edge_options(base: str | None = None) -> tuple[tuple[str, str, str], ...]:
     return tuple(option for option in options if option[0] in allowed)
 
 
-def corner_options(base: str | None = None) -> tuple[tuple[str, str, str], ...]:
+def corner_options(base: str | None = None, edge: str | None = None) -> tuple[tuple[str, str, str], ...]:
     options = tuple(
         (slug, label, description)
         for slug, (label, description) in CORNER_OPTIONS.items()
     )
     if base is None:
         return options
-    allowed = {spec.corner for spec in public_body_specs() if spec.base == base}
+    allowed = {spec.corner for spec in public_body_specs()
+               if spec.base == base and (edge is None or spec.edge == edge)}
     return tuple(option for option in options if option[0] in allowed)
 
 

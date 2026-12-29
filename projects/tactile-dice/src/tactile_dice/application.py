@@ -220,7 +220,7 @@ def choose_custom_body(module) -> str | None:
         elif trait == "edge":
             options = tuple(module.edge_options(selected["base"]))
         elif trait == "corner":
-            options = tuple(module.corner_options(selected["base"]))
+            options = tuple(module.corner_options(selected["base"], selected["edge"]))
         elif trait in ("coverage", "strength"):
             if selected["texture"] == "plain":
                 break

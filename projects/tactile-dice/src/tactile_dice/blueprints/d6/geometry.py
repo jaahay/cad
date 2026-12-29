@@ -361,3 +361,37 @@ def motif_cutter(
         .close()
         .extrude(relief + 1.0)
     )
+
+
+def apply_pillow_buttons(body, scale, *, folds=True):
+    """Cut a collar and three fading creases on each spherical corner patch."""
+    from itertools import product
+    from math import cos, sin
+
+    radius = CROWN_PROFILES["pillow"][0]
+    land = HALF - radius
+    # Follow the fillet at a fixed angle. Keep the original crest and
+    # cut a little deeper in construction units on the smallest die.
+    collar_angle = .38
+    depth = .26 / scale
+    rings, creases = [], []
+    for signs in product((-1, 1), repeat=3):
+        diagonal = cq.Vector(*signs).normalized()
+        center = cq.Vector(*signs).multiply(land)
+        ring_center = center + diagonal.multiply((radius + .56 - depth) * cos(collar_angle))
+        rings.append(cq.Solid.makeTorus(
+            (radius + .56 - depth) * sin(collar_angle), .56, ring_center, diagonal))
+        if not folds:
+            continue
+        for axis in range(3):
+            # A tangent cylinder runs out through the skin as the edge
+            # rounds away. Bury the start in the collar to avoid a flat end.
+            toward = cq.Vector(*(s * (-2 if i == axis else 1)
+                                 for i, s in enumerate(signs))).normalized()
+            angle = .49
+            normal = diagonal.multiply(cos(angle)) + toward.multiply(sin(angle))
+            tangent = toward.multiply(cos(angle)) - diagonal.multiply(sin(angle))
+            start = center + normal.multiply(radius + .49 - depth) - tangent.multiply(.50)
+            creases.append(cq.Solid.makeCylinder(.49, 3, start, tangent))
+    buttoned = body.cut(*rings)
+    return buttoned.cut(*creases) if creases else buttoned
