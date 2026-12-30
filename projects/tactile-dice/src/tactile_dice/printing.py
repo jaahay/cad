@@ -72,6 +72,7 @@ def portraits(path, selected, current=None):
     for page, spread in enumerate(selected, 1):
         header(pdf, page, "CAD PORTRAITS")
         label(pdf, 34, 514, spread["title"], 32, "Times-Bold")
+        single = len(spread["designs"]) == 1
         for i, entry in enumerate(spread["designs"]):
             x = 34 + i * 246
             if current is None:
@@ -80,9 +81,9 @@ def portraits(path, selected, current=None):
                 _, surfaces = project.build_preview_spec(spec)
             else:
                 spec, surfaces = current
-            picture(pdf, surfaces, x+111 if current is None else 535,
-                    372 if current is None else 292, 213 if current is None else 390)
-            y = 246 if current is None else 438
+            picture(pdf, surfaces, 535 if single else x+111,
+                    292 if single else 372, 390 if single else 213)
+            y = 438 if single else 246
             label(pdf, x, y, entry["name"], 20, "Times-Bold", "#A34030")
             for j, line in enumerate(simpleSplit(entry["caption"], "Times-Italic", 13, 221)):
                 label(pdf, x, y-21-16*j, line, 13, "Times-Italic")
@@ -90,7 +91,6 @@ def portraits(path, selected, current=None):
                 y -= 15
                 label(pdf, x, y-43, TRAIT_LABELS[key], 9)
                 label(pdf, x+94, y-43, value, 10, "Helvetica-Bold")
-        label(pdf, 34, 28, "Teal highlights the recessed markings. The printed die uses your filament color. Views are enlarged.", 10)
         pdf.showPage()
     pdf.save()
 
@@ -125,7 +125,6 @@ def reference_sheets(path, trait_filter=None):
                     x = 106+i*145
                     pdf.rect(x-width/2, 143, width, width, fill=1)
                     pdf.drawCentredString(x, 120, f"{mm} mm")
-            label(pdf, 35, 34, "Enlarged CAD drawings from 16 mm designs. Only the size squares are life-size.", 10)
             pdf.showPage()
     pdf.save()
 
@@ -160,8 +159,22 @@ def workshop(folder, choose, back):
     options = [(str(i), item["title"], "One page · three designs")
                for i, item in enumerate(spreads)]
     options += [("all", "Inspiration book", "All portrait pages"),
-                ("choices", "Pick and choose", "CAD selection sheets")]
-    answer = choose("Print on paper", options, allow_back=True)
+                ("choices", "Pick and choose", "CAD selection sheets"),
+                ("one", "One design", "Choose a single portrait")]
+    while True:
+        answer = choose("Print on paper", options, allow_back=True)
+        if answer != "one":
+            break
+        entries = [(page["title"], item) for page in spreads for item in page["designs"]]
+        rows = [(str(i), item["name"], title) for i, (title, item) in enumerate(entries)]
+        choice = choose("Choose a design", rows, allow_back=True)
+        if choice is None:
+            return "quit"
+        if choice != back:
+            title, item = entries[int(choice)]
+            selected = [{"title": title, "designs": [item]}]
+            name = item["name"]
+            break
     if answer is None:
         return "quit"
     if answer == back:
@@ -178,9 +191,13 @@ def workshop(folder, choose, back):
         path = folder / f"Pick-Your-Die-{trait}.pdf"
         reference_sheets(path, None if trait == "all" else trait)
     else:
-        selected = spreads if answer == "all" else [spreads[int(answer)]]
-        name = "The-Little-Dice-Workshop" if answer == "all" else selected[0]["title"].replace(" ", "-")
-        path = folder / (name + ".pdf")
+        if answer == "all":
+            selected = spreads
+            name = "The Little Dice Workshop"
+        elif answer != "one":
+            selected = [spreads[int(answer)]]
+            name = selected[0]["title"]
+        path = folder / (name.replace(" ", "-") + ".pdf")
         portraits(path, selected)
     show_pdf(path)
     return "back"

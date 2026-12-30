@@ -43,3 +43,23 @@ def test_paper_shading_keeps_front_motif_and_hides_rear_one():
     assert r > g > b
     r, g, b = front.getpixel((32, 32))
     assert r < g and r < b
+
+
+def test_one_design_builds_only_the_selected_portrait(tmp_path, monkeypatch):
+    import cadquery as cq
+
+    actions = iter(["one", "back", "one", "0"])
+    built, shown = [], []
+
+    def preview(spec):
+        built.append(spec)
+        cube = cq.Workplane("XY").box(16, 16, 16).val()
+        return cube, [("Body", cube, "#E8E1D3")]
+
+    monkeypatch.setattr(project, "build_preview_spec", preview)
+    monkeypatch.setattr(printing, "show_pdf", shown.append)
+    printing.workshop(tmp_path, lambda *args, **kwargs: next(actions), "back")
+    first = printing.pages()[0]["designs"][0]
+    assert built == [printing.recipe(first)]
+    assert shown == [tmp_path / (first["name"].replace(" ", "-") + ".pdf")]
+    assert shown[0].read_bytes().startswith(b"%PDF")
