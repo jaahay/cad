@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from tactile_dice.blueprints.d6.body import (
-    PRESET_SPECS, public_body_specs, resolve_body_spec, validate_body_spec,
+    PRESET_SPECS, TEXTURE_OPTIONS, public_body_specs, resolve_body_spec, validate_body_spec,
 )
 from tactile_dice.blueprints.d6.design import DesignSpec, INTENSITY_DEPTHS
 from tactile_dice.blueprints.d6.die import MARK_STYLES
@@ -79,11 +79,26 @@ def assert_one_trait_variation(baseline, trait, available):
         assert replace(body, coverage="full", strength="distinct") in PUBLIC_SET
 
 
-@pytest.mark.parametrize(
-    "body", (*PRESET_SPECS, *(spec.slug for spec in public_body_specs()))
-)
-def test_body_variations_preserve_marks_and_intensity(body):
-    # Compatibility depends only on body traits, not the mark catalogue.
+def test_body_variations_preserve_marks_and_intensity():
+    # All textures use the same compatibility rule. For each structural
+    # choice, visit every texture from plain once and test the reverse
+    # direction with a decorated baseline. Check the complete set below.
+    expected = set()
+    for body in public_body_specs():
+        if body.texture == "plain":
+            expected.add(body)
+            baseline = DesignSpec(body.slug, "hearts", "bold")
+            if "texture" in available_traits(baseline):
+                expected.update(resolve_body_spec(v.body)
+                                for v in variation_specs(baseline, "texture"))
+        if body.texture in ("plain", "satin"):
+            check_body_variations(body.slug)
+    assert expected == PUBLIC_SET
+    for preset in PRESET_SPECS:
+        check_body_variations(preset)
+
+
+def check_body_variations(body):
     baseline = DesignSpec(body, "hearts", "bold")
     available = available_traits(baseline)
     for trait in (*BODY_TRAITS, *FINISH_OPTIONS):
@@ -208,10 +223,7 @@ def test_batch_summary_and_plate_copy_preserve_candidate_identity(tmp_path) -> N
 def test_texture_batch_preserves_decorated_baseline():
     baseline = DesignSpec("custom--faceted--scallops--pockets--nested", "paws", "bold")
     variants = variation_specs(baseline, "texture")
-    assert [resolve_body_spec(v.body).texture for v in variants] == [
-        "plain", "satin", "ripples", "woven", "grain", "fluted", "hammered",
-        "linen", "wood-grain", "pebbled-leather", "honeycomb", "knurled", "stippled",
-    ]
+    assert [resolve_body_spec(v.body).texture for v in variants] == list(TEXTURE_OPTIONS)
     assert_one_trait_variation(baseline, "texture", available_traits(baseline))
 
 

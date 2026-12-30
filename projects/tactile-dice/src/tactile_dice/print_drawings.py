@@ -2,6 +2,8 @@
 from math import ceil
 from tactile_dice import project as p
 from tactile_dice.blueprints.d6.body import BodySpec
+from tactile_dice.blueprints.d6.texture import full_face_tools
+from .preview import Illustration
 
 
 def top_cut(body, tool):
@@ -19,17 +21,21 @@ def drawing(trait, key):
         solid = p.finish_die(body, spec, key, profile=profile, cut=top_cut)
         top = max(solid.Faces(), key=lambda f: f.Center().z)
         return [polyline(edge) for wire in top.innerWires() for edge in wire.Edges()]
+    tracker = Illustration()
+    profile = p.PROFILES["16"]
+    if trait == "texture":
+        # An unmarked, face-on sample exposes the whole repeat. Build only
+        # the visible side. Finish the relief just like the actual die.
+        body = p.build_body_spec(BodySpec(), profile, record=tracker.record)
+        if key != "plain":
+            tools = full_face_tools(BodySpec(texture=key), profile.scale, "+Z", [])
+            tracker.record("Texture", body.cut(tools))
     else:
         choices = {trait: key}
         if key == "buttons":
             choices["base"] = "pillow"
-        if trait == "texture" and key != "plain":
-            choices["coverage"] = "border"
-        from .preview import Illustration
-        tracker = Illustration()
-        profile = p.PROFILES["16"]
         p.build_body_spec(BodySpec(**choices), profile, record=tracker.record)
-        return tracker.groups(profile.scale)
+    return tracker.groups(profile.scale)
 
 
 def polyline(edge):
@@ -44,6 +50,6 @@ def groups():
         ("Edges", "edge", p.EDGE_OPTIONS, "Shown on Classic. Pebble keeps its smooth edges."),
         ("Corners", "corner", p.CORNER_OPTIONS, "Buttons use Pillow. Other samples use Classic. Try smooth edges or piping to leave room at the tips."),
         ("Faces", "face", p.FACE_OPTIONS, "Choose Classic or Beveled for an inset panel. For texture, use smooth faces or Nested Steps."),
-        ("Texture", "texture", p.TEXTURE_OPTIONS, "These samples show Around the edges on Classic. Choose Whole face for a pattern around the numbers."),
+        ("Texture", "texture", p.TEXTURE_OPTIONS, "Whole face on Classic, shown without numbers. The pattern leaves a gap around your numbers."),
         ("Numbers", "numbers", p.MARK_OPTIONS, "Enlarged symbols from the one face. Sizes vary to show detail. Which little symbol would you like to count?"),
     ]

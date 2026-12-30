@@ -13,7 +13,7 @@ from itertools import combinations
 import cadquery as cq
 
 from .size_trial import PROFILES
-from . import ornaments
+from . import ornaments, patterns
 from .surfaces import PANEL_DEPTH, apply_texture, decorate_face
 from .geometry import (
     BALANCED_RADIUS, FACET_BEVEL, FACET_RISE, FACET_ROUNDING,
@@ -82,6 +82,7 @@ TEXTURE_OPTIONS = {
     "honeycomb": ("Honeycomb", "Staggered hexagonal cells."),
     "knurled": ("Knurled", "Diamond lattice."),
     "stippled": ("Stippled", "Small evenly spaced dimples."),
+    **patterns.OPTIONS,
 }
 
 FACE_OPTIONS = {

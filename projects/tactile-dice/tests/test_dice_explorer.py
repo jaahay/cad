@@ -165,6 +165,7 @@ def test_explorer_reaches_every_public_body_via_presets_and_trait_edits():
     pending = [DesignSpec(resolve_body_spec(name).slug, "pips")
                for name in project.BODY_OPTIONS]
     visited = set()
+    expanded = set()
     while pending:
         spec = pending.pop()
         if spec.body in visited:
@@ -172,6 +173,12 @@ def test_explorer_reaches_every_public_body_via_presets_and_trait_edits():
         visited.add(spec.body)
         for trait in variations.available_traits(spec):
             if trait in variations.BODY_TRAITS:
+                # Every sibling reaches the same family. Expand it only once.
+                body = resolve_body_spec(spec.body)
+                family = (trait, tuple(getattr(body, key) for key in variations.BODY_TRAITS if key != trait))
+                if family in expanded:
+                    continue
+                expanded.add(family)
                 pending.extend(candidate for candidate in variations.variation_specs(spec, trait)[1:]
                                if candidate.body not in visited)
     assert visited == expected
@@ -441,3 +448,21 @@ def test_view_switches_reuse_the_draft_and_restore_illustration(monkeypatch, tmp
     assert [ivory] * 3 in views
     assert [ivory, ivory, teal] in views
     assert views[-1] == [ivory, PALETTE["Edges"][0], teal]
+
+
+def test_texture_numbers_stay_fixed_when_revisiting_another_page(monkeypatch, tmp_path, capsys):
+    from tactile_dice.application import choose, BACK
+
+    cube = cq.Workplane("XY").box(16, 16, 16).val()
+    monkeypatch.setattr(project, "build_preview_spec",
+                        lambda spec: (cube, (("Body", cube, "#E8E1D3"),)))
+    replies = iter(["g texture", "40", "3", "8", "15", "q"])
+    monkeypatch.setattr("builtins.input", lambda _: next(replies))
+    show = Mock()
+    path = tmp_path / "history.json"
+    explore(project, choose, Mock(), back=BACK, show=show, history_path=path,
+            status=lambda: {"model_seq": show.call_count})
+    assert [describe(project, spec)["texture"] for spec in History(project, path).designs] == [
+        "Sunbursts", "Knit"]
+    out = capsys.readouterr().out
+    assert "Page 2/2" in out and "Selected Sunbursts" in out and "Selected Knit" in out

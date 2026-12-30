@@ -21,7 +21,8 @@ def mesh(shape, color):
 def render(groups, pixels=640, direction=(1, 1.45, 1.25)):
     """Depth-test the visible triangles and interpolate light across each."""
     eye = unit(np.asarray(direction))
-    right = unit(np.cross([0, 0, 1], eye))
+    up = [0, 1, 0] if abs(eye[2]) > .99999 else [0, 0, 1]
+    right = unit(np.cross(up, eye))
     basis = np.stack([right, np.cross(right, eye), eye], axis=1)
     parts = [mesh(shape, color) for _, shape, color in groups]
     bounds = np.concatenate([xyz @ basis for xyz, *_ in parts])

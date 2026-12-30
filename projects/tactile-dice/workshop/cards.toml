@@ -40,8 +40,9 @@ intent = "Use an uninterrupted convex panel to show how much softness comes from
 [[card]]
 name = "Sunday Best"
 collection = "The Sewing Basket"
-status = "concept"
-characteristics = { texture = "herringbone", corner = "buttons" }
+status = "buildable"
+characteristics = { base = "pillow", corner = "buttons", texture = "herringbone", numbers = "pips", size = "16", intensity = "standard", coverage = "full", strength = "distinct" }
+evidence = "16 mm CAD build with separate texture and number surfaces. The finished die and the copy with a breakaway rail each formed one valid solid."
 intent = "Turn a neat line of chevrons toward a polished coat button."
 
 [[card]]
@@ -63,15 +64,17 @@ evidence = "PR 55 development sample built as one solid with a connected print r
 [[card]]
 name = "Enchanted Forest"
 collection = "Woodland"
-status = "concept"
-characteristics = { base = "mochi", edge = "bamboo", corner = "rosettes", texture = "leaf-veins", numbers = "leaves" }
+status = "buildable"
+characteristics = { base = "mochi", edge = "bamboo", corner = "rosettes", texture = "leaf-veins", numbers = "leaves", size = "16", intensity = "standard", coverage = "full", strength = "distinct" }
+evidence = "16 mm CAD build with separate texture and number surfaces. The finished die and the copy with a breakaway rail each formed one valid solid."
 intent = "Branch fine veins beneath bold leaves. Stop secondary branches first when space runs out."
 
 [[card]]
 name = "Japanese Garden"
 collection = "Woodland"
-status = "concept"
-characteristics = { base = "balanced", edge = "bamboo", corner = "shells", texture = "sandstone", numbers = "mahjong-characters" }
+status = "buildable"
+characteristics = { base = "balanced", size = "20", edge = "bamboo", corner = "shells", texture = "sandstone", numbers = "mahjong-characters", intensity = "standard", coverage = "full", strength = "distinct" }
+evidence = "20 mm CAD build with separate texture and number surfaces. The finished die and the copy with a breakaway rail each formed one valid solid."
 intent = "Contrast smooth bamboo joints with quiet horizontal strata."
 
 [[card]]
@@ -100,8 +103,9 @@ intent = "Bind a carved chest with twisted cord. Leave clean valleys for optiona
 [[card]]
 name = "Mountain Explorer"
 collection = "Miniature Worlds"
-status = "concept"
-characteristics = { base = "balanced", edge = "reeding", corner = "gemstones", texture = "topographic", numbers = "pips" }
+status = "buildable"
+characteristics = { base = "balanced", edge = "reeding", corner = "gemstones", texture = "topographic", numbers = "pips", size = "16", intensity = "standard", coverage = "full", strength = "distinct" }
+evidence = "16 mm CAD build with separate texture and number surfaces. The finished die and the copy with a breakaway rail each formed one valid solid."
 intent = "Trace contours circulating around the pips like little mountain lakes."
 
 [[card]]

@@ -120,6 +120,8 @@ def reference_sheets(path, trait_filter=None):
                 sample = drawing(trait, key)
                 if trait == "numbers":
                     symbol(pdf, sample, x, y, 58)
+                elif trait == "texture":
+                    picture(pdf, sample, x, y, 100, (0, 0, 1))
                 else:
                     picture(pdf, sample, x, y, 96, (1, -1.5, 1.3))
                 pdf.setFont("Helvetica-Bold", 10)

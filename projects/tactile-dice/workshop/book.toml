@@ -25,7 +25,7 @@ title = "A pocket voyage"
 designs = [
  {name="Seafarer", base="barrel", numbers="waves", caption="Ride a wave over a curved face."},
  {name="Workshop", base="balanced", corner="pockets", numbers="diamonds", caption="Tiny scoops hide beside each corner."},
- {name="Japanese Garden", base="balanced", numbers="mahjong-characters", caption="One character per face. Three strokes mean three."},
+ {name="Japanese Garden", base="balanced", size="20", edge="bamboo", corner="shells", texture="sandstone", numbers="mahjong-characters", caption="Trace the rock layers between the bamboo edges. Three strokes mean three."},
 ]
 
 [[page]]
@@ -42,4 +42,12 @@ designs = [
  {name="The Upholsterer", base="pillow", edge="saddle", corner="buttons", texture="pebbled-leather", numbers="pips", caption="Find the smooth thumb rests between the tiny bumps and buttons."},
  {name="Honeybee", base="mochi", edge="pearls", corner="rosettes", texture="honeycomb", numbers="flowers", caption="Count the teal flowers. Can you spot the smaller petals tucked into the corners?"},
  {name="Treasure Island", base="faceted", edge="rope", corner="gemstones", texture="wood-grain", numbers="stars", caption="Follow a twist of rope across the wooden chest to a jewel at the tip."},
+]
+
+[[page]]
+title = "A Sunday outing"
+designs = [
+ {name="Sunday Best", base="pillow", corner="buttons", texture="herringbone", numbers="pips", caption="Button up your best coat. Which way do the little zigzags point?"},
+ {name="Enchanted Forest", base="mochi", edge="bamboo", corner="rosettes", texture="leaf-veins", numbers="leaves", caption="Look for branching veins between the leaves. Can you find a flower at each tip?"},
+ {name="Mountain Explorer", base="balanced", edge="reeding", corner="gemstones", texture="topographic", numbers="pips", caption="Imagine the dots are lakes. Follow a line on the map around the water."},
 ]
