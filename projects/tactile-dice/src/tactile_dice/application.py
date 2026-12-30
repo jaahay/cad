@@ -749,10 +749,18 @@ def rolls(args):
 
 def activities(commands):
     return [("design", commands["design"]), ("export", "Make print files"),
-            ("batch", commands["batch"]), ("rolls", commands["rolls"])]
+            ("batch", commands["batch"]), ("rolls", commands["rolls"]),
+            ("paper", "Print The Little Dice Workshop (PDF)")]
 
 
 def interact(action, module, blueprint):
+    if action == "paper":
+        from .printing import workshop
+        try:
+            return workshop(repo_root() / "build" / PROJECT_SLUG / "workshop", choose, BACK)
+        except Exception as error:
+            print(f"Could not prepare the PDF ({error}).")
+            return "back"
     if action == "design":
         return design(module, blueprint, {})
     if action == "export":

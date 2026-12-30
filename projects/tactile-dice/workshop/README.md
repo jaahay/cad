@@ -2,21 +2,25 @@
 
 “I want that one, with the buttons from the other one.”
 
-Start with [the design cards](cards.yaml). Try the cuff from Winter Sweater on Teddy’s Favourite, or trade the petals on Honeybee for a pearl. Leave room for the child to change the idea.
+Start with [the design cards](cards.toml). Try the cuff from Winter Sweater on Teddy’s Favourite, or trade the petals on Honeybee for a pearl. Leave room for the child to change the idea.
 
 | Browse | What to look for |
 |---|---|
-| [Inspiration](inspiration.yaml) | Five collections of things to touch, from birch bark to a tiny winding labyrinth. |
-| [Treatments](treatments.yaml) | Ways to translate an impression into edges, corners, textures and sculpted markings. |
+| [Inspiration](inspiration.toml) | Five collections of things to touch, from birch bark to a tiny winding labyrinth. |
+| [Treatments](treatments.toml) | Ways to translate an impression into edges, corners, textures and sculpted markings. |
 | [Geometry review](architecture.md) | Five experiments and the constraints each would test. |
 
 These files are an independent editorial collection. The designer never reads them. An omitted choice is open. Names in a concept can describe geometry we have yet to invent. **Concept** records the intent. **Buildable** needs a reproducible CAD build and evidence on the card. **Printed** needs a physical sample and observations. A printed card can still have unresolved issues.
 
-## Making a plate
+## Print on paper
 
-For the first five studies, compare several interpretations in one neutral filament color, with the same camera and soft side lighting. See whether form alone suggests the material. Try a second painted study for the treasure chest, wiping gold into recessed ornament and checking for unwanted staining.
+In **uv run cad → Tactile Dice → Print The Little Dice Workshop (PDF)**, choose one spread, the four-page inspiration book, or the selection sheets. The application builds the drawings locally and opens the PDF for printing. Generating a whole collection takes longer than one page. For the die already on screen, use **Design options → Print this design**. That uses the finished model at a standard viewing angle.
 
-For the landscape Letter collection in #52, separate imaginative illustrations from verified CAD views. Give The Sewing Basket its own inspiration plate. Pair each portrait with construction choices on the reverse. On point-to-choose sheets, show one change at a time for foundations, edges, corners, faces, textures and markings. Include captions, compatibility guidance and true-size 16, 20 and 24 mm silhouettes with a scale check. A later physical companion (#53) could use roughly 30 mm rounded tiles with identifiers on the back, in a tray or on a ring. Compare them with real dice before trusting the larger samples.
+[Book](book.toml) pairs each caption with a recipe using available options. The printed interpretations simplify the imaginative cards above. For instance Honeybee uses real Honeycomb borders and flower marks, without pearl edges. All portraits use hidden-line projections of CAD solids. They show no added fabric, painted ornament or material effects. The number sheets enlarge each symbol independently. Mahjong characters use one numeral per face.
+
+Print on landscape US Letter at 100% and check the size squares with a ruler. PDFs are saved under `build/tactile-dice/workshop`. Reprinting the same selection replaces its PDF. Close the old copy first if your reader locks it.
+
+A future physical companion (#53) could use roughly 30 mm rounded tiles with rear identifiers on a tray or ring. Compare them with real dice before relying on the larger samples.
 
 ## What survives at small sizes?
 

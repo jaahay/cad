@@ -370,6 +370,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         if pinned:
             options.extend([("clear", "Clear reference", ""), ("restore", "Restore reference", "")])
         options.append(("export", "Export print files", "Current die only"))
+        options.append(("paper", "Print this design", "Paper PDF"))
         action = choose("Design options", options, allow_back=bool(completed_steps),
                         back_label=back_hint(completed_steps))
         if action is None:
@@ -377,6 +378,11 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         candidate, reference = current, pinned
         next_steps = completed_steps
         try:
+            if action == "paper":
+                from cad_workspace.export import repo_root
+                from .printing import print_current
+                print_current(repo_root() / "build" / "tactile-dice" / "workshop", current, shape(current)[0])
+                continue
             if action == "export":
                 die, _, screen = shape(current)
                 handoff(module, current.body, current.number_style, current.intensity,

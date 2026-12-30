@@ -1,0 +1,29 @@
+# Printable interpretations. Omitted traits use designer defaults.
+[[page]]
+title = "The sewing basket"
+designs = [
+ {name="The Button Cushion", base="pillow", corner="buttons", numbers="pips", caption="Follow the three tiny folds to a button."},
+ {name="Little Paws", base="mochi", numbers="paws", caption="Who walked across a soft, round corner?"},
+ {name="Storybook", base="balanced", face="frame", numbers="books", caption="A little shelf of stories inside a frame."},
+]
+[[page]]
+title = "A walk in the woods"
+designs = [
+ {name="Woodland", base="pillow", texture="wood-grain", numbers="leaves", caption="Find the smooth space around each leaf."},
+ {name="Cottage", base="balanced", face="beveled", numbers="acorns", caption="A tiny pantry for a squirrel."},
+ {name="Alpine", base="faceted", numbers="evergreens", caption="Count the trees along the mountain."},
+]
+[[page]]
+title = "Little treasures"
+designs = [
+ {name="Honeybee", base="mochi", texture="honeycomb", coverage="border", numbers="flowers", caption="A comb of little cells surrounds the flowers."},
+ {name="Moonstone", base="faceted", numbers="crescents", caption="A sliver of moon on a cut stone."},
+ {name="Dragon", base="balanced", edge="ribs", numbers="flames", caption="Run a finger along the dragon’s spine."},
+]
+[[page]]
+title = "A pocket voyage"
+designs = [
+ {name="Seafarer", base="barrel", numbers="waves", caption="Ride a wave over a curved face."},
+ {name="Workshop", base="balanced", corner="pockets", numbers="diamonds", caption="Tiny scoops hide beside each corner."},
+ {name="Japanese Garden", base="balanced", numbers="mahjong-characters", caption="One character per face. Three strokes mean three."},
+]
