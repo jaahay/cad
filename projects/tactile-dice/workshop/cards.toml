@@ -9,8 +9,9 @@ obstacle = "Pillow currently excludes cushioned panels. Explore local shaping on
 [[card]]
 name = "The Little Tailor"
 collection = "The Sewing Basket"
-status = "concept"
-characteristics = { edge = "stitching", corner = "pinches" }
+status = "buildable"
+characteristics = { base = "balanced", edge = "stitching", corner = "pinches", numbers = "pips", size = "16", intensity = "standard" }
+evidence = "16 mm CAD build with separate colour groups for the listed details and one valid solid after attaching the rail."
 intent = "Follow a running stitch up to three folds gathered at each corner."
 
 [[card]]
@@ -23,15 +24,17 @@ intent = "Let columns of V stitches disappear beneath a braided cuff."
 [[card]]
 name = "Teddy's Favourite"
 collection = "The Sewing Basket"
-status = "concept"
-characteristics = { base = "mochi", edge = "piping", numbers = "paws" }
+status = "buildable"
+characteristics = { base = "mochi", edge = "piping", numbers = "paws", size = "16", intensity = "standard" }
+evidence = "16 mm CAD build with separate colour groups for the listed details and one valid solid after attaching the rail. The smooth Paws version leaves tufts and sculpted pads for a later study."
 intent = "Stroke short directional tufts against a smooth seam and find each padded paw."
 
 [[card]]
 name = "The Velvet Cushion"
 collection = "The Sewing Basket"
-status = "concept"
-characteristics = { base = "pillow", edge = "piping", corner = "pinches" }
+status = "buildable"
+characteristics = { base = "pillow", edge = "piping", corner = "pinches", numbers = "pips", size = "16", intensity = "standard" }
+evidence = "16 mm CAD build with separate colour groups for the listed details and one valid solid after attaching the rail."
 intent = "Use an uninterrupted convex panel to show how much softness comes from silhouette alone."
 
 [[card]]
@@ -44,8 +47,9 @@ intent = "Turn a neat line of chevrons toward a polished coat button."
 [[card]]
 name = "The Upholsterer"
 collection = "The Sewing Basket"
-status = "concept"
-characteristics = { base = "pillow", edge = "saddle", corner = "buttons", texture = "pebbled-leather", numbers = "pips" }
+status = "buildable"
+characteristics = { base = "pillow", edge = "saddle", corner = "buttons", texture = "pebbled-leather", numbers = "pips", size = "16", intensity = "standard", coverage = "full", strength = "distinct" }
+evidence = "16 mm CAD build with separate colour groups for the listed details and one valid solid after attaching the rail."
 intent = "Compare a broad thumb rest with the fine grain of a tufted leather chair."
 
 [[card]]
@@ -80,15 +84,17 @@ intent = "Stroke a row of protective plates in both directions. Keep the claws d
 [[card]]
 name = "Honeybee"
 collection = "Natural Curiosities"
-status = "concept"
-characteristics = { base = "mochi", edge = "pearls", corner = "rosettes", texture = "honeycomb", numbers = "flowers" }
+status = "buildable"
+characteristics = { base = "mochi", edge = "pearls", corner = "rosettes", texture = "honeycomb", numbers = "flowers", size = "16", intensity = "standard", coverage = "full", strength = "distinct" }
+evidence = "16 mm CAD build with separate colour groups for the listed details and one valid solid after attaching the rail."
 intent = "Frame a comb with beads of honey. Check that a corner flower cannot be counted as a mark."
 
 [[card]]
 name = "Treasure Island"
 collection = "Little Treasures"
-status = "concept"
-characteristics = { base = "faceted", edge = "rope", corner = "gemstones", texture = "wood-grain", numbers = "stars" }
+status = "buildable"
+characteristics = { base = "faceted", edge = "rope", corner = "gemstones", texture = "wood-grain", numbers = "stars", size = "16", intensity = "standard", coverage = "full", strength = "distinct" }
+evidence = "16 mm CAD build with separate colour groups for the listed details and one valid solid after attaching the rail."
 intent = "Bind a carved chest with twisted cord. Leave clean valleys for optional wipe-filled paint."
 
 [[card]]

@@ -232,21 +232,21 @@ def build(blueprint: str, **parameters: str) -> dict[str, cq.Shape]:
     return _build(blueprint, parameters)
 
 
-def _build(blueprint, parameters, cut=None):
+def _build(blueprint, parameters, record=None):
     spec = DesignSpec(**resolve_design(blueprint, parameters))
     body_spec = resolve_body_spec(spec.body)
     validate_project()
     profile = PROFILES[spec.size]
-    return {"die": finish_die(build_body_spec(body_spec, profile), body_spec,
-                              spec.number_style, spec.intensity, profile, cut=cut)}
+    return {"die": finish_die(build_body_spec(body_spec, profile, record=record), body_spec,
+                              spec.number_style, spec.intensity, profile, record=record)}
 
 
 
 def build_preview_spec(spec):
-    from .preview import MarkFaces
+    from .preview import Illustration
 
-    tracker = MarkFaces()
-    die = _build("d6", spec.as_dict(), cut=tracker.cut)["die"]
+    tracker = Illustration()
+    die = _build("d6", spec.as_dict(), record=tracker.record)["die"]
     return die, tracker.groups(PROFILES[spec.size].scale)
 
 

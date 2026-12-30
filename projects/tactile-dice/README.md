@@ -13,7 +13,7 @@ uv run cad
 Choose Tactile Dice from the project menu. The command is identical on Windows,
 macOS and Linux.
 
-Choose Design in 3D, Make print files, Create prototype batch or Review physical roll results.
+Choose Design in 3D, Make print files, Create prototype batch, Review physical roll results or Print The Little Dice Workshop (PDF).
 Use B to return to project selection or Q to quit.
 
 ### Design in 3D
@@ -22,7 +22,14 @@ Use B to return to project selection or Q to quit.
 on port 3939. Stop any Preview Blueprint Changes watcher first so it won't replace your view.
 Run **Tasks → Run Task → CAD: Open Designer**, select Tactile Dice and Design in 3D, or run `uv run cad design tactile-dice`.
 
-- The number style menu uses the same numbers across pages and designs. Enter any
+- **Illustrated** uses copper edges, plum corners, blue frames, gold texture and teal numbers on ivory.
+  The detail you edit stands out while other decorations fade. Finishing the guided builder
+  restores the full palette. A pinned reference keeps its normal colours.
+- Press **V** in a step or in **Design your die**. Choose **Natural** for ivory with teal
+  numbers, **Single colour** for plain ivory, or **Illustrated** to see all the details again.
+  Switching views keeps your camera and design. Workshop PDFs use the full palette in every mode.
+- Numbered choices echo their name, including when you pick a number on another page.
+- The Numbers menu uses the same numbers across pages and designs. Enter any
   style number directly, use **N** or **P** to browse, or type `/whale` to search.
   A search filters the list without changing the available numbers.
 - Change any characteristic directly; **Surprise me** inside its menu randomizes that

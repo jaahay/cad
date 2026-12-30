@@ -16,7 +16,7 @@ designs = [
 [[page]]
 title = "Little treasures"
 designs = [
- {name="Honeybee", base="mochi", texture="honeycomb", coverage="border", numbers="flowers", caption="A comb of little cells surrounds the flowers."},
+ {name="Wildflower", base="mochi", texture="honeycomb", coverage="border", numbers="flowers", caption="A comb of little cells surrounds the flowers."},
  {name="Moonstone", base="faceted", numbers="crescents", caption="A sliver of moon on a cut stone."},
  {name="Dragon", base="balanced", edge="ribs", numbers="flames", caption="Run a finger along the dragon’s spine."},
 ]
@@ -26,4 +26,20 @@ designs = [
  {name="Seafarer", base="barrel", numbers="waves", caption="Ride a wave over a curved face."},
  {name="Workshop", base="balanced", corner="pockets", numbers="diamonds", caption="Tiny scoops hide beside each corner."},
  {name="Japanese Garden", base="balanced", numbers="mahjong-characters", caption="One character per face. Three strokes mean three."},
+]
+
+[[page]]
+title = "The tailor’s table"
+designs = [
+ {name="The Little Tailor", base="balanced", edge="stitching", corner="pinches", numbers="pips", caption="Follow the stitches. Where do the three folds meet?"},
+ {name="Teddy's Favourite", base="mochi", edge="piping", numbers="paws", caption="A paw trail stops at a little cord. Can you pick it up on the next side?"},
+ {name="The Velvet Cushion", base="pillow", edge="piping", corner="pinches", numbers="pips", caption="Trace the cord to a pinched corner, then glide across the smooth middle."},
+]
+
+[[page]]
+title = "Hidden treasures"
+designs = [
+ {name="The Upholsterer", base="pillow", edge="saddle", corner="buttons", texture="pebbled-leather", numbers="pips", caption="Find the smooth thumb rests between the tiny bumps and buttons."},
+ {name="Honeybee", base="mochi", edge="pearls", corner="rosettes", texture="honeycomb", numbers="flowers", caption="Count the teal flowers. Can you spot the smaller petals tucked into the corners?"},
+ {name="Treasure Island", base="faceted", edge="rope", corner="gemstones", texture="wood-grain", numbers="stars", caption="Follow a twist of rope across the wooden chest to a jewel at the tip."},
 ]

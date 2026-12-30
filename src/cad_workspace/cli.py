@@ -37,7 +37,9 @@ def select(title, options, *, back=False):
         if back and answer == "b":
             return "back"
         if answer.isdecimal() and 1 <= int(answer) <= len(options):
-            return options[int(answer) - 1][0]
+            key, label = options[int(answer) - 1]
+            print(f"Selected {label}")
+            return key
         print("Choose one of the displayed options.")
 
 

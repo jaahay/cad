@@ -42,7 +42,7 @@ def validate_mark_style(mark_style: str) -> None:
 def _cut_counts(
     body: cq.Shape, mark_style: str, depth: float,
     surface_at: Callable[[str, float, float], cq.Plane],
-    *, spec: BodySpec, pitch: float, radius: float, limit: float | None, scale: float, cut=None,
+    *, spec: BodySpec, pitch: float, radius: float, limit: float | None, scale: float, cut=None, record=None,
 ) -> cq.Shape:
     validate_definition()
     validate_mark_style(mark_style)
@@ -69,6 +69,8 @@ def _cut_counts(
                 if surface and spec.texture != "hammered" else None)
         for face, markings in layouts.items():
             body = body.cut(full_face_tools(spec, scale, face, markings, core=core))
+        if record:
+            record("Texture", body)
     for markings in layouts.values():
         for tool in markings:
             body = cut(body, tool)
@@ -81,7 +83,7 @@ def finish_die(
     mark_style: str = "pips",
     intensity: str = "standard",
     profile=PROFILES["24"],
-    *, cut=None,
+    *, cut=None, record=None,
 ) -> cq.Shape:
     scale = profile.scale
     depth = intensity_depth(intensity) * (profile.standard_depth / intensity_depth("standard")) / scale
@@ -98,6 +100,8 @@ def finish_die(
     die = _cut_counts(
         body, mark_style, depth,
         lambda face, u, v: count_surface_plane(spec, face, u, v),
-        spec=spec, pitch=pitch, radius=pip_radius(depth, opening), limit=limit, scale=scale, cut=cut,
+        spec=spec, pitch=pitch, radius=pip_radius(depth, opening), limit=limit, scale=scale, cut=cut, record=record,
     )
+    if record:
+        record("Markings", die)
     return die if scale == 1 else die.scale(scale)

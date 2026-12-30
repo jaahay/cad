@@ -25,8 +25,11 @@ def drawing(trait, key):
             choices["base"] = "pillow"
         if trait == "texture" and key != "plain":
             choices["coverage"] = "border"
-        solid = p.build_body(BodySpec(**choices).slug, "16")
-        return (("Body", solid, "#E8E1D3"),)
+        from .preview import Illustration
+        tracker = Illustration()
+        profile = p.PROFILES["16"]
+        p.build_body_spec(BodySpec(**choices), profile, record=tracker.record)
+        return tracker.groups(profile.scale)
 
 
 def polyline(edge):

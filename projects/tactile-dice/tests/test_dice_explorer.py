@@ -136,6 +136,7 @@ def test_catalog_search_and_fixed_action(monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
     assert choose("Numbers", options, allow_back=True, always_show=("keep",)) == "style-27"
     output = capsys.readouterr().out
+    assert "Selected Style 27" in output
     assert "Page 1/2" in output
     assert "1 choice matching 'whale'" in output
     assert output.count("Keep this change") == 2
@@ -410,3 +411,33 @@ def test_linked_choices_keep_the_most_settings_in_catalogue_order():
                    key=lambda item: sum(getattr(item, k) != getattr(body, k)
                                         for k in variations.BODY_TRAITS))
     assert next(item for item in closest_bodies(body, "base") if item.base == "barrel") == expected
+
+
+def test_view_switches_reuse_the_draft_and_restore_illustration(monkeypatch, tmp_path):
+    from tactile_dice.application import choose, BACK
+    from tactile_dice.preview import PALETTE
+
+    cube = cq.Workplane("XY").box(16, 16, 16).val()
+    def preview(spec):
+        names = ["Body", "Markings"]
+        if describe(project, spec)["edge"] == "Channels":
+            names.insert(1, "Edges")
+        return cube, [(name, cube, PALETTE[name][0]) for name in names]
+
+    build = Mock(side_effect=preview)
+    monkeypatch.setattr(project, "build_preview_spec", build)
+    # Select Channels, inspect single colour and Natural, then complete the draft.
+    inputs = iter(["", "", "2", "v", "3", "v", "2", "v", "1", "g shape", "8", "q"])
+    monkeypatch.setattr("builtins.input", lambda _: next(inputs))
+    show = Mock()
+    path = tmp_path / "history.json"
+    explore(project, choose, Mock(), back=BACK, show=show, history_path=path,
+            status=lambda: {"model_seq": show.call_count})
+    assert build.call_count == 2
+    assert len(History(project, path).designs) == 1
+    ivory, teal = PALETTE["Body"][0], PALETTE["Markings"][0]
+    views = [call.kwargs["colors"] for call in show.call_args_list]
+    assert [ivory, PALETTE["Edges"][1], teal] in views
+    assert [ivory] * 3 in views
+    assert [ivory, ivory, teal] in views
+    assert views[-1] == [ivory, PALETTE["Edges"][0], teal]
