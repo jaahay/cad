@@ -252,7 +252,7 @@ def full_face_tools(spec, scale, face, markings, *, core=None):
                 for x, y, i, j, r in _layout(spec.texture, extent, clear)]
         if not cups:
             raise TextureFitError(f"No room for hammered cups on the {FACE_VALUES[face]} face. "
-                                  "Choose Border coverage or a larger die.")
+                                  "Try Around the edges or a larger die.")
         return cq.Compound.makeCompound(cups)
     # Project through the shoulder, then trim against the concentric inner
     # solid. A 3 mm stroke in the construction frame spans the deepest rolloff.
@@ -262,7 +262,7 @@ def full_face_tools(spec, scale, face, markings, *, core=None):
         name = spec.texture.replace("-", " ")
         raise TextureFitError(
             f"No safe room for {name} on the {FACE_VALUES[face]} face. "
-            "Choose Border coverage or a larger die."
+            "Try Around the edges or a larger die."
         )
     group = cq.Compound.makeCompound(tools)
     if scale != 1:

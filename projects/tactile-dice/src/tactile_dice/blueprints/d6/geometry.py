@@ -33,7 +33,13 @@ def rounded_cube(radius: float, *, size: float = SIZE) -> cq.Shape:
     return wp_solid(cq.Workplane("XY").box(size, size, size).edges().fillet(radius))
 
 
-def faceted_cube(bevel: float = 2.4, rise: float = 0.4) -> cq.Shape:
+BALANCED_RADIUS = 3.0
+FACET_BEVEL = 2.4
+FACET_RISE = .4
+FACET_ROUNDING = .3
+
+
+def faceted_cube(bevel: float = FACET_BEVEL, rise: float = FACET_RISE) -> cq.Shape:
     """A crisp bevel-like outline with convex edge bands rather than flats.
 
     The circular arcs bow outward by rise at the midpoint of each former
@@ -58,7 +64,7 @@ def faceted_cube(bevel: float = 2.4, rise: float = 0.4) -> cq.Shape:
         .close()
         .extrude(HALF + 1.0, both=True)
     )
-    body = rounded_cube(bevel + 0.3)
+    body = rounded_cube(bevel + FACET_ROUNDING)
     for tool in (
         profile,
         profile.rotate((0, 0, 0), (1, 0, 0), 90),
@@ -315,7 +321,9 @@ def pip_cutter(
 ) -> cq.Shape:
     """A spherical recess measured inward along the local surface normal."""
     center = surface.origin + surface.zDir.multiply(radius - depth)
-    return wp_solid(cq.Workplane("XY").sphere(radius).translate(center.toTuple()))
+    # Keep both poles and the longitude seam outside the recessed cap.
+    frame = cq.Plane(center, xDir=surface.zDir, normal=surface.xDir)
+    return cq.Solid.makeSphere(radius, angleDegrees1=-90).moved(frame.location)
 
 
 def pip_radius(depth: float, opening: float) -> float:

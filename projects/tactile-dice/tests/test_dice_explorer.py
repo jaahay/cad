@@ -27,7 +27,7 @@ def session(monkeypatch, path, actions, show, initial=None, *, check_preview=Non
 
     def choose(title, options, **kwargs):
         choice = next(steps)
-        if choice is not None and choice != "back":
+        if choice is not None and choice != "back" and not choice.startswith("goto:"):
             assert choice in [row[0] for row in options]
         return choice
 
@@ -134,7 +134,7 @@ def test_catalog_search_and_fixed_action(monkeypatch, capsys):
                     for i in range(30)) + (("keep", "Keep this change", ""),)
     answers = iter(["/whale", "28"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
-    assert choose("Number style", options, allow_back=True, always_show=("keep",)) == "style-27"
+    assert choose("Numbers", options, allow_back=True, always_show=("keep",)) == "style-27"
     output = capsys.readouterr().out
     assert "Page 1/2" in output
     assert "1 choice matching 'whale'" in output
@@ -146,14 +146,14 @@ def test_catalog_page_navigation_keeps_original_numbers(monkeypatch):
     options = tuple((f"style-{i}", f"Style {i}", "") for i in range(35))
     answers = iter(["n", "22"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
-    assert choose("Number style", options, allow_back=True) == "style-21"
+    assert choose("Numbers", options, allow_back=True) == "style-21"
 
 
 def test_catalog_focus_returns_to_current_preview_page(monkeypatch, capsys):
     from tactile_dice.application import choose
     options = tuple((f"style-{i}", f"Style {i}", "") for i in range(35))
     monkeypatch.setattr("builtins.input", lambda _: "22")
-    assert choose("Number style", options, allow_back=True, focus="style-21") == "style-21"
+    assert choose("Numbers", options, allow_back=True, focus="style-21") == "style-21"
     assert "Page 2/2" in capsys.readouterr().out
 
 
@@ -221,12 +221,16 @@ def test_saved_design_menu_precedes_preview(monkeypatch, tmp_path):
     assert handoff.call_args.args[2] == "pips"
 
 
-def test_guided_linked_edit_requires_confirmation(monkeypatch, tmp_path):
+def test_guided_linked_edit_requires_confirmation(monkeypatch, tmp_path, capsys):
     path = tmp_path / "history.json"
     # Mochi is too round for pockets. Declining must leave the draft alone.
     show = Mock()
-    session(monkeypatch, path, ["0", "1", "0", "1", "back", "1", "apply", "finish", None], show)
+    session(monkeypatch, path, ["0", "1", "0", "10", "back", "10", "apply", "finish", None], show)
     assert show.call_count == 3
+    output = capsys.readouterr().out
+    assert "We can switch to Classic" in output
+    assert "pockets would be hard to feel" in output
+    assert "Current  16 mm · Mochi" in output and "Next     16 mm · Classic" in output
     saved, = History(project, path).designs
     assert saved.as_dict() == project.resolve_design("d6", {"base": "balanced", "corner": "pockets"})
 
@@ -264,7 +268,7 @@ def test_catalog_number_can_be_entered_from_any_page(monkeypatch):
     from tactile_dice.application import choose
     options = tuple(project.mark_options())
     monkeypatch.setattr("builtins.input", lambda _: "24")
-    assert choose("Number style", options, allow_back=True) == options[23][0]
+    assert choose("Numbers", options, allow_back=True) == options[23][0]
 
 
 def test_style_numbers_stay_fixed_after_selection(monkeypatch, tmp_path):
@@ -311,7 +315,7 @@ def test_redo_last_step_after_first_design(monkeypatch, tmp_path):
 
     path = tmp_path / "history.json"
     # Finish untextured, reopen Texture, try Satin, then redo Strength.
-    actions = ["0"] * 8 + ["back", "1", "0", "2", "back", "0", None]
+    actions = ["0"] * 8 + ["back", "1", "0", "2", "back", "2", None]
     show = Mock()
     session(monkeypatch, path, actions, show)
     assert show.call_args.kwargs["reset_camera"] == Camera.KEEP
@@ -333,9 +337,9 @@ def test_back_names_previous_step_during_search(monkeypatch):
 
     monkeypatch.setattr("builtins.input", respond)
     rows = tuple((str(i), f"leaf {i}", "") for i in range(25))
-    assert choose("Number style", rows, allow_back=True, back_label="redo Face treatment") == BACK
+    assert choose("Numbers", rows, allow_back=True, back_label="redo Faces") == BACK
     assert len(prompts) == 3
-    assert all("B to redo Face treatment" in prompt for prompt in prompts)
+    assert all("B to redo Faces" in prompt for prompt in prompts)
 
 
 def test_close_tilt_results_identify_the_contact():
@@ -361,6 +365,48 @@ def test_failed_save_keeps_previous_builder_steps(monkeypatch, tmp_path):
 
     monkeypatch.setattr(History, "visit", save)
     # The saved builder ended after Size. The failed one ended after Base.
-    actions = ["1", "finish", "new", "2", "0", "finish", "back", "finish", None]
+    actions = ["1", "finish", "new", "2", "0", "finish", "back", "0", "finish", None]
     session(monkeypatch, path, actions, Mock())
     assert [spec.size for spec in History(project, path).designs] == ["20", "16"]
+
+
+def test_builder_keep_and_jump(monkeypatch, tmp_path):
+    from tactile_dice.application import choose
+
+    replies = iter(["", "G4", "G2", "G base", "G shape", "G", "2", "G", "B", "1"])
+    monkeypatch.setattr("builtins.input", lambda _: next(replies))
+    options = (("0", "Small", ""), ("1", "Large", ""))
+    steps = (("size", "Size", "20 mm"), ("base", "Shape", "Mochi"))
+    assert choose("Size", options, allow_back=True, default="1") == "1"
+    for _ in range(4):
+        assert choose("Size", options, allow_back=True, steps=steps) == "goto:base"
+    assert choose("Size", options, allow_back=True, steps=steps) == "0"
+    path = tmp_path / "history.json"
+    actions = ["1", "1", "goto:numbers", "1", "goto:size", "0", "finish",
+               "goto:base", "0", "finish", "back", "finish", None]
+    session(monkeypatch, path, actions, Mock())
+    saved, = History(project, path).designs
+    assert saved.as_dict() == project.resolve_design("d6", {"base": "mochi", "size": "16", "number_style": "paws"})
+
+
+def test_history_dimensions_line_up():
+    from tactile_dice.explorer import aligned_summaries
+
+    designs = [DesignSpec(**project.resolve_design("d6", {"base": base, "edge": edge}))
+               for base, edge in (("balanced", "ribs"), ("mochi", "plain"))]
+    a, b = aligned_summaries(project, designs)
+    assert [i for i, c in enumerate(a) if c == "·"] == [i for i, c in enumerate(b) if c == "·"]
+
+
+def test_linked_choices_keep_the_most_settings_in_catalogue_order():
+    from tactile_dice.blueprints.d6.body import BodySpec, closest_bodies, public_body_specs
+
+    body = BodySpec(base="mochi", edge="rope", corner="shells", texture="linen")
+    # A frame needs a different base and a clear border. The other features fit.
+    options = {item.face: item for item in closest_bodies(body, "face")}
+    assert options["frame"] == BodySpec(base="balanced", edge="rope", corner="shells", face="frame")
+    # Verify the tie-break on a second edit against the straightforward search.
+    expected = min((item for item in public_body_specs() if item.base == "barrel"),
+                   key=lambda item: sum(getattr(item, k) != getattr(body, k)
+                                        for k in variations.BODY_TRAITS))
+    assert next(item for item in closest_bodies(body, "base") if item.base == "barrel") == expected

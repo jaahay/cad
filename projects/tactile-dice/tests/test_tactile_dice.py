@@ -5,6 +5,7 @@ from math import cos, radians, sqrt
 import pytest
 import cadquery as cq
 
+from tactile_dice.blueprints.d6.ornaments import EDGES, CORNERS
 from tactile_dice.blueprints.d6.body import BodySpec, PRESET_SPECS, count_surface_plane, resolve_body_spec
 from tactile_dice.blueprints.d6.design import INTENSITY_DEPTHS
 from tactile_dice.blueprints.d6.geometry import face_plane, face_point, motif_cutter, pip_cutter, pip_radius
@@ -75,19 +76,19 @@ def test_project_contract_and_standard_d6_definition() -> None:
         "barrel",
     )
     assert tuple(slug for slug, _, _ in edge_options()) == (
-        "plain", "channels", "wide-channels", "scallops", "ribs", "soft-ridges",
+        "plain", "channels", "wide-channels", "scallops", "ribs", "soft-ridges", *EDGES,
     )
     assert tuple(slug for slug, _, _ in face_options()) == ("plain", "frame", "cushioned", "contour", "beveled", "nested")
     assert [label for _, label, _ in body_options()] == [
         "Mochi",
-        "Spherocube",
-        "Faceted",
+        "Extra round",
+        "Beveled",
         "Edge Channels",
         "Corner Pockets",
         "Nested Steps",
     ]
     assert [label for _, label, _ in mark_options()][:5] == [
-        "Recessed pips", "Paws", "Hearts", "Flowers", "Stars",
+        "Dots", "Paws", "Hearts", "Flowers", "Stars",
     ]
     assert EXPECTED_MARK_STYLES[:5] == ("pips", "paws", "hearts", "flowers", "stars")
     assert len(EXPECTED_MARK_STYLES) == 53
@@ -96,9 +97,9 @@ def test_project_contract_and_standard_d6_definition() -> None:
     assert len({family for family, _, _, _ in MOTIF_FAMILIES}) == len(MOTIF_FAMILIES)
     assert len({motif for _, motif, _, _ in MOTIF_FAMILIES}) == len(MOTIF_FAMILIES)
     assert [label for _, label, _ in intensity_options()] == [
-        "Gentle",
-        "Standard",
-        "Bold",
+        "Shallow",
+        "Medium",
+        "Deep",
     ]
     assert INTENSITY_DEPTHS == {"gentle": 0.65, "standard": 0.90, "bold": 1.15}
     assert set(FACE_VALUES.values()) == set(range(1, 7))
@@ -208,7 +209,7 @@ def test_faceted_edge_crest_is_unstable_in_both_tipping_directions() -> None:
 
 def test_public_body_grammar_is_bounded_and_meaningful() -> None:
     specs = public_custom_body_specs()
-    assert len(specs) == 549
+    assert len(specs) == 8706
     assert {spec.base for spec in specs} == {slug for slug, _, _ in base_options()}
     assert tuple(slug for slug, _, _ in edge_options("pebble")) == ("plain",)
     assert all(spec.edge == "plain" for spec in specs if spec.base == "pebble")
@@ -216,10 +217,10 @@ def test_public_body_grammar_is_bounded_and_meaningful() -> None:
         "plain", "channels", "wide-channels",
     )
     assert tuple(slug for slug, _, _ in edge_options("faceted")) == (
-        "plain", "channels", "wide-channels", "scallops", "ribs", "soft-ridges",
+        "plain", "channels", "wide-channels", "scallops", "ribs", "soft-ridges", *EDGES,
     )
     assert tuple(slug for slug, _, _ in edge_options("pillow")) == (
-        "plain", "channels", "wide-channels", "scallops", "ribs",
+        "plain", "channels", "wide-channels", "scallops", "ribs", *EDGES,
     )
     assert all(
         not (spec.corner == "pockets" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"})
@@ -229,10 +230,10 @@ def test_public_body_grammar_is_bounded_and_meaningful() -> None:
         not (spec.face == "nested" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"})
         for spec in specs
     )
-    assert tuple(slug for slug, _, _ in corner_options("mochi")) == ("plain",)
+    assert tuple(slug for slug, _, _ in corner_options("mochi")) == ("plain", *CORNERS)
     assert tuple(slug for slug, _, _ in corner_options("balanced")) == (
         "plain",
-        "pockets",
+        "pockets", *CORNERS,
     )
     assert tuple(slug for slug, _, _ in face_options("mochi")) == ("plain",)
     assert tuple(slug for slug, _, _ in face_options("balanced")) == (
@@ -246,7 +247,8 @@ def test_public_body_grammar_is_bounded_and_meaningful() -> None:
 # coverage still checks every legal selection without redundant CAD builds.
 EDGE_GEOMETRY_SAMPLES = tuple(
     spec for spec in public_custom_body_specs()
-    if spec.texture == "plain" and spec.face in {"plain", "nested"} and (spec.edge in {"plain", "channels"}
+    if spec.edge not in EDGES and spec.corner not in CORNERS
+    and spec.texture == "plain" and spec.face in {"plain", "nested"} and (spec.edge in {"plain", "channels"}
     or (spec.corner == "plain" and spec.face == "plain")
     or (spec.base == "faceted" and spec.edge == "scallops")
     or (spec.corner == "pockets" and spec.face == "nested"
@@ -255,7 +257,7 @@ EDGE_GEOMETRY_SAMPLES = tuple(
 
 
 @pytest.mark.parametrize("spec", EDGE_GEOMETRY_SAMPLES)
-def test_every_public_body_configuration_is_one_valid_nominal_solid(
+def test_sampled_body_is_one_valid_nominal_solid(
     spec: BodySpec,
 ) -> None:
     body_name = make_custom_body_slug(
@@ -275,7 +277,7 @@ def test_every_public_body_configuration_is_one_valid_nominal_solid(
     if spec.edge not in {"plain", "channels"}:
         plain = build_body(make_custom_body_slug(spec.base,
                            corner=spec.corner, face=spec.face))
-        assert body.Volume() < plain.Volume() - 0.15, "Edge treatment removes no meaningful material"
+        assert body.Volume() < plain.Volume() - 0.15, "The edge detail removes no meaningful material"
 
 
 @lru_cache(maxsize=None)
@@ -617,7 +619,7 @@ def test_textured_border_preserves_count_field(texture):
 
 def test_texture_rejects_occupied_borders():
     for traits in ({"edge": "wide-channels"}, {"edge": "channels"}, {"face": "frame"}):
-        with pytest.raises(ValueError, match="natural face"):
+        with pytest.raises(ValueError, match="smooth face"):
             resolve_design("d6", dict(traits, texture="woven"))
 
 
@@ -782,9 +784,9 @@ def test_special_markings_on_larger_dice(style, size):
 
 
 def test_button_choices_follow_the_selected_edge():
-    assert [key for key, *_ in corner_options("pillow", "plain")] == ["plain", "buttons"]
+    assert [key for key, *_ in corner_options("pillow", "plain")] == ["plain", "buttons", *CORNERS]
     assert [key for key, *_ in corner_options("pillow", "ribs")] == ["plain"]
-    with pytest.raises(ValueError, match="natural edges"):
+    with pytest.raises(ValueError, match="smooth edges"):
         make_custom_body_slug("pillow", edge="ribs", corner="buttons")
 
 
@@ -824,3 +826,27 @@ def test_gathers_remove_material_without_cutting_the_button_or_face():
     # The six's outermost pips and surrounding face field stay clear.
     for face in FACE_VALUES:
         assert gathered.isInside(face_point(face, 6.6, 4.7, 11.6))
+
+
+def test_barrel_has_all_21_recesses_in_preview_and_step(tmp_path):
+    import cadquery as cq
+    from tactile_dice import project
+    from tactile_dice.blueprints.d6.geometry import surface_profile
+    from tactile_dice.blueprints.d6.parameters import FACE_VALUES, PIP_OFFSET, PIPS
+
+    spec = project.DesignSpec(**project.resolve_design("d6", {"base": "barrel", "size": "16"}))
+    preview, groups = project.build_preview_spec(spec)
+    ink = next(shape for name, shape, _ in groups if name == "Markings")
+    path = str(tmp_path / "barrel.step")
+    cq.exporters.export(project.build_design_spec(spec)["die"], path)
+    imported = cq.importers.importStep(path).val()
+    surface = surface_profile("barrel", 1)
+    for face, value in FACE_VALUES.items():
+        for x, y in PIPS[value]:
+            plane = surface.plane(face, x * PIP_OFFSET, y * PIP_OFFSET)
+            center = plane.origin.multiply(16 / 24)
+            floor = center - plane.zDir.multiply(.65)
+            assert ink.distance(cq.Vertex.makeVertex(*floor.toTuple())) < 1e-5, (face, x, y)
+            for solid in (preview, imported):
+                assert not solid.isInside(center - plane.zDir.multiply(.55)), (face, x, y)
+                assert solid.isInside(center - plane.zDir.multiply(.75)), (face, x, y)

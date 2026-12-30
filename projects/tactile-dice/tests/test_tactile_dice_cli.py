@@ -27,22 +27,22 @@ def test_cli_lists_friendly_choices_and_script_ids() -> None:
 
     assert result.returncode == 0, result.stderr
     assert "Tactile Dice" in result.stdout
-    assert "Presets:" in result.stdout
+    assert "Starting designs:" in result.stdout
     assert "Mochi" in result.stdout
-    assert "Build-your-own traits:" in result.stdout
-    assert "Base character:" in result.stdout
-    assert "Edge treatment:" in result.stdout
-    assert "Corner treatment:" in result.stdout
-    assert "Face treatment:" in result.stdout
+    assert "Build-your-own settings:" in result.stdout
+    assert "Shape:" in result.stdout
+    assert "Edges:" in result.stdout
+    assert "Corners:" in result.stdout
+    assert "Faces:" in result.stdout
     assert "[id: mochi-soft]" in result.stdout
-    assert "Number styles:" in result.stdout
+    assert "Numbers:" in result.stdout
     assert "Paws" in result.stdout
     assert "[id: hearts]" in result.stdout
     assert "[id: recessed-hearts]" not in result.stdout
     assert "[id: bubbles]" not in result.stdout
-    assert "[id: buttons]" not in result.stdout.split("Number styles:", 1)[1]
-    assert "Tactile intensity:" in result.stdout
-    assert "Gentle" in result.stdout
+    assert "[id: buttons]" not in result.stdout.split("Numbers:", 1)[1]
+    assert "Number depth:" in result.stdout
+    assert "Shallow" in result.stdout
     assert "[id: bold]" in result.stdout
     assert "--handoff" in result.stdout
     assert "--vary intensity" in result.stdout
@@ -82,7 +82,7 @@ def test_single_die_custom_flow_exposes_semantic_body_traits() -> None:
     assert result.returncode == 0, result.stderr
     assert "Choose how to start" in result.stdout
     assert "Build your own" in result.stdout
-    assert "Choose a base character" in result.stdout
+    assert "Choose a shape" in result.stdout
     assert "No files created." in result.stdout
 
 
@@ -114,14 +114,14 @@ def test_cli_help_uses_trait_language_and_output_modes() -> None:
     assert "--handoff" in result.stdout
     batch_help = " ".join(run_cli("batch", "tactile-dice", "--help").stdout.split())
     assert "--vary {base,edge,corner,face,texture,coverage,strength,numbers,size,intensity,surprise}" in batch_help
-    assert "one trait" in batch_help
+    assert "one setting" in batch_help
     assert "one axis" not in normalized_help
 
 
 def test_unavailable_scripted_batch_fails_before_geometry():
-    result = run_cli("batch", "tactile-dice", "--body", "mochi-soft", "--numbers", "paws", "--vary", "corner")
+    result = run_cli("batch", "tactile-dice", "--base", "pebble", "--numbers", "paws", "--vary", "corner")
     assert result.returncode == 2
-    assert "No compatible alternatives for Corner treatment" in result.stderr
+    assert "No compatible alternatives for Corners" in result.stderr
     assert "Traceback" not in result.stderr
 
 
@@ -129,13 +129,13 @@ def test_custom_batch_interactive_menu_filters_available_traits():
     # Create prototype batch -> custom -> Mochi + plain traits -> pips -> standard -> quit.
     result = run_cli(input_text="1\n3\n2\n2\n1\n1\n1\n1\n1\n2\n1\nq\n")
     assert result.returncode == 0, result.stderr
-    menu = result.stdout.split("What should change?:", 1)[1]
-    assert "Base character" in menu
-    assert "Edge treatment" in menu
-    assert "Surface texture" in menu
-    assert "Corner treatment" not in menu
-    assert "Face treatment" not in menu
-    assert "Surprise one trait" in menu
+    menu = result.stdout.split("What should change?", 1)[1]
+    assert "Shape" in menu
+    assert "Edges" in menu
+    assert "Texture" in menu
+    assert "Corners" in menu
+    assert "Faces" not in menu
+    assert "Surprise me" in menu
 
 
 @pytest.mark.parametrize("body_args", [
@@ -203,23 +203,27 @@ def test_all_public_body_compositions_are_reachable_in_cli(monkeypatch):
     from tactile_dice import project
     expected = project.public_custom_body_specs()
     steps = ("base", "edge", "corner", "face", "texture")
-    titles = ("Choose a base character", "Choose an edge treatment",
-              "Choose a corner treatment", "Choose a face treatment",
-              "Choose a surface texture")
+    titles = ("Choose a shape", "Choose edges",
+              "Choose corners", "Choose faces",
+              "Choose a texture")
+    prefixes = {}
+    for spec in expected:
+        values = tuple(getattr(spec, key) for key in steps)
+        for i, value in enumerate(values):
+            prefixes.setdefault(values[:i], set()).add(value)
     for body in expected:
         def choose(title, options, **kwargs):
-            if title == "Choose texture coverage":
+            if title == "Choose texture placement":
                 assert {row[0] for row in options} == {"border", "full"}
                 return body.coverage
-            if title == "Choose texture strength":
+            if title == "Choose texture depth":
                 assert {row[0] for row in options} == {"subtle", "distinct", "pronounced"}
                 return body.strength
             index = titles.index(title)
             prefix = steps[:index]
-            compatible = [item for item in expected
-                          if all(getattr(body, key) == getattr(item, key) for key in prefix)]
             trait = steps[index]
-            assert {key for key, _, _ in options} == {getattr(item, trait) for item in compatible}
+            values = tuple(getattr(body, key) for key in prefix)
+            assert {key for key, _, _ in options} == prefixes[values]
             return getattr(body, trait)
         monkeypatch.setattr(cli, "choose", choose)
         assert cli.choose_custom_body(project) == body.slug

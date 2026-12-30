@@ -60,7 +60,11 @@ def orient_showcase_die(die: cq.Shape) -> cq.Shape:
         SHOWCASE_ROTATION_AXIS,
         SHOWCASE_ROTATION_DEGREES,
     )
-    z_shift = SUPPORT_CONTACT_Z - rotated.BoundingBox().zmin
+    # Trimmed surfaces can give a conservative bounding box. Probe the
+    # reserved midpoint of the 1–2 edge, where the rail actually meets it.
+    probe = cq.Edge.makeLine((0, 0, 0), (0, 0, -SIZE))
+    contact = min(v.Center().z for v in rotated.intersect(probe).Vertices())
+    z_shift = SUPPORT_CONTACT_Z - contact
     return rotated.translate((0.0, 0.0, z_shift))
 
 

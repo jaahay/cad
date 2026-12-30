@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import cache
+
 import cadquery as cq
 
 from .blueprints.d6.body import (
@@ -32,25 +34,25 @@ SIZE_OPTIONS = {
 
 BODY_OPTIONS = {
     "mochi-soft": ("Mochi", "Soft and rounded."),
-    "spherocube": ("Spherocube", "Very round and smooth."),
-    "facet": ("Faceted", "Crisp angled edges."),
+    "spherocube": ("Extra round", "Very round and smooth."),
+    "facet": ("Beveled", "Crisp angled edges."),
     "edge-channel": ("Edge Channels", "Grooves around the edges."),
-    "corner-pocket": ("Corner Pockets", "Scooped corner shoulders with preserved crests."),
+    "corner-pocket": ("Corner Pockets", "Little scoops just below each tip."),
     "nested-steps": ("Nested Steps", "Layered tactile faces."),
 }
 
 PREVIEW_FACES_ONLY = True
 
 MARK_OPTIONS = {
-    "pips": ("Recessed pips", "Classic dice."),
+    "pips": ("Dots", "Count the dots on each face."),
     **MOTIF_OPTIONS,
     **FACE_MARK_OPTIONS,
 }
 
 INTENSITY_OPTIONS = {
-    "gentle": ("Gentle", "Shallow, subtle impressions."),
-    "standard": ("Standard", "The familiar default feel."),
-    "bold": ("Bold", "Deep, pronounced impressions."),
+    "gentle": ("Shallow", "A shallow dip under your finger."),
+    "standard": ("Medium", "The familiar default feel."),
+    "bold": ("Deep", "Deeper marks that stand out by touch."),
 }
 
 def blueprints() -> tuple[str, ...]:
@@ -72,42 +74,44 @@ def base_options() -> tuple[tuple[str, str, str], ...]:
     )
 
 
-def edge_options(base: str | None = None) -> tuple[tuple[str, str, str], ...]:
-    options = tuple(
-        (slug, label, description)
-        for slug, (label, description) in EDGE_OPTIONS.items()
-    )
-    if base is None:
-        return options
-    allowed = {spec.edge for spec in public_body_specs() if spec.base == base}
-    return tuple(option for option in options if option[0] in allowed)
+@cache
+def _menu_index():
+    # Build once for every prefix in the guided export/batch menus.
+    index = {}
+    for spec in public_body_specs():
+        prefix = ()
+        for value in (spec.base, spec.edge, spec.corner, spec.face, spec.texture):
+            index.setdefault(prefix, set()).add(value)
+            prefix += (value,)
+    return index
 
 
-def corner_options(base: str | None = None, edge: str | None = None) -> tuple[tuple[str, str, str], ...]:
-    options = tuple(
-        (slug, label, description)
-        for slug, (label, description) in CORNER_OPTIONS.items()
-    )
-    if base is None:
-        return options
-    allowed = {spec.corner for spec in public_body_specs()
-               if spec.base == base and (edge is None or spec.edge == edge)}
-    return tuple(option for option in options if option[0] in allowed)
+def _choices(options, *prefix):
+    allowed = _menu_index().get(prefix, ()) if prefix else options
+    return tuple((key, *info) for key, info in options.items() if key in allowed)
 
 
-def face_options(base: str | None = None, edge: str | None = None) -> tuple[tuple[str, str, str], ...]:
-    options = tuple(
-        (slug, label, description)
-        for slug, (label, description) in FACE_OPTIONS.items()
-    )
-    if base is None:
-        return options
-    allowed = {spec.face for spec in public_body_specs()
-               if spec.base == base and (edge is None or spec.edge == edge)}
-    return tuple(option for option in options if option[0] in allowed)
+def edge_options(base=None):
+    return _choices(EDGE_OPTIONS, base) if base else _choices(EDGE_OPTIONS)
+
+
+def corner_options(base=None, edge=None):
+    if edge is None and base:
+        return _choices(CORNER_OPTIONS, base, "plain")
+    return _choices(CORNER_OPTIONS, base, edge) if base else _choices(CORNER_OPTIONS)
+
+
+def face_options(base=None, edge=None):
+    # Smooth corners support every face available with this edge.
+    return _choices(FACE_OPTIONS, base, edge or "plain", "plain") if base else _choices(FACE_OPTIONS)
 
 
 def texture_options(**selected):
+    if not selected:
+        return _choices(TEXTURE_OPTIONS)
+    keys = ("base", "edge", "corner", "face")
+    if set(selected) == set(keys):
+        return _choices(TEXTURE_OPTIONS, *(selected[key] for key in keys))
     allowed = {spec.texture for spec in public_body_specs()
                if all(getattr(spec, key) == value for key, value in selected.items())}
     return tuple((key, *info) for key, info in TEXTURE_OPTIONS.items() if key in allowed)
@@ -185,7 +189,7 @@ def resolve_design(blueprint: str, parameters: dict[str, str]) -> dict[str, str]
         raise ValueError(f"Unknown tactile-dice blueprint: {blueprint}")
     traits = {"base", "edge", "corner", "face", "texture", "coverage", "strength"}
     if {"coverage", "strength"}.intersection(parameters) and parameters.get("texture", "plain") == "plain":
-        raise ValueError("Choose a texture before changing coverage or strength")
+        raise ValueError("Choose a texture before changing texture placement or depth")
     unknown = parameters.keys() - traits - {"body", "number_style", "intensity", "size"}
     if unknown:
         raise ValueError(f"Unknown d6 parameters: {', '.join(sorted(unknown))}")

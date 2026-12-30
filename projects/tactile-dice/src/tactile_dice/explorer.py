@@ -10,9 +10,28 @@ from pathlib import Path
 
 from tactile_dice.assessment import screen_die, design_notes
 from tactile_dice.blueprints.d6 import variations
-from tactile_dice.blueprints.d6.body import public_body_specs, resolve_body_spec, validate_body_spec
+from tactile_dice.blueprints.d6.body import closest_bodies, resolve_body_spec, validate_body_spec
 from tactile_dice.blueprints.d6.design import DesignSpec
 from tactile_dice.blueprints.d6.texture import TextureFitError
+
+
+QUESTIONS = {
+    "size": "How big would you like your die?",
+    "base": "What shape would you like?",
+    "edge": "How should the edges feel?",
+    "corner": "What would you like on the corners?",
+    "face": "Would you like a frame around the numbers?",
+    "numbers": "What would you like to count on each face?",
+    "intensity": "How deep should the numbers be?",
+    "texture": "Would you like a pattern you can feel?",
+    "coverage": "Where should the pattern go?",
+    "strength": "How deep should the pattern be?",
+}
+
+
+def menu_label(key, label):
+    # The settings menu already names the part. History needs the full name.
+    return "Smooth" if key in ("edge", "corner", "face") and label.startswith("Smooth ") else label
 
 
 def selection_options(module, spec):
@@ -43,19 +62,22 @@ def summary(module, spec):
     return " · ".join(describe(module, spec).values())
 
 
+def aligned_summaries(module, designs):
+    rows = [describe(module, spec) for spec in designs]
+    widths = {}
+    for row in rows:
+        for key, value in row.items():
+            widths[key] = max(widths.get(key, 0), len(value))
+    return [" · ".join(value.ljust(widths[key]) for key, value in row.items()).rstrip()
+            for row in rows]
+
+
 def compatible_edits(module, spec, trait):
     """One closest valid body per alternative, with every side effect disclosed."""
     body = resolve_body_spec(spec.body)
-    best = {}
-    for other in public_body_specs():
-        value = getattr(other, trait)
-        if value == getattr(body, trait):
-            continue
+    for other in closest_bodies(body, trait):
         changes = [key for key in variations.BODY_TRAITS if key != trait
                    and getattr(body, key) != getattr(other, key)]
-        if value not in best or len(changes) < len(best[value][1]):
-            best[value] = (other, changes)
-    for other, changes in best.values():
         candidate = replace(spec, body=other.with_finish_of(body).slug)
         labels = describe(module, candidate)
         detail = ", ".join(f"{variations.TRAIT_LABELS[key]} → {labels[key]}" for key in changes)
@@ -194,6 +216,16 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         for note, labels in notes.items():
             print(f"  {', '.join(labels) + ': ' if pinned else ''}{note}")
 
+    def step_menu(spec, active=None):
+        return tuple((key, variations.TRAIT_LABELS[key],
+                      menu_label(key, label) + (" · Current step" if key == active else ""))
+                     for key, label in describe(module, spec).items())
+
+    def compare(before, after):
+        current_row, next_row = aligned_summaries(module, (before, after))
+        print(f"Current  {current_row}")
+        print(f"Next     {next_row}")
+
     def pick(spec, key, prefix="", back_label="go back"):
         if key in variations.BODY_TRAITS:
             edits = [(spec, ""), *compatible_edits(module, spec, key)]
@@ -205,9 +237,11 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             if key == "size":
                 edits.sort(key=lambda item: int(item[0].size))
         rows = []
+        default = None
         for i, (item, changes) in enumerate(edits):
             label, description = selection_options(module, item)[key]
             if item == spec:
+                default = str(i)
                 description = f"Keep current · {description}"
             if changes:
                 description += f"  Also changes {changes}"
@@ -217,23 +251,42 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         elif any(not changes for _, changes in edits[1:]) or key not in variations.BODY_TRAITS:
             rows.append(("surprise", "Surprise me", "Change only this setting"))
         while True:
-            selected = choose(prefix + variations.TRAIT_LABELS[key], tuple(rows),
+            title = prefix + variations.TRAIT_LABELS[key]
+            if prefix:
+                title += "\n" + QUESTIONS[key]
+            selected = choose(title, tuple(rows),
                               allow_back=True, always_show=("surprise", "finish"),
-                              back_label=back_label)
+                              back_label=back_label, steps=step_menu(spec, key) if prefix else (),
+                              default=default if prefix else None)
             if selected in (None, back, "finish"):
+                return selected
+            if selected.startswith("goto:"):
                 return selected
             if selected == "surprise":
                 return variations.surprise(spec, trait=key)
             item, changes = edits[int(selected)]
             if changes:
-                requested = getattr(resolve_body_spec(item.body), key)
-                try:
-                    validate_body_spec(replace(resolve_body_spec(spec.body), **{key: requested}), public=True)
-                except ValueError as reason:
+                # Explain each extra change by trying to keep that setting.
+                old, proposed = map(resolve_body_spec, (spec.body, item.body))
+                reasons = []
+                linked = [trait for trait in variations.BODY_TRAITS
+                          if trait != key and getattr(old, trait) != getattr(proposed, trait)]
+                for trait in linked:
+                    restored = replace(proposed, **{trait: getattr(old, trait)})
+                    try:
+                        validate_body_spec(restored.with_finish_of(old), public=True)
+                    except ValueError as reason:
+                        reasons.append(str(reason))
+                for reason in dict.fromkeys(reasons):
                     print(reason)
-                print(f"To use {describe(module, item)[key]}, also change {changes}.")
-                answer = choose("Apply together", (("apply", "Apply changes", summary(module, item)),),
-                                allow_back=True)
+                if linked == ["base"]:
+                    print(f"We can switch to {describe(module, item)['base']} for this design.")
+                else:
+                    print(f"These settings would also change: {changes}.")
+                compare(spec, item)
+                answer = choose("Would you like to make these changes?",
+                                (("apply", "Yes, apply changes", ""),),
+                                allow_back=True, back_label="keep my settings")
                 if answer is None:
                     return None
                 if answer == back:
@@ -247,60 +300,60 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             display(candidate, reference, reset=reset)
         except TextureFitError as error:
             print(error)
-            answer = choose("Texture coverage", (("border", "Use border", "Keep the markings"),),
+            print("Putting the texture around the edges leaves room to feel the numbers.")
+            body = replace(resolve_body_spec(candidate.body), coverage="border")
+            border = replace(candidate, body=body.slug)
+            compare(candidate, border)
+            answer = choose("Texture placement", (("border", "Around the edges", "Keep the markings"),),
                             allow_back=True)
             if answer in (None, back):
                 return answer
-            body = replace(resolve_body_spec(candidate.body), coverage="border")
-            candidate = replace(candidate, body=body.slug)
+            candidate = border
             display(candidate, reference, reset=reset)
         return candidate
 
-    completed_steps = []
+    last_step = None
 
-    def back_hint(previous):
-        if not previous:
-            return "leave the builder"
-        key, _ = previous[-1]
-        return f"redo {variations.TRAIT_LABELS[key]}"
-
-    def guided(reference, *, resume_from=None):
-        previous = completed_steps.copy() if resume_from is not None else []
-        draft = previous.pop()[1] if resume_from is not None else plain
-        display(draft, reference, reset=resume_from is None or resume_from.size != draft.size)
-        while len(previous) < len(steps := tuple(selection_options(module, draft))):
-            index = len(previous)
-            result = pick(draft, steps[index], f"Step {index + 1} of {len(steps)} · ",
-                          back_hint(previous))
+    def guided(reference, *, resume_from=None, start="size"):
+        draft = resume_from or plain
+        if resume_from is None:
+            display(draft, reference, reset=True)
+        index = tuple(selection_options(module, draft)).index(start)
+        while index < len(steps := tuple(selection_options(module, draft))):
+            key = steps[index]
+            hint = f"revisit {variations.TRAIT_LABELS[steps[index-1]]}" if index else "leave the builder"
+            result = pick(draft, key, f"Step {index + 1} · ", hint)
             if result is None:
-                return None, []
+                return None, None
             if result == "finish":
                 break
             if result == back:
-                if not previous:
-                    return back, []
-                _, result = previous.pop()
-                if result != draft:
-                    display(result, reference, reset=result.size != draft.size)
-            else:
-                if result != draft:
-                    result = preview_choice(result, reference, reset=result.size != draft.size)
-                    if result is None:
-                        return None, []
-                    if result == back:
-                        continue
-                previous.append((steps[index], draft))
-            draft = result
-        return draft, previous
+                if not index:
+                    return back, None
+                index -= 1
+                continue
+            if isinstance(result, str) and result.startswith("goto:"):
+                index = steps.index(result.removeprefix("goto:"))
+                continue
+            if result != draft:
+                result = preview_choice(result, reference, reset=result.size != draft.size)
+                if result is None:
+                    return None, None
+                if result == back:
+                    continue
+                draft = result
+            index += 1
+        return draft, steps[max(index - 1, 0)]
 
     def select_design(*, startup):
         rows = [("new", "New design", "Build step by step")] if startup else []
         marker = "Last viewed" if startup else "Current"
+        descriptions = aligned_summaries(module, history.designs)
         for i in reversed(range(len(history.designs))):
             label = f"Design {i + 1}"
             if i == history.index:
                 label += f" · {marker}"
-            rows.append((str(i), label, summary(module, history.designs[i])))
+            rows.append((str(i), label, descriptions[i]))
         return choose("Start designing" if startup else "History", tuple(rows),
                       allow_back=True, always_show=("new",))
 
@@ -313,7 +366,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 if selection in (None, back):
                     return
                 if selection == "new":
-                    current, completed_steps = guided(None)
+                    current, last_step = guided(None)
                     if current is None:
                         return
                     if current == back:
@@ -354,11 +407,11 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             ref_width = max(len(row[1]) for row in rows)
             for name, old, value in rows:
                 print(f"{name:<{key_width}}  {old:<{ref_width}}  {value}")
-        options = [(key, variations.TRAIT_LABELS[key], label)
+        options = [(key, variations.TRAIT_LABELS[key], menu_label(key, label))
                    for key, label in labels.items()]
         options.extend([
             ("new", "New design", "Build step by step"),
-            ("preset", "Pick a shape", "Replace body traits, keep markings"),
+            ("preset", "Choose a starting design", "Keep size, numbers and number depth"),
             ("surprise", "Surprise me", "Generate a new design"),
             ("history", "History", "Browse all discovered designs"),
         ])
@@ -371,12 +424,14 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             options.extend([("clear", "Clear reference", ""), ("restore", "Restore reference", "")])
         options.append(("export", "Export print files", "Current die only"))
         options.append(("paper", "Print this design", "Paper PDF"))
-        action = choose("Design options", options, allow_back=bool(completed_steps),
-                        back_label=back_hint(completed_steps))
+        action = choose("Design your die", options, allow_back=bool(last_step),
+                        back_label=f"revisit {variations.TRAIT_LABELS[last_step]}" if last_step else "go back",
+                        steps=step_menu(current))
         if action is None:
             return
         candidate, reference = current, pinned
-        next_steps = completed_steps
+        next_step = last_step
+        building = action in ("new", back) or action.startswith("goto:")
         try:
             if action == "paper":
                 from cad_workspace.export import repo_root
@@ -391,15 +446,19 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 handoff(module, current.body, current.number_style, current.intensity,
                         size=current.size, prepared=(die, screen))
                 continue
-            if action in ("new", back):
-                candidate, next_steps = guided(pinned, resume_from=current if action == back else None)
+            if building:
+                if action == "new":
+                    candidate, next_step = guided(pinned)
+                else:
+                    start = last_step if action == back else action.removeprefix("goto:")
+                    candidate, next_step = guided(pinned, resume_from=current, start=start)
                 if candidate is None:
                     return
                 if candidate == back:
                     display(current, pinned, reset=True)
                     continue
             elif action == "preset":
-                body = choose("Pick a shape", module.body_options(), allow_back=True)
+                body = choose("Choose a starting design", module.body_options(), allow_back=True)
                 if body is None:
                     return
                 if body == back:
@@ -429,7 +488,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                     return
                 if candidate == back:
                     continue
-            if action not in ("new", back):
+            if not building:
                 if (candidate, reference) == (current, pinned):
                     continue
                 candidate = preview_choice(candidate, reference,
@@ -448,6 +507,6 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             except Exception:
                 print("Could not restore the viewer. Check the connection.")
             continue
-        if action not in ("new", back) and candidate != current:
-            next_steps = []
-        current, pinned, completed_steps = candidate, reference, next_steps
+        if not building and candidate != current:
+            next_step = None
+        current, pinned, last_step = candidate, reference, next_step

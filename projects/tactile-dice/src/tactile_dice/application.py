@@ -19,22 +19,22 @@ PROJECT_SLUG = "tactile-dice"
 BACK = "__back__"
 
 BODY_SOURCE_OPTIONS = (
-    ("preset", "Start from a preset", "Pick one of the familiar named bodies."),
-    ("custom", "Build your own", "Compose base, edge, corner, face and texture traits."),
+    ("preset", "Choose a starting design", "Start with a shape and matching details."),
+    ("custom", "Build your own", "Pick the shape, edges, corners, faces and texture."),
 )
 
 BATCH_TRAIT_OPTIONS = (
-    ("base", "Base character", "Compare foundational silhouettes."),
-    ("edge", "Edge treatment", "Compare edge treatments."),
-    ("corner", "Corner treatment", "Compare corner treatments."),
-    ("face", "Face treatment", "Compare face treatments."),
-    ("texture", "Surface texture", "Compare surface textures."),
-    ("coverage", "Texture coverage", "Compare full faces and borders."),
-    ("strength", "Texture strength", "Compare relief depths."),
-    ("numbers", "Number style", "Keep the other traits fixed and compare number styles."),
+    ("base", "Shape", "Compare shapes."),
+    ("edge", "Edges", "Compare grooves, ribs and other edge details."),
+    ("corner", "Corners", "Compare the details at each tip."),
+    ("face", "Faces", "Compare the frames around the numbers."),
+    ("texture", "Texture", "Compare patterns you can feel."),
+    ("coverage", "Texture placement", "Compare Whole face and Around the edges."),
+    ("strength", "Texture depth", "Compare Light, Medium and Deep."),
+    ("numbers", "Numbers", "Compare dots, pictures and symbols."),
     ("size", "Size", "Compare 16, 20 and 24 mm."),
-    ("intensity", "Tactile intensity", "Compare Gentle, Standard, and Bold."),
-    ("surprise", "Surprise one trait", "Pick one trait for us to explore."),
+    ("intensity", "Number depth", "Compare Shallow, Medium, and Deep."),
+    ("surprise", "Surprise me", "Let the designer choose what to vary."),
 )
 
 
@@ -73,23 +73,23 @@ def print_options(module) -> None:
     print("Tactile Dice")
     print()
     sections = (
-        ("Presets", module.body_options()),
-        ("Base character", module.base_options()),
-        ("Edge treatment", module.edge_options()),
-        ("Corner treatment", module.corner_options()),
-        ("Face treatment", module.face_options()),
-        ("Surface texture", module.texture_options()),
-        ("Texture coverage", tuple((k, *v) for k, v in module.COVERAGE_OPTIONS.items())),
-        ("Texture strength", tuple((k, *v) for k, v in module.STRENGTH_OPTIONS.items())),
-        ("Number styles", module.mark_options()),
+        ("Starting designs", module.body_options()),
+        ("Shape", module.base_options()),
+        ("Edges", module.edge_options()),
+        ("Corners", module.corner_options()),
+        ("Faces", module.face_options()),
+        ("Texture", module.texture_options()),
+        ("Texture placement", tuple((k, *v) for k, v in module.COVERAGE_OPTIONS.items())),
+        ("Texture depth", tuple((k, *v) for k, v in module.STRENGTH_OPTIONS.items())),
+        ("Numbers", module.mark_options()),
         ("Sizes", tuple((key, *value) for key, value in module.SIZE_OPTIONS.items())),
-        ("Tactile intensity", module.intensity_options()),
+        ("Number depth", module.intensity_options()),
     )
     width = max(len(label) for _, rows in sections for _, label, _ in rows)
     detail = max(len(desc) for _, rows in sections for _, _, desc in rows)
     for heading, rows in sections:
-        if heading == "Base character":
-            print("Build-your-own traits:")
+        if heading == "Shape":
+            print("Build-your-own settings:")
         if heading == "Sizes":
             print("Sizes (mm):", ", ".join(module.SIZE_OPTIONS))
         else:
@@ -97,8 +97,8 @@ def print_options(module) -> None:
         for slug, label, description in rows:
             print(f"  {label:<{width}}  {description:<{detail}}  [id: {slug}]")
         print()
-    print("Batch traits:", ", ".join(key for key, _, _ in BATCH_TRAIT_OPTIONS))
-    print("For scripted use (omitted traits use their defaults):")
+    print("Batch settings:", ", ".join(key for key, _, _ in BATCH_TRAIT_OPTIONS))
+    print("For scripted use (omitted settings use their defaults):")
     print("  uv run cad export tactile-dice --size 20 --handoff")
     print("  uv run cad batch tactile-dice --vary size")
     print("  uv run cad design tactile-dice --base balanced --texture woven")
@@ -120,6 +120,8 @@ def choose(
     always_show: tuple[str, ...] = (),
     focus: str | None = None,
     back_label: str = "go back",
+    default: str | None = None,
+    steps: tuple[tuple[str, str, str], ...] = (),
 ) -> str | None:
     # Small menus retain their ordinary numbered presentation. Large catalogues
     # offer search and paging with stable original choice numbers.
@@ -135,16 +137,22 @@ def choose(
     redraw = True
 
     commands = f"B to {back_label}, Q to quit" if allow_back else "Q to quit"
+    if steps:
+        commands = f"G to go to a step (G2 or G shape), {commands}"
+    if default is not None:
+        commands = f"Enter to keep current, {commands}"
     shortcut_keys = {"new": "d", "surprise": "s", "history": "h", "reference": "r",
                      "clear": "c", "export": "e", "previous": "p", "next": "n"}
     shortcuts = {shortcut_keys[key]: key for key, _, _ in options
                  if key in shortcut_keys and not (paged and shortcut_keys[key] in {"n", "p"})}
+    width = max((len(label) + (4 if shortcut_keys.get(key) in shortcuts else 0)
+                 for key, label, _ in options), default=0)
     while True:
         pages = max(1, (len(matching) + page_size - 1) // page_size)
         visible = sorted((*matching[page * page_size:(page + 1) * page_size], *fixed))
         if redraw:
             print()
-            print(f"{title}:")
+            print(title if title.endswith("?") else f"{title}:")
             if paged:
                 suffix = f" matching {query!r}" if query else ""
                 noun = "choice" if len(matching) == 1 else "choices"
@@ -155,7 +163,6 @@ def choose(
                 if shortcut and shortcut in shortcuts:
                     label = f"[{shortcut.upper()}] {label}"
                 formatted.append((index, label, description))
-            width = max((len(label) for _, label, _ in formatted), default=0)
             digits = len(str(len(options)))
             for index, label, description in formatted:
                 print(f"  {index:>{digits}}) {label:<{width}}  {description}".rstrip())
@@ -168,6 +175,23 @@ def choose(
             if paged else f"Choose 1-{len(options)} or a displayed shortcut ({commands}): "
         )
         raw = input(prompt).strip().lower()
+        if not raw and default is not None:
+            return default
+        if steps and raw.startswith("g"):
+            target = raw[1:].strip()
+            if not target:
+                key = choose("Go to step", steps, allow_back=True)
+                if key is None:
+                    return None
+                if key == BACK:
+                    redraw = True
+                    continue
+                return "goto:" + key
+            for i, (key, label, _) in enumerate(steps, 1):
+                if target in (str(i), key, label.lower()):
+                    return "goto:" + key
+            print("That step isn't available. Type G to see the steps.")
+            continue
         if raw in {"q", "quit"}:
             return None
         if allow_back and raw in {"b", "back"}:
@@ -202,13 +226,13 @@ def choose_custom_body(module) -> str | None:
     """Interactively compose one public body specification."""
     steps = ("base", "edge", "corner", "face", "texture", "coverage", "strength")
     titles = {
-        "base": "Choose a base character",
-        "edge": "Choose an edge treatment",
-        "corner": "Choose a corner treatment",
-        "face": "Choose a face treatment",
-        "texture": "Choose a surface texture",
-        "coverage": "Choose texture coverage",
-        "strength": "Choose texture strength",
+        "base": "Choose a shape",
+        "edge": "Choose edges",
+        "corner": "Choose corners",
+        "face": "Choose faces",
+        "texture": "Choose a texture",
+        "coverage": "Choose texture placement",
+        "strength": "Choose texture depth",
     }
     selected: dict[str, str] = {}
     index = 0
@@ -260,7 +284,7 @@ def choose_body(module) -> str | None:
 
         if source == "preset":
             body = choose(
-                "Choose a preset",
+                "Choose a starting design",
                 tuple(module.body_options()),
                 allow_back=True,
             )
@@ -282,9 +306,9 @@ def confirm_design(
 ) -> str:
     print()
     print("Your die:")
-    print(f"  Shape:     {body_label}")
-    print(f"  Numbers:   {number_label}")
-    print(f"  Intensity: {intensity_label}")
+    print(f"  Shape:         {body_label}")
+    print(f"  Numbers:       {number_label}")
+    print(f"  Number depth:  {intensity_label}")
     print()
 
     while True:
@@ -538,7 +562,7 @@ def run_single_interactive(module) -> str:
 
         while True:
             number_style = choose(
-                "Choose the number style",
+                "Choose numbers",
                 number_styles,
                 allow_back=True,
             )
@@ -549,7 +573,7 @@ def run_single_interactive(module) -> str:
 
             while True:
                 intensity = choose(
-                    "Choose the tactile intensity",
+                    "Choose number depth",
                     intensities,
                     allow_back=True,
                 )
@@ -596,7 +620,7 @@ def run_batch_interactive(module) -> str:
 
         while True:
             number_style = choose(
-                "Choose the baseline number style",
+                "Choose numbers for the starting die",
                 number_styles,
                 allow_back=True,
             )
@@ -607,7 +631,7 @@ def run_batch_interactive(module) -> str:
 
             while True:
                 intensity = choose(
-                    "Choose the baseline tactile intensity",
+                    "Choose number depth for the starting die",
                     intensities,
                     allow_back=True,
                 )
@@ -646,13 +670,13 @@ def run_batch_interactive(module) -> str:
                     print()
                     print("Prototype batch:")
                     print(
-                        f"  Baseline: {baseline.shape_label} + "
+                        f"  Starting die: {baseline.shape_label} + "
                         f"{baseline.number_label} + {baseline.intensity_label}"
                     )
                     if requested_trait == "surprise":
-                        print(f"  Surprise: {variations().TRAIT_LABELS[varied_trait]}")
+                        print(f"  Surprise:     {variations().TRAIT_LABELS[varied_trait]}")
                     else:
-                        print(f"  Change:   {variations().TRAIT_LABELS[varied_trait]}")
+                        print(f"  Change:       {variations().TRAIT_LABELS[varied_trait]}")
                     print(f"  Pieces:   {len(specs)}")
 
                     action = confirm_design(
@@ -700,15 +724,15 @@ def parameters(module):
     """Flag names and choices derive from the blueprint's existing catalog."""
     return {
         "body": ("--body", None, "Named preset or custom body slug"),
-        "base": ("--base", tuple(module.BASE_OPTIONS), "Base character"),
-        "edge": ("--edge", tuple(module.EDGE_OPTIONS), "Edge treatment"),
-        "corner": ("--corner", tuple(module.CORNER_OPTIONS), "Corner treatment"),
-        "face": ("--face", tuple(module.FACE_OPTIONS), "Face treatment"),
-        "texture": ("--texture", tuple(module.TEXTURE_OPTIONS), "Surface texture"),
-        "coverage": ("--coverage", tuple(module.COVERAGE_OPTIONS), "Texture coverage"),
-        "strength": ("--strength", tuple(module.STRENGTH_OPTIONS), "Texture strength"),
-        "number_style": ("--numbers", tuple(module.MARK_OPTIONS), "Number style"),
-        "intensity": ("--intensity", tuple(module.INTENSITY_OPTIONS), "Tactile intensity"),
+        "base": ("--base", tuple(module.BASE_OPTIONS), "Shape"),
+        "edge": ("--edge", tuple(module.EDGE_OPTIONS), "Edges"),
+        "corner": ("--corner", tuple(module.CORNER_OPTIONS), "Corners"),
+        "face": ("--face", tuple(module.FACE_OPTIONS), "Faces"),
+        "texture": ("--texture", tuple(module.TEXTURE_OPTIONS), "Texture"),
+        "coverage": ("--coverage", tuple(module.COVERAGE_OPTIONS), "Texture placement"),
+        "strength": ("--strength", tuple(module.STRENGTH_OPTIONS), "Texture depth"),
+        "number_style": ("--numbers", tuple(module.MARK_OPTIONS), "Numbers"),
+        "intensity": ("--intensity", tuple(module.INTENSITY_OPTIONS), "Number depth"),
         "size": ("--size", tuple(module.SIZE_OPTIONS), "Nominal die size in mm (default 16)"),
     }
 
@@ -791,7 +815,7 @@ def configure(command, parser):
     if command == "rolls":
         add_roll_arguments(parser)
     elif command == "batch":
-        parser.add_argument("--vary", required=True, choices=batch_traits(), help="Change one trait")
+        parser.add_argument("--vary", required=True, choices=batch_traits(), help="Change one setting")
     elif command == "export":
         parser.add_argument("--handoff", action="store_true", help="Create a print-ready handoff")
 

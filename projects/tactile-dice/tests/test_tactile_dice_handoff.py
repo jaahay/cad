@@ -10,7 +10,7 @@ from tactile_dice.blueprints.d6.body import (
 from tactile_dice.blueprints.d6.design import DesignSpec, INTENSITY_DEPTHS
 from tactile_dice.blueprints.d6.die import MARK_STYLES
 from tactile_dice.blueprints.d6.variations import (
-    TRAITS, available_traits, resolve_trait, variation_specs,
+    BODY_TRAITS, FINISH_OPTIONS, TRAITS, available_traits, resolve_trait, variation_specs,
 )
 from tactile_dice.handoff import (
     BATCH_FORMAT,
@@ -28,7 +28,7 @@ BASELINE = DesignRef(
     spec=DesignSpec("mochi-soft", "hearts", "standard"),
     shape_label="Mochi",
     number_label="Hearts",
-    intensity_label="Standard",
+    intensity_label="Medium",
 )
 
 
@@ -48,6 +48,9 @@ def visible_traits(spec: DesignSpec) -> dict[str, str]:
         "intensity": spec.intensity,
         "size": spec.size,
     }
+
+
+PUBLIC_SET = frozenset(public_body_specs())
 
 
 def assert_one_trait_variation(baseline, trait, available):
@@ -73,7 +76,7 @@ def assert_one_trait_variation(baseline, trait, available):
         body = resolve_body_spec(candidate.body)
         validate_body_spec(body, public=True)
         assert resolve_body_spec(body.slug) == body
-        assert replace(body, coverage="full", strength="distinct") in public_body_specs()
+        assert replace(body, coverage="full", strength="distinct") in PUBLIC_SET
 
 
 @pytest.mark.parametrize(
@@ -83,7 +86,7 @@ def test_body_variations_preserve_marks_and_intensity(body):
     # Compatibility depends only on body traits, not the mark catalogue.
     baseline = DesignSpec(body, "hearts", "bold")
     available = available_traits(baseline)
-    for trait in TRAITS:
+    for trait in (*BODY_TRAITS, *FINISH_OPTIONS):
         assert_one_trait_variation(baseline, trait, available)
 
 
@@ -109,9 +112,9 @@ def test_intensity_variations_preserve_body_and_marks(intensity):
 
 def test_availability_preserves_other_traits_and_uses_all_safe_alternatives():
     mochi = BASELINE.spec
-    assert available_traits(mochi) == ("base", "edge", "texture", "numbers", "intensity", "size")
+    assert available_traits(mochi) == ("base", "edge", "corner", "texture", "numbers", "intensity", "size")
     assert len(variation_specs(mochi, "base")) == 7
-    assert len(variation_specs(mochi, "edge")) == 6
+    assert len(variation_specs(mochi, "edge")) == 17
 
     decorated = DesignSpec("custom--balanced--channels--pockets--nested", "paws")
     assert available_traits(decorated) == tuple(t for t in TRAITS if t not in ("texture", "coverage", "strength"))
@@ -196,8 +199,8 @@ def test_batch_summary_and_plate_copy_preserve_candidate_identity(tmp_path) -> N
     assert payload["candidates"][0]["design"]["intensity"] == "standard"
     assert plate_stl.read_bytes() == b"fake-stl"
     readme = readme_path.read_text(encoding="utf-8")
-    assert "Tactile intensity" in readme
-    assert "Surprise one trait" in readme
+    assert "Number depth" in readme
+    assert "Surprise me" in readme
     assert "A: Check rests." in readme
     assert ".3mf" not in readme
 
