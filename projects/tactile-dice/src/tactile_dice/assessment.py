@@ -140,7 +140,7 @@ def design_notes(spec):
                    / intensity_depth("standard"))
         if body.coverage == "full" and DEPTH[body.strength] * 2 >= marking:
             notes.append("Texture depth reaches at least half the marking depth. "
-                         "Try lighter texture or deeper markings if the count is hard to feel.")
+                         "If the numbers are hard to feel, lower Texture depth or increase Number depth.")
         if spec.size == "16" and (body.strength == "subtle" or
                                   body.texture in {"satin", "linen", "grain", "stippled"}):
             notes.append("Fine texture may soften at 16 mm. Check the sliced layers "

@@ -28,7 +28,7 @@ BASELINE = DesignRef(
     spec=DesignSpec("mochi-soft", "hearts", "standard"),
     shape_label="Mochi",
     number_label="Hearts",
-    intensity_label="Standard",
+    intensity_label="Medium",
 )
 
 
@@ -199,8 +199,8 @@ def test_batch_summary_and_plate_copy_preserve_candidate_identity(tmp_path) -> N
     assert payload["candidates"][0]["design"]["intensity"] == "standard"
     assert plate_stl.read_bytes() == b"fake-stl"
     readme = readme_path.read_text(encoding="utf-8")
-    assert "Tactile intensity" in readme
-    assert "Surprise one trait" in readme
+    assert "Number depth" in readme
+    assert "Surprise me" in readme
     assert "A: Check rests." in readme
     assert ".3mf" not in readme
 

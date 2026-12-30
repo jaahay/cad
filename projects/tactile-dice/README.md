@@ -27,15 +27,15 @@ Run **Tasks → Run Task → CAD: Open Designer**, select Tactile Dice and Desig
   A search filters the list without changing the available numbers.
 - Change any characteristic directly; **Surprise me** inside its menu randomizes that
   characteristic. Top-level **Surprise me** generates a fresh compatible design.
-- **New design** guides you through a Balanced die one setting at a time.
+- **New design** guides you through a Classic die one setting at a time.
   Press **Enter** to keep the current setting or **B** for the previous step.
   **G** lists the steps and current settings. Jump by number (**G2**) or name
-  (**G base** or **G Base character**), including from Design options.
-  Steps 9 and 10 control coverage and strength when a texture is selected.
+  (**G shape**), including from Design your die.
+  Steps 9 and 10 control texture placement and depth when a texture is selected.
   Revisiting a step keeps your other choices. If a choice needs another change,
   the builder explains why and shows **Current** and **Next**. Press **B** to
   decline and try another option. **Finish now** saves the design as shown.
-  From Design options, **B** revisits the last completed step until you change
+  From Design your die, **B** revisits the last completed step until you change
   designs or edit a setting directly.
   Completed designs stay in history. Intermediate previews do not.
   Later sessions offer **New design** and the saved designs, with **Last viewed** marked.
@@ -57,40 +57,40 @@ samples for tactile clarity, especially detailed designs. Restart after source c
 
 ### Make print files
 
-Start from one of the six familiar presets, or choose **Build your own** and compose the body from semantic traits:
+Pick one of six starting designs or choose **Build your own** to select each detail.
 
-- **Base character** — Balanced, Mochi, Spherocube, Faceted, Pillow, Pebble, or Barrel.
-- **Edge treatment** — Natural edges, Channels, Wide Channels, Scallops, Ribs, Soft Ridges, or one of the eleven patterned edges below.
-- **Corner treatment** — Natural corners, Pockets, Buttons or one of the nine sculpted tips below.
-- **Face treatment** — Natural faces, Nested Steps, Recessed Frame, Cushioned Panel, Contour Frame or Beveled Panel. On Balanced and Faceted, use `--face frame`, `cushioned`, `contour` or `beveled` with plain, scalloped or ribbed edges. The panel centers remain flat for the marks. The cushioned profile rounds the transition, while the bevel uses an angular slope.
-- **Surface texture** — leave the surface smooth or choose Satin, Ripples, Woven, Grain, Fluted, Hammered, Linen, Wood grain, Pebbled leather, Honeycomb, Knurled or Stippled.
-- **Texture coverage** — Full face fills the usable flat area and leaves space around the number markings. Border adds four narrow decorative bands. Previously saved bands keep their original appearance.
-- **Texture strength** — Subtle, Distinct or Pronounced. This changes surface depth independently of number intensity.
+- **Shape** — Classic, Mochi, Extra round, Beveled, Pillow, Pebble, or Barrel.
+- **Edges** — Smooth edges, Channels, Wide Channels, Scallops, Ribs, Soft Ridges, or one of the eleven patterned edges below.
+- **Corners** — Smooth corners, Pockets, Buttons or one of the nine sculpted tips below.
+- **Faces** — Smooth faces, Nested Steps, Recessed Frame, Cushioned Panel, Contour Frame or Beveled Panel. On Classic and Beveled, use `--face frame`, `cushioned`, `contour` or `beveled` with plain, scalloped or ribbed edges. The panel centers remain flat for the marks. The cushioned profile rounds the transition, while the bevel uses an angular slope.
+- **Texture** — leave the surface smooth or choose Satin, Ripples, Woven, Grain, Fluted, Hammered, Linen, Wood grain, Pebbled leather, Honeycomb, Knurled or Stippled.
+- **Texture placement** — Whole face fills the usable flat area and leaves space around the number markings. Around the edges adds four narrow decorative bands. Previously saved bands keep their original appearance.
+- **Texture depth** — Light, Medium or Deep. This changes surface depth independently of number depth.
 
-New designs start untextured. In Design in 3D, pick size and shape first, then markings and intensity. Choose a texture to reveal coverage and strength. Textures start at Full face and Distinct. Both coverage options work on all seven bases with natural edges. Where available, scallops and ribs also work. Channels and other face frames need the same space. Nested Steps remain available on Balanced and Faceted. On Nested Steps the full pattern stays inside the inner panel.
+New designs start untextured. In Design in 3D, pick size and shape first, then numbers and number depth. Choose a texture to reveal texture placement and depth. Textures start at Whole face and Medium. Both coverage options work on all seven bases with smooth edges. Where available, scallops and ribs also work. Channels and other face frames need the same space. Nested Steps remain available on Classic and Beveled. On Nested Steps the full pattern stays inside the inner panel.
 
 The designer leaves a smooth outer land and omits pattern elements near markings. On a small, crowded face this can leave just a few elements. Try a larger size for more detail. These are engraved interpretations of materials. Full-face Wood grain bends around an off-center whorl. Woven leaves broad ribbons between paired grooves, while Linen uses finer thread pairs. Pebbled leather leaves rounded islands at the original surface. Knurled crosses diagonal channels to form raised diamonds. Narrow borders use simplified motifs.
 
-Crowded faces try alternative pattern positions before reducing cell size. When a pattern cannot fit safely, the 3D designer offers Border. Press **B** to keep editing without switching. For example, some Mahjong characters on a 16 mm Nested Steps die need more room. Scripted exports report the affected face without changing the design. Full-face depth targets are 0.14, 0.22 and 0.30 mm. The six original border patterns retain their original middle depth and leave at least 0.06 mm between settings. These are geometric differences. Their feel depends on the print.
+Crowded faces try alternative pattern positions before reducing cell size. When a pattern cannot fit safely, the 3D designer offers Around the edges. Press **B** to keep editing without switching. For example, some Mahjong characters on a 16 mm Nested Steps die need more room. Scripted exports report the affected face without changing the design. Full-face depth targets are 0.14, 0.22 and 0.30 mm. The six original border patterns retain their original middle depth and leave at least 0.06 mm between settings. These are geometric differences. Their feel depends on the print.
 
-Pillow and Pebble have domed faces. Barrel curves in one direction per face. Mochi and Spherocube have flat centers and rounded shoulders. The engraving follows these surfaces while leaving the transitions between faces smooth. On domed faces the pattern also leaves space at the center for contact with the table. Number markings can still occupy that center.
+Pillow and Pebble have domed faces. Barrel curves in one direction per face. Mochi and Extra round have flat centers and rounded shoulders. The engraving follows these surfaces while leaving the transitions between faces smooth. On domed faces the pattern also leaves space at the center for contact with the table. Number markings can still occupy that center.
 
-For a first sample, try `uv run cad design tactile-dice --base pillow --texture wood-grain --numbers leaves --size 16`. Use **Set reference** and change the texture to Untextured to compare.
+For a first sample, try `uv run cad design tactile-dice --base pillow --texture wood-grain --numbers leaves --size 16`. Use **Set reference** and change the texture to None to compare.
 
 **Physical sample check**
 
 1. Print the smooth and textured versions with the same material, layer height and supplied 1–2 edge orientation. Inspect the slicer preview for missing grooves near the rail. Check the shoulder after removing it.
 2. Without looking, distinguish the one, five and six by touch. Record mistaken counts separately from difficulty feeling the background. Compare the five and six under side lighting as well.
 3. Set each face down in turn. Record rocking, persistent edge or corner rests and damage at the rail. The CAD tilt screen does not establish roll fairness.
-4. If the pattern overwhelms the marks, compare strengths with `uv run cad batch tactile-dice --base pillow --numbers leaves --texture wood-grain --size 16 --vary strength`. If detail disappears, try 20 mm. Record the size, texture, depth setting, material, nozzle and layer height with the observations.
+4. If the pattern overwhelms the marks, compare texture depths with `uv run cad batch tactile-dice --base pillow --numbers leaves --texture wood-grain --size 16 --vary strength`. If detail disappears, try 20 mm. Record the size, texture, depth setting, material, nozzle and layer height with the observations.
 
-- **Number style** — Recessed pips, Paws, and other recessed motifs from the list below.
+- **Numbers** — Dots, Paws, and other recessed motifs from the list below.
 - **Size** — 16, 20 or 24 mm.
-- **Tactile intensity** — Gentle, Standard, or Bold.
+- **Number depth** — Shallow, Medium, or Deep.
 
 The CAD-facing dimensions behind those choices stay internal. For example, users choose **Channels**, not a groove width in millimeters. In the 3D designer, choosing Pockets on a rounded base such as Mochi shows why it needs a different shape. Review the proposed changes and confirm them together, or press **B** to keep your current shape. The print-only builder lists compatible treatments for the shape you chose.
 
-The grammar exposes compatible body traits with any count style and tactile intensity. Standard intensity remains the default mark geometry.
+You can use any numbers and number depth with your chosen shape. The default depth is Medium.
 
 A neutral print handoff looks like:
 
@@ -119,20 +119,20 @@ No primer/full-body sanding pipeline is assumed. Future CAD should prefer clean 
 
 ### Create prototype batch
 
-Choose a baseline die from a preset or build your own, then choose exactly one trait to change:
+Choose a starting design or build your own die, then pick one setting to change.
 
-- **Base character** — compare compatible foundational silhouettes.
-- **Edge treatment** — compare compatible grooves, scoops and ridges.
-- **Corner treatment** — compare all compatible corner treatments.
-- **Face treatment** — compare compatible panels and frames.
-- **Surface texture** — compare twelve textures with the smooth control on a compatible body.
-- **Texture coverage** and **Texture strength** — compare positions or depths on an already textured baseline.
-- **Number style** — compare all number styles (a large batch; use individual handoffs for a smaller trial).
+- **Shape** — compare shapes.
+- **Edges** — compare compatible grooves, scoops and ridges.
+- **Corners** — compare all compatible corner treatments.
+- **Faces** — compare compatible panels and frames.
+- **Texture** — compare twelve textures with the smooth control on a compatible body.
+- **Texture placement** and **Texture depth** — compare positions or depths on an already textured baseline.
+- **Numbers** — compare all number styles (a large batch; use individual handoffs for a smaller trial).
 - **Size** — compare all three sizes with the same treatments and markings.
-- **Tactile intensity** — compare Gentle, Standard, and Bold.
-- **Surprise one trait** — pick one of the available traits to explore.
+- **Number depth** — compare Shallow, Medium, and Deep.
+- **Surprise me** — pick one of the available traits to explore.
 
-Candidate **A** is always the baseline. Every other candidate changes only the selected visible trait; all other traits remain fixed. The grammar excludes incompatible alternatives rather than silently changing another trait. The interactive menu and Surprise only offer traits that have at least one compatible alternative for the baseline. Scripted requests for unavailable traits fail before generating files.
+Die **A** is your starting design. Each other die changes just the setting you chose. The menu and **Surprise me** only offer options that fit without changing anything else. Scripted requests for unavailable options stop before generating files.
 
 A failed candidate leaves any previously completed batch in place. A successful rebuild replaces the batch for that design and comparison.
 
@@ -170,28 +170,28 @@ Other formats exist (OBJ for general meshes, DXF/SVG for 2D geometry, IGES as ol
 
 ## Current design choices
 
-The six original bodies remain available as **presets**:
+Select **Choose a starting design** to use one of these six shapes with its matching details:
 
 - **Mochi** — soft and rounded
-- **Spherocube** — very round and smooth
-- **Faceted** — crisp angled edges
+- **Extra round** — very round and smooth
+- **Beveled** — crisp angled edges
 - **Edge Channels** — grooves around the edges
 - **Corner Pockets** — three recessed shoulders around each preserved convex corner
 - **Nested Steps** — layered tactile faces
 
-Each preset uses the same composable body engine. In particular, **Corner Pockets** is the Balanced base with the Pockets treatment. Each pocket sits near the end of an edge, clear of the numbered faces.
+Each preset uses the same composable body engine. In particular, **Corner Pockets** is the Classic base with the Pockets treatment. Each pocket sits near the end of an edge, clear of the numbered faces.
 The three scoops around each corner leave the convex tip intact. On a flat
 table, the straight edge on either side of each scoop bridges the opening.
 
 Build-your-own bodies use the bounded Base + Edge + Corner + Face + Texture grammar above.
 
-Three experimental base characters extend the original silhouettes:
+Three experimental shapes extend the original silhouettes:
 
 - **Pillow** — a softly rounded body with shallow spherical crowns on all six faces.
 - **Pebble** — deeper rounding and a gentle face crown; preserves the six nominal count-bearing regions.
 - **Barrel** — each face has a shallow cylindrical crown with cyclic orientation; no raw curvature controls.
 
-The existing Faceted base is the chamfered alternative. The new crowns keep the
+The existing Beveled base is the chamfered alternative. The new crowns keep the
 selected nominal unmarked body size, but a centered recessed mark can remove the exact
 tangent point. Nested Steps are unavailable on these curved faces; corner pockets
 are unavailable on the new crowns, and the current edge treatments have insufficient defined edge area on Pebble. These are experimental silhouettes; compare grip, count
@@ -199,7 +199,7 @@ recognition, rolling and edge-down support removal before choosing a default.
 
 ### Edges and corners
 
-Start with **Balanced**, **Mochi** or **Pillow** to mix any of the eleven patterned edges with any of the nine sculpted corners. The designer previews your selection and asks before changing other settings. In the Workshop, print the Edges or Corners sheets to compare one feature at a time.
+Start with **Classic**, **Mochi** or **Pillow** to mix any of the eleven patterned edges with any of the nine sculpted corners. The designer previews your selection and asks before changing other settings. In the Workshop, print the Edges or Corners sheets to compare one feature at a time.
 
 | Try this motion | Patterned edges |
 |---|---|
@@ -213,7 +213,7 @@ Start with **Balanced**, **Mochi** or **Pillow** to mix any of the eleven patter
 | Gathered lines | Pinches, Shells and Knots |
 | Petals | Rosettes have three petal recesses. Blossoms have six cups. |
 
-Faceted also takes the eleven patterned edges and Gemstones. Buttons use Pillow. Pockets stay on Balanced and Faceted. The new tips and Buttons work with natural or patterned edges. The patterned edges shorten near sculpted tips and leave the middle of every edge smooth for the breakaway rail. At 16 mm inspect fine relief in the slicer and try 20 or 24 mm if grooves merge.
+Beveled also takes the eleven patterned edges and Gemstones. Buttons use Pillow. Pockets stay on Classic and Beveled. The new tips and Buttons work with natural or patterned edges. The patterned edges shorten near sculpted tips and leave the middle of every edge smooth for the breakaway rail. At 16 mm inspect fine relief in the slicer and try 20 or 24 mm if grooves merge.
 
 Try these from the repository root.
 
@@ -231,13 +231,13 @@ The original edge treatments remain available:
 - **Soft Ridges** — two shallow channels with a low untouched strip between them.
 
 Only bases with enough surface area for the treatment expose it. The deepest
-rounding rules out some choices. Scallops follow the physical edge surface, including the Faceted bevel; no added edge features intrude on the nominal
+rounding rules out some choices. Scallops follow the physical edge surface, including the Beveled bevel; no added edge features intrude on the nominal
 count locations or the central edge-down support contact. Physical handling and
 printing remain the decisive tests. Raw radii, groove depths, pocket dimensions, and panel depths are deliberately not user-facing controls.
 
-Number styles:
+Numbers:
 
-- **Recessed pips** — classic dice
+- **Dots** — classic dice
 - **Paws** — broad paw-print impressions with integrated toes
 - **Hearts** — a rounded heart outline
 - **Flowers** — five rounded petals in one continuous mark
@@ -270,11 +270,11 @@ Use the same print settings and compare count recognition, feel, finish and supp
 removal before committing to a preferred motif or intensity. The complete
 number-style batch is available when a larger comparison is useful.
 
-At 16 and 20 mm, Standard recesses are 0.65 and 0.80 mm deep respectively. The following dimensions describe the 24 mm design.
+At 16 and 20 mm, Medium recesses are 0.65 and 0.80 mm deep respectively. The following dimensions describe the 24 mm design.
 
-- **Gentle** — shallow, subtle impressions (0.65 mm)
-- **Standard** — familiar default feel (0.90 mm)
-- **Bold** — deep, pronounced impressions (1.15 mm)
+- **Shallow** — shallow, subtle impressions (0.65 mm)
+- **Medium** — familiar default feel (0.90 mm)
+- **Deep** — deep, pronounced impressions (1.15 mm)
 
 Depth is measured inward along the local surface normal at each count center, including crowns and nested panels. Motif cutters follow the local tangent plane, preserving their outlines and face-local orientation. The pip opening in that tangent plane stays 3.75 mm at every level; the actual opening on a curved face can vary slightly. A flat motif floor still differs slightly from the curved surface: across a 3.75 mm circular footprint the crown sag is at most 0.028 mm on the current crowned faces. These are design targets pending physical print comparison.
 
@@ -288,7 +288,7 @@ Every design keeps the same d6 rules:
 
 ## Advanced / scripted use
 
-Scripted exports and batches default to 16 mm Mochi with standard recessed pips. Choose a preset with `--body` or compose a custom body with individual traits. Custom bodies start with Balanced and plain treatments. Equivalent preset and custom selections share a raw export directory. Handoffs and batches retain descriptive preset names.
+Scripted exports and batches default to 16 mm Mochi with Dots at Medium depth. Choose a starting design with `--body` or compose a custom body with individual traits. Custom bodies start with Classic and plain treatments. Equivalent preset and custom selections share a raw export directory. Handoffs and batches retain descriptive preset names.
 
 Use [developer preview](../../README.md#watching-blueprint-changes) to follow source changes. For interactive editing, `uv run cad design tactile-dice` offers a choice of new or saved designs unless you specify starting traits.
 
@@ -296,7 +296,7 @@ Use [developer preview](../../README.md#watching-blueprint-changes) to follow so
 # Show names, descriptions, and ids
 uv run cad list tactile-dice
 
-# Export a preset combination; omitted traits use blueprint defaults
+# Export a preset combination; omitted settings use blueprint defaults
 uv run cad export tactile-dice --body mochi-soft --numbers paws --intensity bold
 
 # Compose a body without exposing CAD dimensions
@@ -428,7 +428,7 @@ were restoring for each candidate.
 | Mochi bold pips | 16 | 3808 | 0.029 | All downhill |
 | Mochi bold paws | 16 | 3796 | 0.045 | All downhill |
 | Mochi bold books | 16 | 3790 | 0.039 | All downhill |
-| Faceted standard pips | 16 | 3905 | 0.020 | All downhill |
+| Beveled standard pips | 16 | 3905 | 0.020 | All downhill |
 | Corner Pockets standard pips | 16 | 3901 | 0.021 | All downhill |
 | Pebble standard pips | 16 | 3315 | 0.023 | All inconclusive |
 | Barrel standard pips | 16 | 3701 | 0.024 | All downhill |
@@ -438,20 +438,20 @@ physical rest checks, with gentle Mochi as another useful comparison.
 
 ## [The Little Dice Workshop](workshop/README.md)
 
-In `uv run cad`, choose **Tactile Dice → Print The Little Dice Workshop (PDF)** for the inspiration book or pick-and-choose sheets. In Design options use **Print this design** for the current die. Choose Print in the PDF viewer.
+In `uv run cad`, choose **Tactile Dice → Print The Little Dice Workshop (PDF)** for the inspiration book or pick-and-choose sheets. In Design your die use **Print this design** for the current die. Choose Print in the PDF viewer.
 
 Browse creative studies, design cards and the geometry review. Concept cards may include ideas still awaiting development.
 
 ### The Button Cushion
 
-Choose **Pillow → Natural edges → Buttons**. The rounded tip stays at its original height.
+Choose **Pillow → Smooth edges → Buttons**. The rounded tip stays at its original height.
 A recessed ring surrounds it and three short folds run out along the edges. Try Piping to add a cord between the gathered ends. The existing Cushioned Panel needs a flatter face.
 
 ```powershell
 uv run cad design tactile-dice --base pillow --corner buttons --size 16
 ```
 
-Set a reference and switch to Natural corners to compare. Try Wood grain across the face
+Set a reference and switch to Smooth corners to compare. Try Wood grain across the face
 or Fluted as a border to see where the gathers end. To compare all compatible tips, use
 `uv run cad batch tactile-dice --base pillow --corner buttons --numbers pips --size 16 --vary corner`.
 Check that the ring feels separate from the six pips and the folds survive slicing.

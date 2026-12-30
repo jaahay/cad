@@ -34,25 +34,25 @@ SIZE_OPTIONS = {
 
 BODY_OPTIONS = {
     "mochi-soft": ("Mochi", "Soft and rounded."),
-    "spherocube": ("Spherocube", "Very round and smooth."),
-    "facet": ("Faceted", "Crisp angled edges."),
+    "spherocube": ("Extra round", "Very round and smooth."),
+    "facet": ("Beveled", "Crisp angled edges."),
     "edge-channel": ("Edge Channels", "Grooves around the edges."),
-    "corner-pocket": ("Corner Pockets", "Scooped corner shoulders with preserved crests."),
+    "corner-pocket": ("Corner Pockets", "Little scoops just below each tip."),
     "nested-steps": ("Nested Steps", "Layered tactile faces."),
 }
 
 PREVIEW_FACES_ONLY = True
 
 MARK_OPTIONS = {
-    "pips": ("Recessed pips", "Classic dice."),
+    "pips": ("Dots", "Count the dots on each face."),
     **MOTIF_OPTIONS,
     **FACE_MARK_OPTIONS,
 }
 
 INTENSITY_OPTIONS = {
-    "gentle": ("Gentle", "Shallow, subtle impressions."),
-    "standard": ("Standard", "The familiar default feel."),
-    "bold": ("Bold", "Deep, pronounced impressions."),
+    "gentle": ("Shallow", "A shallow dip under your finger."),
+    "standard": ("Medium", "The familiar default feel."),
+    "bold": ("Deep", "Deeper marks that stand out by touch."),
 }
 
 def blueprints() -> tuple[str, ...]:
@@ -102,7 +102,7 @@ def corner_options(base=None, edge=None):
 
 
 def face_options(base=None, edge=None):
-    # Natural corners support every face available with this edge.
+    # Smooth corners support every face available with this edge.
     return _choices(FACE_OPTIONS, base, edge or "plain", "plain") if base else _choices(FACE_OPTIONS)
 
 
@@ -189,7 +189,7 @@ def resolve_design(blueprint: str, parameters: dict[str, str]) -> dict[str, str]
         raise ValueError(f"Unknown tactile-dice blueprint: {blueprint}")
     traits = {"base", "edge", "corner", "face", "texture", "coverage", "strength"}
     if {"coverage", "strength"}.intersection(parameters) and parameters.get("texture", "plain") == "plain":
-        raise ValueError("Choose a texture before changing coverage or strength")
+        raise ValueError("Choose a texture before changing texture placement or depth")
     unknown = parameters.keys() - traits - {"body", "number_style", "intensity", "size"}
     if unknown:
         raise ValueError(f"Unknown d6 parameters: {', '.join(sorted(unknown))}")

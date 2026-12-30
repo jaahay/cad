@@ -15,6 +15,25 @@ from tactile_dice.blueprints.d6.design import DesignSpec
 from tactile_dice.blueprints.d6.texture import TextureFitError
 
 
+QUESTIONS = {
+    "size": "How big would you like your die?",
+    "base": "What shape would you like?",
+    "edge": "How should the edges feel?",
+    "corner": "What would you like on the corners?",
+    "face": "Would you like a frame around the numbers?",
+    "numbers": "What would you like to count on each face?",
+    "intensity": "How deep should the numbers be?",
+    "texture": "Would you like a pattern you can feel?",
+    "coverage": "Where should the pattern go?",
+    "strength": "How deep should the pattern be?",
+}
+
+
+def menu_label(key, label):
+    # The settings menu already names the part. History needs the full name.
+    return "Smooth" if key in ("edge", "corner", "face") and label.startswith("Smooth ") else label
+
+
 def selection_options(module, spec):
     body = resolve_body_spec(spec.body)
     return {
@@ -199,7 +218,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
 
     def step_menu(spec, active=None):
         return tuple((key, variations.TRAIT_LABELS[key],
-                      label + (" · Current step" if key == active else ""))
+                      menu_label(key, label) + (" · Current step" if key == active else ""))
                      for key, label in describe(module, spec).items())
 
     def compare(before, after):
@@ -232,7 +251,10 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         elif any(not changes for _, changes in edits[1:]) or key not in variations.BODY_TRAITS:
             rows.append(("surprise", "Surprise me", "Change only this setting"))
         while True:
-            selected = choose(prefix + variations.TRAIT_LABELS[key], tuple(rows),
+            title = prefix + variations.TRAIT_LABELS[key]
+            if prefix:
+                title += "\n" + QUESTIONS[key]
+            selected = choose(title, tuple(rows),
                               allow_back=True, always_show=("surprise", "finish"),
                               back_label=back_label, steps=step_menu(spec, key) if prefix else (),
                               default=default if prefix else None)
@@ -247,9 +269,9 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 # Explain each extra change by trying to keep that setting.
                 old, proposed = map(resolve_body_spec, (spec.body, item.body))
                 reasons = []
-                for trait in variations.BODY_TRAITS:
-                    if trait == key or getattr(old, trait) == getattr(proposed, trait):
-                        continue
+                linked = [trait for trait in variations.BODY_TRAITS
+                          if trait != key and getattr(old, trait) != getattr(proposed, trait)]
+                for trait in linked:
                     restored = replace(proposed, **{trait: getattr(old, trait)})
                     try:
                         validate_body_spec(restored.with_finish_of(old), public=True)
@@ -257,10 +279,14 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                         reasons.append(str(reason))
                 for reason in dict.fromkeys(reasons):
                     print(reason)
-                print(f"To use {describe(module, item)[key]}, also change {changes}.")
+                if linked == ["base"]:
+                    print(f"We can switch to {describe(module, item)['base']} for this design.")
+                else:
+                    print(f"These settings would also change: {changes}.")
                 compare(spec, item)
-                answer = choose("Apply together", (("apply", "Apply changes", ""),),
-                                allow_back=True)
+                answer = choose("Would you like to make these changes?",
+                                (("apply", "Yes, apply changes", ""),),
+                                allow_back=True, back_label="keep my settings")
                 if answer is None:
                     return None
                 if answer == back:
@@ -274,11 +300,11 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             display(candidate, reference, reset=reset)
         except TextureFitError as error:
             print(error)
-            print("Moving the texture to the border leaves room to feel the numbers.")
+            print("Putting the texture around the edges leaves room to feel the numbers.")
             body = replace(resolve_body_spec(candidate.body), coverage="border")
             border = replace(candidate, body=body.slug)
             compare(candidate, border)
-            answer = choose("Texture coverage", (("border", "Use border", "Keep the markings"),),
+            answer = choose("Texture placement", (("border", "Around the edges", "Keep the markings"),),
                             allow_back=True)
             if answer in (None, back):
                 return answer
@@ -381,11 +407,11 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             ref_width = max(len(row[1]) for row in rows)
             for name, old, value in rows:
                 print(f"{name:<{key_width}}  {old:<{ref_width}}  {value}")
-        options = [(key, variations.TRAIT_LABELS[key], label)
+        options = [(key, variations.TRAIT_LABELS[key], menu_label(key, label))
                    for key, label in labels.items()]
         options.extend([
             ("new", "New design", "Build step by step"),
-            ("preset", "Pick a shape", "Replace body traits, keep markings"),
+            ("preset", "Choose a starting design", "Keep size, numbers and number depth"),
             ("surprise", "Surprise me", "Generate a new design"),
             ("history", "History", "Browse all discovered designs"),
         ])
@@ -398,7 +424,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             options.extend([("clear", "Clear reference", ""), ("restore", "Restore reference", "")])
         options.append(("export", "Export print files", "Current die only"))
         options.append(("paper", "Print this design", "Paper PDF"))
-        action = choose("Design options", options, allow_back=bool(last_step),
+        action = choose("Design your die", options, allow_back=bool(last_step),
                         back_label=f"revisit {variations.TRAIT_LABELS[last_step]}" if last_step else "go back",
                         steps=step_menu(current))
         if action is None:
@@ -432,7 +458,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                     display(current, pinned, reset=True)
                     continue
             elif action == "preset":
-                body = choose("Pick a shape", module.body_options(), allow_back=True)
+                body = choose("Choose a starting design", module.body_options(), allow_back=True)
                 if body is None:
                     return
                 if body == back:

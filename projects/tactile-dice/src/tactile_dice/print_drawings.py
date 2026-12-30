@@ -37,10 +37,10 @@ def polyline(edge):
 
 def groups():
     return [
-        ("Shape", "base", p.BASE_OPTIONS, "Start with a silhouette. Try Pillow for a plump cushion or Faceted for cut stone."),
-        ("Edges", "edge", p.EDGE_OPTIONS, "Shown on Balanced. Pebble keeps its natural edges."),
-        ("Corners", "corner", p.CORNER_OPTIONS, "Buttons use Pillow. Other samples use Balanced. Try natural edges or piping to leave room at the tips."),
-        ("Faces", "face", p.FACE_OPTIONS, "Choose Balanced or Faceted for an inset panel. For texture, use natural faces or Nested Steps."),
-        ("Textures", "texture", p.TEXTURE_OPTIONS, "Border samples on Balanced. Try Full face to carry the pattern around the marks."),
+        ("Shape", "base", p.BASE_OPTIONS, "Pick a shape. Try Pillow for a plump cushion or Beveled for cut stone."),
+        ("Edges", "edge", p.EDGE_OPTIONS, "Shown on Classic. Pebble keeps its smooth edges."),
+        ("Corners", "corner", p.CORNER_OPTIONS, "Buttons use Pillow. Other samples use Classic. Try smooth edges or piping to leave room at the tips."),
+        ("Faces", "face", p.FACE_OPTIONS, "Choose Classic or Beveled for an inset panel. For texture, use smooth faces or Nested Steps."),
+        ("Texture", "texture", p.TEXTURE_OPTIONS, "These samples show Around the edges on Classic. Choose Whole face for a pattern around the numbers."),
         ("Numbers", "numbers", p.MARK_OPTIONS, "Enlarged symbols from the one face. Sizes vary to show detail. Which little symbol would you like to count?"),
     ]

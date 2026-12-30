@@ -16,7 +16,7 @@ INTENSITY_DEPTHS = {
 
 @dataclass(frozen=True)
 class DesignSpec:
-    """A body composition or preset, number style, and tactile intensity."""
+    """A body composition or preset, number style, and number depth."""
 
     body: str
     number_style: str
@@ -43,7 +43,7 @@ class DesignSpec:
 def validate_intensity(intensity: str) -> None:
     if intensity not in INTENSITY_DEPTHS:
         raise ValueError(
-            f"Unknown tactile intensity {intensity!r}; "
+            f"Unknown number depth {intensity!r}; "
             f"choose from: {', '.join(INTENSITY_DEPTHS)}"
         )
 

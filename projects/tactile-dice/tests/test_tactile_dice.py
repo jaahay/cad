@@ -81,14 +81,14 @@ def test_project_contract_and_standard_d6_definition() -> None:
     assert tuple(slug for slug, _, _ in face_options()) == ("plain", "frame", "cushioned", "contour", "beveled", "nested")
     assert [label for _, label, _ in body_options()] == [
         "Mochi",
-        "Spherocube",
-        "Faceted",
+        "Extra round",
+        "Beveled",
         "Edge Channels",
         "Corner Pockets",
         "Nested Steps",
     ]
     assert [label for _, label, _ in mark_options()][:5] == [
-        "Recessed pips", "Paws", "Hearts", "Flowers", "Stars",
+        "Dots", "Paws", "Hearts", "Flowers", "Stars",
     ]
     assert EXPECTED_MARK_STYLES[:5] == ("pips", "paws", "hearts", "flowers", "stars")
     assert len(EXPECTED_MARK_STYLES) == 53
@@ -97,9 +97,9 @@ def test_project_contract_and_standard_d6_definition() -> None:
     assert len({family for family, _, _, _ in MOTIF_FAMILIES}) == len(MOTIF_FAMILIES)
     assert len({motif for _, motif, _, _ in MOTIF_FAMILIES}) == len(MOTIF_FAMILIES)
     assert [label for _, label, _ in intensity_options()] == [
-        "Gentle",
-        "Standard",
-        "Bold",
+        "Shallow",
+        "Medium",
+        "Deep",
     ]
     assert INTENSITY_DEPTHS == {"gentle": 0.65, "standard": 0.90, "bold": 1.15}
     assert set(FACE_VALUES.values()) == set(range(1, 7))
@@ -277,7 +277,7 @@ def test_sampled_body_is_one_valid_nominal_solid(
     if spec.edge not in {"plain", "channels"}:
         plain = build_body(make_custom_body_slug(spec.base,
                            corner=spec.corner, face=spec.face))
-        assert body.Volume() < plain.Volume() - 0.15, "Edge treatment removes no meaningful material"
+        assert body.Volume() < plain.Volume() - 0.15, "The edge detail removes no meaningful material"
 
 
 @lru_cache(maxsize=None)
@@ -619,7 +619,7 @@ def test_textured_border_preserves_count_field(texture):
 
 def test_texture_rejects_occupied_borders():
     for traits in ({"edge": "wide-channels"}, {"edge": "channels"}, {"face": "frame"}):
-        with pytest.raises(ValueError, match="natural face"):
+        with pytest.raises(ValueError, match="smooth face"):
             resolve_design("d6", dict(traits, texture="woven"))
 
 
@@ -786,7 +786,7 @@ def test_special_markings_on_larger_dice(style, size):
 def test_button_choices_follow_the_selected_edge():
     assert [key for key, *_ in corner_options("pillow", "plain")] == ["plain", "buttons", *CORNERS]
     assert [key for key, *_ in corner_options("pillow", "ribs")] == ["plain"]
-    with pytest.raises(ValueError, match="natural edges"):
+    with pytest.raises(ValueError, match="smooth edges"):
         make_custom_body_slug("pillow", edge="ribs", corner="buttons")
 
 

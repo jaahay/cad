@@ -159,14 +159,14 @@ def write_batch_summary(
         "# Tactile Dice Prototype Batch",
         "",
         (
-            "Baseline: "
+            "Starting die: "
             f"**{baseline.shape_label} + {baseline.number_label} + "
             f"{baseline.intensity_label} · {baseline.spec.size} mm**"
         ),
-        f"Varied trait: **{TRAIT_LABELS[varied_trait]}**",
+        f"What changes: **{TRAIT_LABELS[varied_trait]}**",
     ]
     if requested_trait == "surprise":
-        lines.append("Requested mode: **Surprise one trait**")
+        lines.append("Requested mode: **Surprise me**")
 
     lines.extend(
         [
@@ -174,7 +174,7 @@ def write_batch_summary(
             "Select all STL files in `plate/` and open or drag them into your slicer together.",
             "This is a neutral handoff; no slicer project file is generated.",
             "",
-            "| Label | Shape | Numbers | Intensity | Size | Plate STL |",
+            "| Label | Shape | Numbers | Number depth | Size | Plate STL |",
             "| --- | --- | --- | --- | --- | --- |",
         ]
     )

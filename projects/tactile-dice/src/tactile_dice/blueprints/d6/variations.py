@@ -14,16 +14,16 @@ BODY_TRAITS = ("base", "edge", "corner", "face", "texture")
 FINISH_OPTIONS = {"coverage": COVERAGE_OPTIONS, "strength": STRENGTH_OPTIONS}
 TRAITS = (*BODY_TRAITS, *FINISH_OPTIONS, "numbers", "intensity", "size")
 TRAIT_LABELS = {
-    "base": "Base character",
-    "edge": "Edge treatment",
-    "corner": "Corner treatment",
-    "face": "Face treatment",
-    "texture": "Surface texture",
-    "coverage": "Texture coverage",
-    "strength": "Texture strength",
+    "base": "Shape",
+    "edge": "Edges",
+    "corner": "Corners",
+    "face": "Faces",
+    "texture": "Texture",
+    "coverage": "Texture placement",
+    "strength": "Texture depth",
     "size": "Size",
-    "numbers": "Number style",
-    "intensity": "Tactile intensity",
+    "numbers": "Numbers",
+    "intensity": "Number depth",
 }
 
 

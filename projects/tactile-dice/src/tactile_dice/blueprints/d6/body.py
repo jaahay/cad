@@ -32,49 +32,49 @@ from .parameters import HALF, NESTED_INNER_DEPTH, NESTED_OUTER_DEPTH
 
 
 BASE_OPTIONS = {
-    "balanced": ("Balanced", "Classic rounded foundation."),
-    "mochi": ("Mochi", "Soft rounded foundation."),
-    "spherocube": ("Spherocube", "Very round foundation."),
-    "faceted": ("Faceted", "Angular foundation with subtly convex bevels."),
-    "pillow": ("Pillow", "Soft edges and gently convex faces."),
-    "pebble": ("Pebble", "Deeply softened, symmetric rounded body."),
-    "barrel": ("Barrel", "Controlled cylindrical face bulging."),
+    "balanced": ("Classic", "A familiar die with gently rounded edges."),
+    "mochi": ("Mochi", "Soft and plump, like a rice cake."),
+    "spherocube": ("Extra round", "Almost a ball, with six flat faces."),
+    "faceted": ("Beveled", "Slanted edges give it a cut-stone look."),
+    "pillow": ("Pillow", "Gently puffed faces and soft edges."),
+    "pebble": ("Pebble", "Smooth and rounded like a river stone."),
+    "barrel": ("Barrel", "Faces that curve outwards."),
 }
 
 EDGE_OPTIONS = {
-    "plain": ("Natural edges", "No added edge treatment."),
+    "plain": ("Smooth edges", "Keep the edges of your chosen shape."),
     "channels": ("Channels", "Shallow perimeter grooves."),
     "wide-channels": ("Wide Channels", "Broader, deeper perimeter grooves."),
     "scallops": ("Scallops", "Paired soft scoops along the twelve edges."),
-    "ribs": ("Ribs", "Interrupted rounded nicks leave finger-tracking ribs."),
+    "ribs": ("Ribs", "Short grooves leave ridges you can trace."),
     "soft-ridges": ("Soft Ridges", "Paired shallow grooves leave a low ridge."),
     **ornaments.EDGES,
 }
 
 CORNER_OPTIONS = {
-    "plain": ("Natural corners", "Keep the base corners."),
+    "plain": ("Smooth corners", "Keep the corners of your chosen shape."),
     "buttons": ("Buttons", "A rounded tip gathered into three folds on Pillow."),
-    "pockets": ("Pockets", "Scooped corner shoulders with preserved crests."),
+    "pockets": ("Pockets", "Little scoops just below each tip."),
     **ornaments.CORNERS,
 }
 
 COVERAGE_OPTIONS = {
-    "full": ("Full face", "Across the face with smooth space around markings."),
-    "border": ("Border", "Four narrow bands around a smooth center."),
+    "full": ("Whole face", "Across the face with smooth space around markings."),
+    "border": ("Around the edges", "Four narrow bands around a smooth center."),
 }
 STRENGTH_OPTIONS = {
-    "subtle": ("Subtle", "Light surface detail."),
-    "distinct": ("Distinct", "Medium relief."),
-    "pronounced": ("Pronounced", "Deeper relief, still below the number markings."),
+    "subtle": ("Light", "A faint pattern."),
+    "distinct": ("Medium", "A pattern you can feel easily."),
+    "pronounced": ("Deep", "A stronger pattern, shallower than the numbers."),
 }
 
 TEXTURE_OPTIONS = {
-    "plain": ("Untextured", "Untextured surface."),
+    "plain": ("None", "Leave the surface as it is."),
     "satin": ("Satin", "Fine linear engraving."),
     "ripples": ("Ripples", "Undulating grooves."),
     "woven": ("Woven", "Alternating broad ribbons."),
     "grain": ("Grain", "Staggered short impressions."),
-    "fluted": ("Fluted", "Regular transverse flutes."),
+    "fluted": ("Fluted", "Parallel grooves across the face."),
     "hammered": ("Hammered", "Shallow rounded cups."),
     "linen": ("Linen", "Fine paired threads."),
     "wood-grain": ("Wood grain", "Flowing lines with uneven spacing."),
@@ -85,10 +85,10 @@ TEXTURE_OPTIONS = {
 }
 
 FACE_OPTIONS = {
-    "plain": ("Natural faces", "Keep the base faces."),
+    "plain": ("Smooth faces", "Leave the area around the numbers open."),
     "frame": ("Recessed Frame", "One broad rounded groove."),
-    "cushioned": ("Cushioned Panel", "A softly rolled transition into the count field."),
-    "contour": ("Contour Frame", "Two concentric rounded grooves."),
+    "cushioned": ("Cushioned Panel", "A soft rim around the numbers."),
+    "contour": ("Contour Frame", "Two rounded grooves, one inside the other."),
     "beveled": ("Beveled Panel", "Sloping sides with clipped corners."),
     "nested": ("Nested Steps", "Two shallow inset face levels."),
 }
@@ -105,7 +105,7 @@ _EDGE_BUILDERS = {
     "wide-channels": partial(apply_edge_channels, offsets=(8.1,), width=1.8, depth=0.75),
     "scallops": apply_edge_scallops,
     "ribs": apply_edge_ribs,
-    # The outer groove starts at 9.1 mm, beyond Balanced's 9 mm flat
+    # The outer groove starts at 9.1 mm, beyond Classic's 9 mm flat
     # face limit. Preserve the 8.75–9 mm land outside the nested panel.
     "soft-ridges": partial(apply_edge_channels, offsets=(7.7, 9.5), width=0.8, depth=0.55),
 }
@@ -163,11 +163,11 @@ PRESET_SPECS = {
 
 def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
     if spec.base not in BASE_OPTIONS:
-        raise ValueError(f"Unknown base character: {spec.base}")
+        raise ValueError(f"Unknown shape: {spec.base}")
     if spec.edge not in EDGE_OPTIONS:
-        raise ValueError(f"Unknown edge treatment: {spec.edge}")
+        raise ValueError(f"Unknown edge option: {spec.edge}")
     if spec.corner not in CORNER_OPTIONS:
-        raise ValueError(f"Unknown corner treatment: {spec.corner}")
+        raise ValueError(f"Unknown corner option: {spec.corner}")
     if spec.edge in ornaments.EDGES and spec.base not in {"balanced", "faceted", "mochi", "pillow"}:
         raise ValueError("This pattern needs a straighter edge so you can feel the grooves.")
     if spec.corner == "buttons" and spec.base != "pillow":
@@ -177,33 +177,33 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
             raise ValueError("This corner pattern needs a rounded tip with enough room for each detail.")
     if (spec.corner in ornaments.CORNERS or spec.corner == "buttons") and (
             spec.edge != "plain" and spec.edge not in ornaments.EDGES):
-        raise ValueError("The edge detail reaches into the space needed for the corner pattern. Try natural edges.")
+        raise ValueError("The edge detail reaches into the space needed for the corner pattern. Try smooth edges.")
     perimeter = spec.edge not in {"plain", "scallops", "ribs"} and spec.edge not in ornaments.EDGES
     if spec.coverage not in COVERAGE_OPTIONS or spec.strength not in STRENGTH_OPTIONS:
-        raise ValueError("Unknown texture coverage or strength")
+        raise ValueError("Unknown texture placement or depth")
     if spec.texture == "plain" and (spec.coverage != "full" or spec.strength != "distinct"):
-        raise ValueError("Choose a texture before changing coverage or strength")
+        raise ValueError("Choose a texture before changing texture placement or depth")
     if spec.texture not in TEXTURE_OPTIONS:
         raise ValueError(f"Unknown texture: {spec.texture}")
     if spec.texture != "plain" and (
         spec.face not in {"plain", "nested"}
         or perimeter
     ):
-        raise ValueError("The decoration already fills the border where the texture would go. Try a natural face with smooth edges.")
+        raise ValueError("The decoration already fills the border where the texture would go. Try a smooth face with smooth edges.")
     if spec.face not in FACE_OPTIONS:
-        raise ValueError(f"Unknown face treatment: {spec.face}")
+        raise ValueError(f"Unknown face option: {spec.face}")
 
     if spec.face not in {"plain", "nested"} and perimeter:
         raise ValueError("The frame around the face would cut into the edge grooves.")
     if public:
         if spec.base not in BASE_OPTIONS:
-            raise ValueError(f"Base character is not public: {spec.base}")
+            raise ValueError(f"Shape is not public: {spec.base}")
         # Do not offer edge/corner treatments that have negligible contact
         # with the current rounded or crowned body surface.
         if spec.edge != "plain" and spec.base == "pebble":
             raise ValueError("Pebble is too round for the edge detail to stand out.")
         if spec.edge in {"scallops", "ribs"} and spec.base == "spherocube":
-            raise ValueError(f"Spherocube is too round for {EDGE_OPTIONS[spec.edge][0]} to stand out.")
+            raise ValueError(f"The edges on Extra round are too curved for {EDGE_OPTIONS[spec.edge][0]} to stand out.")
         if spec.edge == "soft-ridges" and spec.base in {"spherocube", "pillow", "barrel"}:
             raise ValueError("Soft Ridges need a wider flat strip around each face.")
         if spec.corner == "pockets" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"}:
@@ -356,7 +356,7 @@ def build_body_spec(spec: BodySpec, profile=PROFILES["24"]) -> cq.Shape:
     if spec.base == "faceted":
         radius = FACET_BEVEL + FACET_ROUNDING
     if spec.edge in ornaments.EDGES:
-        # Faceted has a bowed bevel. Match its diagonal height, not the
+        # Beveled has a bowed bevel. Match its diagonal height, not the
         # radius of the spherical corner cap.
         edge_radius = radius
         if spec.base == "faceted":
@@ -369,7 +369,7 @@ def build_body_spec(spec: BodySpec, profile=PROFILES["24"]) -> cq.Shape:
         "barrel", "pillow", "spherocube"
     }:
         # Ring floors are referenced to the nominal face. Allow for crown
-        # sag at the crossing and the earlier roll-off of Spherocube.
+        # sag at the crossing and the earlier roll-off of Extra round.
         wide = spec.edge == "wide-channels"
         body = apply_edge_channels(body, offsets=(8.1 if wide else 7.8,),
                                    width=1.8 if wide else 1.35,
