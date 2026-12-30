@@ -21,12 +21,26 @@ from tactile_dice.manufacturing import build_showcase_print
     ("balanced", "chain", "knots", "24"),
     ("pillow", "piping", "buttons", "16"),
 ])
-def test_ornament_pair(base, edge, corner, size):
+def test_ornament_pair(base, edge, corner, size, monkeypatch):
+    from tactile_dice.blueprints.d6 import ornaments
+
+    # Observe the existing cut in the construction frame. If either stage
+    # misses the body, material removed by the other must not hide it.
+    cut = ornaments.cut_edges
+    stages = []
+
+    def record_edges(body, *args):
+        edged = cut(body, *args)
+        stages.extend((body.Volume(), edged.Volume()))
+        return edged
+
+    monkeypatch.setattr(ornaments, "cut_edges", record_edges)
     slug = project.make_custom_body_slug(base, edge=edge, corner=corner)
     shape = project.build_body(slug, size)
-    plain = project.build_body(project.make_custom_body_slug(base), size)
     assert shape.isValid() and len(shape.Solids()) == 1
-    assert shape.Volume() < plain.Volume() - .15
+    plain, edged = stages
+    assert plain - edged > .15, edge
+    assert edged - shape.Volume() / (int(size) / 24)**3 > .15, corner
     box = shape.BoundingBox()
     assert (box.xlen, box.ylen, box.zlen) == pytest.approx([int(size)]*3, abs=.01)
     if edge in {"rope", "piping", "pearls", "fluting"}:
@@ -34,7 +48,7 @@ def test_ornament_pair(base, edge, corner, size):
         assert supported.isValid() and len(supported.Solids()) == 1
 
 
-def test_complete_edge_corner_cross_product_on_round_shoulders():
+def test_edge_corner_recipes_round_trip_without_building_geometry():
     for base, edge, corner in product(("balanced", "mochi", "pillow"), EDGES, CORNERS):
         traits = dict(base=base, edge=edge, corner=corner, texture="linen", strength="subtle")
         spec = project.resolve_design("d6", traits)

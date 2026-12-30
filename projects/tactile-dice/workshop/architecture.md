@@ -4,7 +4,7 @@
 
 The new edge patterns repeat a half-edge on both sides of a six-unit contact strip in the 24 mm construction frame. Use the fillet for a round shoulder and the actual bevel rise for Faceted. Corner stamps sit in the diagonal tangent plane with an axis pointing along an adjoining edge. Recesses leave crests inside the original envelope. Shorter half-edges leave room for gathers. These details occupy the shoulders, so the existing marking and full-face clearance logic stays independent.
 
-The catalogue prunes illegal prefixes before adding textures. Batch changes look up bodies by their unchanged traits. The guided menus index valid prefixes. The 8,706 structural choices include 99 new pairings on each of Balanced, Mochi and Pillow. They are legal compositions, not individual physical evaluations.
+The catalogue prunes illegal prefixes before adding textures. Batch changes look up bodies by their unchanged traits. The export menus index valid prefixes. The designer indexes each setting with a bit mask of matching bodies. It tries the largest subsets of unchanged settings first (at most 16 subsets for four other traits), keeping catalogue order for ties. Each proposed side effect is explained by checking what would happen if that setting stayed unchanged. The 8,706 structural choices include 99 new pairings on each of Balanced, Mochi and Pillow. They are legal compositions, not individual physical evaluations.
 
 ## Original design studies
 

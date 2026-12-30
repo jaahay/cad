@@ -10,7 +10,7 @@ from tactile_dice.blueprints.d6.body import (
 from tactile_dice.blueprints.d6.design import DesignSpec, INTENSITY_DEPTHS
 from tactile_dice.blueprints.d6.die import MARK_STYLES
 from tactile_dice.blueprints.d6.variations import (
-    TRAITS, available_traits, resolve_trait, variation_specs,
+    BODY_TRAITS, FINISH_OPTIONS, TRAITS, available_traits, resolve_trait, variation_specs,
 )
 from tactile_dice.handoff import (
     BATCH_FORMAT,
@@ -86,7 +86,7 @@ def test_body_variations_preserve_marks_and_intensity(body):
     # Compatibility depends only on body traits, not the mark catalogue.
     baseline = DesignSpec(body, "hearts", "bold")
     available = available_traits(baseline)
-    for trait in TRAITS:
+    for trait in (*BODY_TRAITS, *FINISH_OPTIONS):
         assert_one_trait_variation(baseline, trait, available)
 
 

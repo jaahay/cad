@@ -257,7 +257,7 @@ EDGE_GEOMETRY_SAMPLES = tuple(
 
 
 @pytest.mark.parametrize("spec", EDGE_GEOMETRY_SAMPLES)
-def test_every_public_body_configuration_is_one_valid_nominal_solid(
+def test_sampled_body_is_one_valid_nominal_solid(
     spec: BodySpec,
 ) -> None:
     body_name = make_custom_body_slug(

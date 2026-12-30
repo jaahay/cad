@@ -27,13 +27,18 @@ TRAIT_LABELS = {
 }
 
 
-def _variants(baseline: DesignSpec, trait: str) -> tuple[DesignSpec, ...]:
+def _validated_body(baseline):
     body = resolve_body_spec(baseline.body)
     if baseline.number_style not in MARK_STYLES:
         raise ValueError(f"unknown baseline number style: {baseline.number_style}")
     if baseline.intensity not in INTENSITY_DEPTHS:
         raise ValueError(f"unknown baseline intensity: {baseline.intensity}")
 
+    return body
+
+
+def _variants(baseline: DesignSpec, trait: str) -> tuple[DesignSpec, ...]:
+    body = _validated_body(baseline)
     if trait in FINISH_OPTIONS:
         if body.texture == "plain":
             return ()
@@ -62,7 +67,12 @@ def _variants(baseline: DesignSpec, trait: str) -> tuple[DesignSpec, ...]:
 
 def available_traits(baseline: DesignSpec) -> tuple[str, ...]:
     """Only offer changes with a meaningful, compatible alternative."""
-    return tuple(trait for trait in TRAITS if _variants(baseline, trait))
+    body = _validated_body(baseline)
+    # Check the index without creating every alternative just to show a menu.
+    choices = tuple(key for key in BODY_TRAITS if len(siblings(body, key)) > 1)
+    if body.texture != "plain":
+        choices += tuple(FINISH_OPTIONS)
+    return (*choices, "numbers", "intensity", "size")
 
 
 def resolve_trait(

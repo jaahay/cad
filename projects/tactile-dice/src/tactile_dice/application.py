@@ -121,7 +121,7 @@ def choose(
     focus: str | None = None,
     back_label: str = "go back",
     default: str | None = None,
-    back_steps: int = 0,
+    steps: tuple[tuple[str, str, str], ...] = (),
 ) -> str | None:
     # Small menus retain their ordinary numbered presentation. Large catalogues
     # offer search and paging with stable original choice numbers.
@@ -137,8 +137,8 @@ def choose(
     redraw = True
 
     commands = f"B to {back_label}, Q to quit" if allow_back else "Q to quit"
-    if back_steps > 1:
-        commands = f"B2 to go back two steps (up to B{back_steps}), {commands}"
+    if steps:
+        commands = f"G to go to a step (G2 or G base), {commands}"
     if default is not None:
         commands = f"Enter to keep current, {commands}"
     shortcut_keys = {"new": "d", "surprise": "s", "history": "h", "reference": "r",
@@ -177,10 +177,21 @@ def choose(
         raw = input(prompt).strip().lower()
         if not raw and default is not None:
             return default
-        if allow_back and back_steps and raw.startswith("b"):
-            count = raw.removeprefix("back").removeprefix("b").strip()
-            if count in {str(n) for n in range(1, back_steps + 1)}:
-                return f"{BACK}{count}"
+        if steps and raw.startswith("g"):
+            target = raw[1:].strip()
+            if not target:
+                key = choose("Go to step", steps, allow_back=True)
+                if key is None:
+                    return None
+                if key == BACK:
+                    redraw = True
+                    continue
+                return "goto:" + key
+            for i, (key, label, _) in enumerate(steps, 1):
+                if target in (str(i), key, label.lower()):
+                    return "goto:" + key
+            print("That step isn't available. Type G to see the steps.")
+            continue
         if raw in {"q", "quit"}:
             return None
         if allow_back and raw in {"b", "back"}:

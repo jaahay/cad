@@ -10,7 +10,7 @@ from pathlib import Path
 
 from tactile_dice.assessment import screen_die, design_notes
 from tactile_dice.blueprints.d6 import variations
-from tactile_dice.blueprints.d6.body import public_body_specs, resolve_body_spec, validate_body_spec
+from tactile_dice.blueprints.d6.body import closest_bodies, resolve_body_spec, validate_body_spec
 from tactile_dice.blueprints.d6.design import DesignSpec
 from tactile_dice.blueprints.d6.texture import TextureFitError
 
@@ -56,16 +56,9 @@ def aligned_summaries(module, designs):
 def compatible_edits(module, spec, trait):
     """One closest valid body per alternative, with every side effect disclosed."""
     body = resolve_body_spec(spec.body)
-    best = {}
-    for other in public_body_specs():
-        value = getattr(other, trait)
-        if value == getattr(body, trait):
-            continue
+    for other in closest_bodies(body, trait):
         changes = [key for key in variations.BODY_TRAITS if key != trait
                    and getattr(body, key) != getattr(other, key)]
-        if value not in best or len(changes) < len(best[value][1]):
-            best[value] = (other, changes)
-    for other, changes in best.values():
         candidate = replace(spec, body=other.with_finish_of(body).slug)
         labels = describe(module, candidate)
         detail = ", ".join(f"{variations.TRAIT_LABELS[key]} → {labels[key]}" for key in changes)
@@ -204,7 +197,17 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         for note, labels in notes.items():
             print(f"  {', '.join(labels) + ': ' if pinned else ''}{note}")
 
-    def pick(spec, key, prefix="", back_label="go back", back_steps=0):
+    def step_menu(spec, active=None):
+        return tuple((key, variations.TRAIT_LABELS[key],
+                      label + (" · Current step" if key == active else ""))
+                     for key, label in describe(module, spec).items())
+
+    def compare(before, after):
+        current_row, next_row = aligned_summaries(module, (before, after))
+        print(f"Current  {current_row}")
+        print(f"Next     {next_row}")
+
+    def pick(spec, key, prefix="", back_label="go back"):
         if key in variations.BODY_TRAITS:
             edits = [(spec, ""), *compatible_edits(module, spec, key)]
             edits.sort(key=lambda item: bool(item[1]))
@@ -231,25 +234,31 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         while True:
             selected = choose(prefix + variations.TRAIT_LABELS[key], tuple(rows),
                               allow_back=True, always_show=("surprise", "finish"),
-                              back_label=back_label, back_steps=back_steps,
+                              back_label=back_label, steps=step_menu(spec, key) if prefix else (),
                               default=default if prefix else None)
             if selected in (None, back, "finish"):
                 return selected
-            if prefix and selected.startswith(back):
-                return int(selected[len(back):])
+            if selected.startswith("goto:"):
+                return selected
             if selected == "surprise":
                 return variations.surprise(spec, trait=key)
             item, changes = edits[int(selected)]
             if changes:
-                requested = getattr(resolve_body_spec(item.body), key)
-                try:
-                    validate_body_spec(replace(resolve_body_spec(spec.body), **{key: requested}), public=True)
-                except ValueError as reason:
+                # Explain each extra change by trying to keep that setting.
+                old, proposed = map(resolve_body_spec, (spec.body, item.body))
+                reasons = []
+                for trait in variations.BODY_TRAITS:
+                    if trait == key or getattr(old, trait) == getattr(proposed, trait):
+                        continue
+                    restored = replace(proposed, **{trait: getattr(old, trait)})
+                    try:
+                        validate_body_spec(restored.with_finish_of(old), public=True)
+                    except ValueError as reason:
+                        reasons.append(str(reason))
+                for reason in dict.fromkeys(reasons):
                     print(reason)
                 print(f"To use {describe(module, item)[key]}, also change {changes}.")
-                current_row, next_row = aligned_summaries(module, (spec, item))
-                print(f"Current  {current_row}")
-                print(f"Next     {next_row}")
+                compare(spec, item)
                 answer = choose("Apply together", (("apply", "Apply changes", ""),),
                                 allow_back=True)
                 if answer is None:
@@ -265,56 +274,50 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             display(candidate, reference, reset=reset)
         except TextureFitError as error:
             print(error)
+            print("Moving the texture to the border leaves room to feel the numbers.")
+            body = replace(resolve_body_spec(candidate.body), coverage="border")
+            border = replace(candidate, body=body.slug)
+            compare(candidate, border)
             answer = choose("Texture coverage", (("border", "Use border", "Keep the markings"),),
                             allow_back=True)
             if answer in (None, back):
                 return answer
-            body = replace(resolve_body_spec(candidate.body), coverage="border")
-            candidate = replace(candidate, body=body.slug)
+            candidate = border
             display(candidate, reference, reset=reset)
         return candidate
 
-    completed_steps = []
+    last_step = None
 
-    def back_hint(previous):
-        if not previous:
-            return "leave the builder"
-        key, _ = previous[-1]
-        return f"redo {variations.TRAIT_LABELS[key]}"
-
-    def guided(reference, *, resume_from=None, count=1):
-        previous = completed_steps.copy() if resume_from is not None else []
-        draft = plain
-        if resume_from is not None:
-            draft = previous[-count][1]
-            del previous[-count:]
-        display(draft, reference, reset=resume_from is None or resume_from.size != draft.size)
-        while len(previous) < len(steps := tuple(selection_options(module, draft))):
-            index = len(previous)
-            result = pick(draft, steps[index], f"Step {index + 1} of {len(steps)} · ",
-                          back_hint(previous), back_steps=index)
+    def guided(reference, *, resume_from=None, start="size"):
+        draft = resume_from or plain
+        if resume_from is None:
+            display(draft, reference, reset=True)
+        index = tuple(selection_options(module, draft)).index(start)
+        while index < len(steps := tuple(selection_options(module, draft))):
+            key = steps[index]
+            hint = f"revisit {variations.TRAIT_LABELS[steps[index-1]]}" if index else "leave the builder"
+            result = pick(draft, key, f"Step {index + 1} · ", hint)
             if result is None:
-                return None, []
+                return None, None
             if result == "finish":
                 break
-            if result == back or isinstance(result, int):
-                if not previous:
-                    return back, []
-                count = 1 if result == back else result
-                _, result = previous[-count]
-                del previous[-count:]
-                if result != draft:
-                    display(result, reference, reset=result.size != draft.size)
-            else:
-                if result != draft:
-                    result = preview_choice(result, reference, reset=result.size != draft.size)
-                    if result is None:
-                        return None, []
-                    if result == back:
-                        continue
-                previous.append((steps[index], draft))
-            draft = result
-        return draft, previous
+            if result == back:
+                if not index:
+                    return back, None
+                index -= 1
+                continue
+            if isinstance(result, str) and result.startswith("goto:"):
+                index = steps.index(result.removeprefix("goto:"))
+                continue
+            if result != draft:
+                result = preview_choice(result, reference, reset=result.size != draft.size)
+                if result is None:
+                    return None, None
+                if result == back:
+                    continue
+                draft = result
+            index += 1
+        return draft, steps[max(index - 1, 0)]
 
     def select_design(*, startup):
         rows = [("new", "New design", "Build step by step")] if startup else []
@@ -337,7 +340,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 if selection in (None, back):
                     return
                 if selection == "new":
-                    current, completed_steps = guided(None)
+                    current, last_step = guided(None)
                     if current is None:
                         return
                     if current == back:
@@ -395,12 +398,14 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             options.extend([("clear", "Clear reference", ""), ("restore", "Restore reference", "")])
         options.append(("export", "Export print files", "Current die only"))
         options.append(("paper", "Print this design", "Paper PDF"))
-        action = choose("Design options", options, allow_back=bool(completed_steps),
-                        back_label=back_hint(completed_steps), back_steps=len(completed_steps))
+        action = choose("Design options", options, allow_back=bool(last_step),
+                        back_label=f"revisit {variations.TRAIT_LABELS[last_step]}" if last_step else "go back",
+                        steps=step_menu(current))
         if action is None:
             return
         candidate, reference = current, pinned
-        next_steps = completed_steps
+        next_step = last_step
+        building = action in ("new", back) or action.startswith("goto:")
         try:
             if action == "paper":
                 from cad_workspace.export import repo_root
@@ -415,11 +420,12 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 handoff(module, current.body, current.number_style, current.intensity,
                         size=current.size, prepared=(die, screen))
                 continue
-            if action == "new" or action.startswith(back):
-                candidate, next_steps = guided(
-                    pinned, resume_from=None if action == "new" else current,
-                    count=int(action[len(back):]) if action.startswith(back) and action != back else 1,
-                )
+            if building:
+                if action == "new":
+                    candidate, next_step = guided(pinned)
+                else:
+                    start = last_step if action == back else action.removeprefix("goto:")
+                    candidate, next_step = guided(pinned, resume_from=current, start=start)
                 if candidate is None:
                     return
                 if candidate == back:
@@ -456,7 +462,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                     return
                 if candidate == back:
                     continue
-            if action not in ("new", back):
+            if not building:
                 if (candidate, reference) == (current, pinned):
                     continue
                 candidate = preview_choice(candidate, reference,
@@ -475,6 +481,6 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             except Exception:
                 print("Could not restore the viewer. Check the connection.")
             continue
-        if action not in ("new", back) and candidate != current:
-            next_steps = []
-        current, pinned, completed_steps = candidate, reference, next_steps
+        if not building and candidate != current:
+            next_step = None
+        current, pinned, last_step = candidate, reference, next_step

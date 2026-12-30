@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from functools import cache, partial
+from itertools import combinations
 
 import cadquery as cq
 
@@ -168,15 +169,15 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
     if spec.corner not in CORNER_OPTIONS:
         raise ValueError(f"Unknown corner treatment: {spec.corner}")
     if spec.edge in ornaments.EDGES and spec.base not in {"balanced", "faceted", "mochi", "pillow"}:
-        raise ValueError("This pattern needs a regular edge. Try Balanced, Faceted, Mochi or Pillow.")
+        raise ValueError("This pattern needs a straighter edge so you can feel the grooves.")
     if spec.corner == "buttons" and spec.base != "pillow":
-        raise ValueError("Buttons follow Pillow’s rounded tips. Choose Pillow with natural edges or piping.")
+        raise ValueError("Buttons need the rounded tips of Pillow so the three folds meet around each button.")
     if spec.corner in ornaments.CORNERS and spec.base not in {"balanced", "mochi", "pillow"}:
         if not (spec.base == "faceted" and spec.corner == "gemstones"):
-            raise ValueError("This corner needs a rounded tip. Try Balanced, Mochi or Pillow.")
+            raise ValueError("This corner pattern needs a rounded tip with enough room for each detail.")
     if (spec.corner in ornaments.CORNERS or spec.corner == "buttons") and (
             spec.edge != "plain" and spec.edge not in ornaments.EDGES):
-        raise ValueError("This corner needs room at the edge ends. Try natural edges or piping.")
+        raise ValueError("The edge detail reaches into the space needed for the corner pattern. Try natural edges.")
     perimeter = spec.edge not in {"plain", "scallops", "ribs"} and spec.edge not in ornaments.EDGES
     if spec.coverage not in COVERAGE_OPTIONS or spec.strength not in STRENGTH_OPTIONS:
         raise ValueError("Unknown texture coverage or strength")
@@ -188,26 +189,26 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
         spec.face not in {"plain", "nested"}
         or perimeter
     ):
-        raise ValueError("Texture needs a natural face or Nested Steps. Perimeter channels and Soft Ridges occupy its border.")
+        raise ValueError("The decoration already fills the border where the texture would go. Try a natural face with smooth edges.")
     if spec.face not in FACE_OPTIONS:
         raise ValueError(f"Unknown face treatment: {spec.face}")
 
     if spec.face not in {"plain", "nested"} and perimeter:
-        raise ValueError("Panel overlaps the selected perimeter grooves")
+        raise ValueError("The frame around the face would cut into the edge grooves.")
     if public:
         if spec.base not in BASE_OPTIONS:
             raise ValueError(f"Base character is not public: {spec.base}")
         # Do not offer edge/corner treatments that have negligible contact
         # with the current rounded or crowned body surface.
         if spec.edge != "plain" and spec.base == "pebble":
-            raise ValueError("Pebble is too round for the current edge treatments")
+            raise ValueError("Pebble is too round for the edge detail to stand out.")
         if spec.edge in {"scallops", "ribs"} and spec.base == "spherocube":
-            raise ValueError(f"{spec.edge} needs a more defined physical edge than Spherocube")
+            raise ValueError(f"Spherocube is too round for {EDGE_OPTIONS[spec.edge][0]} to stand out.")
         if spec.edge == "soft-ridges" and spec.base in {"spherocube", "pillow", "barrel"}:
-            raise ValueError("Soft Ridges need a broad enough flat perimeter")
+            raise ValueError("Soft Ridges need a wider flat strip around each face.")
         if spec.corner == "pockets" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"}:
             raise ValueError(
-                f"{spec.base} is too rounded for a meaningful pocket treatment"
+                f"{BASE_OPTIONS[spec.base][0]} has corners so round that the pockets would be hard to feel."
             )
         # The existing nested panel dimensions reach beyond the flat center of
         # the softest bodies and reduce their nominal 24 mm envelope. Keep the
@@ -215,7 +216,7 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
         # dimensions per combination.
         if spec.face != "plain" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"}:
             raise ValueError(
-                f"{spec.base} is too rounded for the current panel geometry"
+                f"{BASE_OPTIONS[spec.base][0]} curves away before the frame can fit around the face."
             )
 
 
@@ -255,6 +256,45 @@ def body_index(trait):
 def siblings(body, trait):
     key = tuple(getattr(body, t) for t in TRAIT_OPTIONS if t != trait)
     return body_index(trait)[key]
+
+
+@cache
+def _trait_masks():
+    # One bit per catalogue entry, in menu order. Intersecting two masks
+    # finds all bodies with both settings without visiting them in Python.
+    masks = {}
+    for i, spec in enumerate(public_body_specs()):
+        for key in TRAIT_OPTIONS:
+            pair = key, getattr(spec, key)
+            masks[pair] = masks.get(pair, 0) | (1 << i)
+    return masks
+
+
+def closest_bodies(body, trait):
+    """Keep as many other choices as possible, breaking ties in catalogue order."""
+    masks = _trait_masks()
+    others = [masks[key, getattr(body, key)] for key in TRAIT_OPTIONS if key != trait]
+    pending = {value for value in TRAIT_OPTIONS[trait] if value != getattr(body, trait)}
+    best = {}
+    for count in range(len(others), -1, -1):
+        # With four other traits there are at most 16 subsets in all.
+        matches = 0
+        for subset in combinations(others, count):
+            common = -1
+            for mask in subset:
+                common &= mask
+            matches |= common
+        for value in tuple(pending):
+            candidates = matches & masks[trait, value]
+            if candidates:
+                first = (candidates & -candidates).bit_length() - 1
+                best[value] = public_body_specs()[first]
+                pending.remove(value)
+        if not pending:
+            break
+    for key, value in masks:
+        if key == trait and value in best:
+            yield best[value]
 
 
 def custom_body_slug(
