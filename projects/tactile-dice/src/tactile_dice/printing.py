@@ -125,13 +125,16 @@ def reference_sheets(path, trait_filter=None):
                 pdf.setFont("Helvetica-Bold", 10)
                 pdf.drawCentredString(x, y-65, name)
             if trait == "corner":
-                label(pdf, 35, 283, "How big?", 22, "Times-Bold")
-                label(pdf, 35, 260, "Print at actual size (100%). Measure a square before comparing widths.", 12)
+                pdf.showPage()
+                page += 1
+                header(pdf, page, "SIZE REFERENCE")
+                label(pdf, 35, 494, "How big?", 22, "Times-Bold")
+                label(pdf, 35, 461, "Print at actual size (100%). Measure a square before comparing widths.", 12)
                 for i, mm in enumerate((16, 20, 24)):
                     width = mm * 72 / 25.4
-                    x = 106+i*145
-                    pdf.rect(x-width/2, 143, width, width, fill=1)
-                    pdf.drawCentredString(x, 120, f"{mm} mm")
+                    x = 182+i*214
+                    pdf.rect(x-width/2, 280, width, width, fill=1)
+                    pdf.drawCentredString(x, 254, f"{mm} mm")
             pdf.showPage()
     pdf.save()
 

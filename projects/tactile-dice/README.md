@@ -54,8 +54,8 @@ samples for tactile clarity, especially detailed designs. Restart after source c
 Start from one of the six familiar presets, or choose **Build your own** and compose the body from semantic traits:
 
 - **Base character** — Balanced, Mochi, Spherocube, Faceted, Pillow, Pebble, or Barrel.
-- **Edge treatment** — Natural edges, Channels, Wide Channels, Scallops, Ribs, or Soft Ridges.
-- **Corner treatment** — Natural corners, Pockets or Buttons.
+- **Edge treatment** — Natural edges, Channels, Wide Channels, Scallops, Ribs, Soft Ridges, or one of the eleven patterned edges below.
+- **Corner treatment** — Natural corners, Pockets, Buttons or one of the nine sculpted tips below.
 - **Face treatment** — Natural faces, Nested Steps, Recessed Frame, Cushioned Panel, Contour Frame or Beveled Panel. On Balanced and Faceted, use `--face frame`, `cushioned`, `contour` or `beveled` with plain, scalloped or ribbed edges. The panel centers remain flat for the marks. The cushioned profile rounds the transition, while the bevel uses an angular slope.
 - **Surface texture** — leave the surface smooth or choose Satin, Ripples, Woven, Grain, Fluted, Hammered, Linen, Wood grain, Pebbled leather, Honeycomb, Knurled or Stippled.
 - **Texture coverage** — Full face fills the usable flat area and leaves space around the number markings. Border adds four narrow decorative bands. Previously saved bands keep their original appearance.
@@ -117,7 +117,7 @@ Choose a baseline die from a preset or build your own, then choose exactly one t
 
 - **Base character** — compare compatible foundational silhouettes.
 - **Edge treatment** — compare compatible grooves, scoops and ridges.
-- **Corner treatment** — compare Natural corners with Pockets or Buttons where available.
+- **Corner treatment** — compare all compatible corner treatments.
 - **Face treatment** — compare compatible panels and frames.
 - **Surface texture** — compare twelve textures with the smooth control on a compatible body.
 - **Texture coverage** and **Texture strength** — compare positions or depths on an already textured baseline.
@@ -191,7 +191,33 @@ tangent point. Nested Steps are unavailable on these curved faces; corner pocket
 are unavailable on the new crowns, and the current edge treatments have insufficient defined edge area on Pebble. These are experimental silhouettes; compare grip, count
 recognition, rolling and edge-down support removal before choosing a default.
 
-Experimental edge treatments are independent of the base character:
+### Edges and corners
+
+Start with **Balanced**, **Mochi** or **Pillow** to mix any of the eleven patterned edges with any of the nine sculpted corners. The designer previews your selection and asks before changing other settings. In the Workshop, print the Edges or Corners sheets to compare one feature at a time.
+
+| Try this motion | Patterned edges |
+|---|---|
+| Follow a strand | Rope has slanted cuts, Braid alternates direction, Stitching uses short dashes and Chain has a crossed oval link. |
+| Count the ridges | Reeding has close grooves, Bamboo has paired bands and Pearls leaves rounded beads. |
+| Slide along an edge | Fluting has three parallel hollows, Piping frames a smooth cord, Scales uses curved lips and Saddle has a broad thumb rest. |
+
+| Feel at the tip | Sculpted corners |
+|---|---|
+| Broad changes | Cushions, Dimples, Gemstones and Stepped caps |
+| Gathered lines | Pinches, Shells and Knots |
+| Petals | Rosettes have three petal recesses. Blossoms have six cups. |
+
+Faceted also takes the eleven patterned edges and Gemstones. Buttons use Pillow. Pockets stay on Balanced and Faceted. The new tips and Buttons work with natural or patterned edges. The patterned edges shorten near sculpted tips and leave the middle of every edge smooth for the breakaway rail. At 16 mm inspect fine relief in the slicer and try 20 or 24 mm if grooves merge.
+
+Try these from the repository root.
+
+```powershell
+uv run cad design tactile-dice --base pillow --edge piping --corner buttons --numbers hearts
+uv run cad design tactile-dice --base faceted --edge rope --corner gemstones --numbers stars
+uv run cad design tactile-dice --base mochi --edge pearls --corner rosettes --numbers flowers
+```
+
+The original edge treatments remain available:
 
 - **Wide Channels** — wider, deeper perimeter grooves than the original Channels.
 - **Scallops** — two smooth scoops per physical edge, with the center preserved.
@@ -413,14 +439,13 @@ Browse creative studies, design cards and the geometry review. Concept cards may
 ### The Button Cushion
 
 Choose **Pillow → Natural edges → Buttons**. The rounded tip stays at its original height.
-A recessed ring surrounds it and three short folds run out along the edges. Other edge
-treatments would use that space. The existing Cushioned Panel needs a flatter face.
+A recessed ring surrounds it and three short folds run out along the edges. Try Piping to add a cord between the gathered ends. The existing Cushioned Panel needs a flatter face.
 
 ```powershell
 uv run cad design tactile-dice --base pillow --corner buttons --size 16
 ```
 
 Set a reference and switch to Natural corners to compare. Try Wood grain across the face
-or Fluted as a border to see where the gathers end. To print a matched pair, use
+or Fluted as a border to see where the gathers end. To compare all compatible tips, use
 `uv run cad batch tactile-dice --base pillow --corner buttons --numbers pips --size 16 --vary corner`.
 Check that the ring feels separate from the six pips and the folds survive slicing.

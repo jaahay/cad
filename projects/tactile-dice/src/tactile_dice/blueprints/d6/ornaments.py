@@ -1,0 +1,175 @@
+"""Local edge and corner cutters. Dimensions use the 24 mm construction frame."""
+from itertools import product
+from math import sqrt
+
+import cadquery as cq
+
+from .parameters import HALF
+
+
+EDGES = {
+    "rope": ("Rope", "Slanting grooves wind toward a smooth middle binding."),
+    "pearls": ("Pearls", "Rounded beads sit inside a shallow channel."),
+    "reeding": ("Reeding", "Short transverse grooves like a coin rim."),
+    "saddle": ("Saddle", "Two long, shallow thumb rests."),
+    "braid": ("Braid", "Alternating diagonal locks meet along the ridge."),
+    "scales": ("Scales", "Curved lips point toward the ends."),
+    "stitching": ("Stitching", "Short alternating diagonal stitches."),
+    "bamboo": ("Bamboo", "Paired rings separate smooth lengths."),
+    "fluting": ("Fluting", "Three fine hollows run lengthwise."),
+    "chain": ("Chain", "Oval links joined by a crossbar."),
+    "piping": ("Piping", "A rounded cord between two seams."),
+}
+
+CORNERS = {
+    "cushions": ("Cushions", "A plump tip framed by three soft hollows."),
+    "rosettes": ("Rosettes", "Three petal hollows around a smooth center."),
+    "dimples": ("Dimples", "A single bowl at each tip."),
+    "gemstones": ("Gemstones", "Three small polished facets around each point."),
+    "pinches": ("Pinches", "Three folds draw the edges toward the tip."),
+    "shells": ("Shells", "Fine rays fan out like a shell."),
+    "stepped-caps": ("Stepped caps", "Two triangular terraces around a small peak."),
+    "knots": ("Knots", "Three hooked strands turn around the tip."),
+    "blossoms": ("Blossoms", "Six rounded petals around a central bead."),
+}
+
+
+def slot(x, y, length, width, angle, depth):
+    return (cq.Workplane("XY", origin=(x, y, -depth)).slot2D(length, width, angle)
+            .extrude(depth + 1).val())
+
+
+def edge_tools(kind, scale):
+    """One half-edge. Reserve |x| <= 3 for the rail and end before x=7."""
+    depth = .34 / scale
+    if kind == "rope":
+        for x in (4.27, 5.98):
+            yield slot(x, 0, 3.05, .76, 64, depth+.15)
+    elif kind == "pearls":
+        bed = slot(5.1, 0, 3.65, 2.16, 0, depth)
+        beads = [cq.Workplane("XY").sphere(.76).val().translate((x, 0, -.79))
+                 for x in (4.31, 5.89)]
+        yield bed.cut(*beads)
+    elif kind == "reeding":
+        for x in (3.75, 5.1, 6.45):
+            yield slot(x, 0, 2.45, .67, 90, depth)
+    elif kind == "saddle":
+        # A large sphere intersects the edge in an elongated lens.
+        radius = (1.78**2 + depth**2) / (2*depth)
+        yield cq.Workplane("XY").sphere(radius).val().translate((5.1, 0, radius-depth))
+    elif kind == "braid":
+        for x, sign in ((3.95, 1), (5.1, -1), (6.25, 1)):
+            yield slot(x, sign*.56, 1.95, .68, 61*sign, depth+.10)
+    elif kind == "scales":
+        for x in (3.75, 5.53):
+            yield (cq.Workplane("XY", origin=(x, 0, -depth-.12)).moveTo(0, -1.25)
+                   .threePointArc((.61, 0), (0, 1.25)).lineTo(.72, 1.25)
+                   .threePointArc((1.33, 0), (.72, -1.25)).close().extrude(1.6).val())
+    elif kind == "stitching":
+        for x, angle in ((4.12, 33), (6.08, -33)):
+            yield slot(x, 0, 1.38, .66, angle, depth)
+    elif kind == "bamboo":
+        for x in (4.35, 5.85):
+            yield slot(x, 0, 3.4, .72, 90, depth+.22)
+    elif kind == "fluting":
+        for y in (-1.27, 0, 1.27):
+            yield slot(5.1, y, 3.48, .65, 0, depth + .26*abs(y))
+    elif kind == "chain":
+        outer = slot(5.1, 0, 3.55, 2.25, 0, depth+.08)
+        inner = slot(5.1, 0, 2.23, .93, 0, 1)
+        yield outer.cut(inner).fuse(slot(5.1, 0, 3, .66, 90, depth+.08)).clean()
+    elif kind == "piping":
+        for y in (-.96, .96):
+            yield slot(5.1, y, 3.66, .85, 0, depth+.18)
+    else:
+        raise ValueError(kind)
+
+
+def cut_edges(body, kind, scale, radius, corner):
+    # The edge axis is local X. Keep the same central contact on all 12 edges.
+    # Keep a smooth bridge between the last cut and the longest gathers.
+    tools = list(edge_tools(kind, scale))
+    if corner not in ("plain", "pockets"):
+        tools = [tool.scale(.84).translate((.63, 0, 0)) for tool in tools]
+    half = cq.Compound.makeCompound(tools)
+    pair = cq.Compound.makeCompound([half, half.rotate((0, 0, 0), (0, 0, 1), 180)])
+    cuts = []
+    for axis in range(3):
+        for a, b in product((-1, 1), repeat=2):
+            direction = [0, 0, 0]
+            direction[(axis+1)%3], direction[(axis+2)%3] = a, b
+            normal = cq.Vector(*direction).normalized()
+            center = normal.multiply((HALF-radius)*sqrt(2) + radius)
+            along = tuple(int(i == axis) for i in range(3))
+            cuts.append(pair.moved(cq.Plane(center, along, normal).location))
+    return body.cut(*cuts)
+
+
+def corner_tools(kind, scale, radius):
+    """One corner in the tangent frame of its original spherical tip."""
+    depth = .32 / scale
+
+    def turn(tool, angle):
+        return tool.rotate((0, 0, 0), (0, 0, 1), angle)
+
+    def bowl(x, r, d):
+        sag = radius - sqrt(radius**2 - x*x)
+        return cq.Workplane("XY").sphere(r).val().translate((x, 0, r-d-sag))
+
+    if kind == "dimples":
+        yield bowl(0, 1.76, depth+.12)
+    elif kind == "shells":
+        for angle in (-60, 0, 60):
+            yield turn(slot(.38, 0, 1.42, .64, 0, depth+.18)
+                       .translate((1.12, 0, 0)), angle).translate((-.68, 0, 0))
+        yield bowl(-1.13, .58, depth)
+    elif kind == "stepped-caps":
+        # Nested triangular rings leave a small undisturbed island.
+        for outer, inner, d in ((2.55, 1.45, depth+.29), (1.45, .68, depth)):
+            yield (cq.Workplane("XY", origin=(0, 0, -d)).polygon(3, outer*2)
+                   .polygon(3, inner*2).extrude(d+1).val())
+    elif kind == "blossoms":
+        for angle in range(0, 360, 60):
+            yield turn(bowl(1.45, .57, depth), angle)
+    else:
+        for angle in range(0, 360, 120):
+            if kind == "cushions":
+                tool = bowl(2.05, 1.55, depth-.08)
+            elif kind == "rosettes":
+                tool = (cq.Workplane("XY", origin=(1.27, 0, -depth-.32))
+                        .ellipse(.87, .48).extrude(2).val())
+            elif kind == "gemstones":
+                # Intersect with three tilted planes. Keep the apex between them.
+                tool = (cq.Workplane("XY", origin=(0, 0, -.20 / scale))
+                        .circle(1.84).extrude(2).val()
+                        .rotate((0, 0, -radius), (0, 1, -radius), 34))
+            elif kind == "pinches":
+                tool = (slot(1.38, 0, 1.94, .72, 0, depth)
+                        .rotate((0, 0, 0), (0, 1, 0), 16))
+            elif kind == "knots":
+                tool = (cq.Workplane("XY", origin=(0, 0, -depth-.31))
+                        .moveTo(.53, -.39).lineTo(1.33, -.39)
+                        .threePointArc((2.04, .32), (1.33, 1.03))
+                        .lineTo(.99, 1.03).lineTo(.99, .42).lineTo(1.33, .42)
+                        .threePointArc((1.43, .32), (1.33, .22))
+                        .lineTo(.53, .22).close().extrude(2).val())
+            else:
+                raise ValueError(kind)
+            yield turn(tool, angle)
+
+
+def cut_corners(body, kind, scale, radius):
+    # X points down an adjoining edge. Threefold motifs share the other
+    # two edge directions by rotation about the corner diagonal.
+    tools = list(corner_tools(kind, scale, radius))
+    stamp = tools[0] if len(tools) == 1 else cq.Compound.makeCompound(tools)
+    if kind in ("stepped-caps", "shells"):
+        stamp = tools[0].fuse(*tools[1:]).clean()
+    distance = (HALF-radius)*sqrt(3) + radius
+    cuts = []
+    for signs in product((-1, 1), repeat=3):
+        normal = cq.Vector(*signs).normalized()
+        along = (-2*signs[0], signs[1], signs[2])
+        plane = cq.Plane(normal.multiply(distance), along, normal)
+        cuts.append(stamp.moved(plane.location))
+    return body.cut(*cuts)

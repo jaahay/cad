@@ -50,6 +50,9 @@ def visible_traits(spec: DesignSpec) -> dict[str, str]:
     }
 
 
+PUBLIC_SET = frozenset(public_body_specs())
+
+
 def assert_one_trait_variation(baseline, trait, available):
     original = visible_traits(baseline)
     if trait not in available:
@@ -73,7 +76,7 @@ def assert_one_trait_variation(baseline, trait, available):
         body = resolve_body_spec(candidate.body)
         validate_body_spec(body, public=True)
         assert resolve_body_spec(body.slug) == body
-        assert replace(body, coverage="full", strength="distinct") in public_body_specs()
+        assert replace(body, coverage="full", strength="distinct") in PUBLIC_SET
 
 
 @pytest.mark.parametrize(
@@ -109,9 +112,9 @@ def test_intensity_variations_preserve_body_and_marks(intensity):
 
 def test_availability_preserves_other_traits_and_uses_all_safe_alternatives():
     mochi = BASELINE.spec
-    assert available_traits(mochi) == ("base", "edge", "texture", "numbers", "intensity", "size")
+    assert available_traits(mochi) == ("base", "edge", "corner", "texture", "numbers", "intensity", "size")
     assert len(variation_specs(mochi, "base")) == 7
-    assert len(variation_specs(mochi, "edge")) == 6
+    assert len(variation_specs(mochi, "edge")) == 17
 
     decorated = DesignSpec("custom--balanced--channels--pockets--nested", "paws")
     assert available_traits(decorated) == tuple(t for t in TRAITS if t not in ("texture", "coverage", "strength"))

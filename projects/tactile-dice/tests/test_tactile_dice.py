@@ -5,6 +5,7 @@ from math import cos, radians, sqrt
 import pytest
 import cadquery as cq
 
+from tactile_dice.blueprints.d6.ornaments import EDGES, CORNERS
 from tactile_dice.blueprints.d6.body import BodySpec, PRESET_SPECS, count_surface_plane, resolve_body_spec
 from tactile_dice.blueprints.d6.design import INTENSITY_DEPTHS
 from tactile_dice.blueprints.d6.geometry import face_plane, face_point, motif_cutter, pip_cutter, pip_radius
@@ -75,7 +76,7 @@ def test_project_contract_and_standard_d6_definition() -> None:
         "barrel",
     )
     assert tuple(slug for slug, _, _ in edge_options()) == (
-        "plain", "channels", "wide-channels", "scallops", "ribs", "soft-ridges",
+        "plain", "channels", "wide-channels", "scallops", "ribs", "soft-ridges", *EDGES,
     )
     assert tuple(slug for slug, _, _ in face_options()) == ("plain", "frame", "cushioned", "contour", "beveled", "nested")
     assert [label for _, label, _ in body_options()] == [
@@ -208,7 +209,7 @@ def test_faceted_edge_crest_is_unstable_in_both_tipping_directions() -> None:
 
 def test_public_body_grammar_is_bounded_and_meaningful() -> None:
     specs = public_custom_body_specs()
-    assert len(specs) == 549
+    assert len(specs) == 8706
     assert {spec.base for spec in specs} == {slug for slug, _, _ in base_options()}
     assert tuple(slug for slug, _, _ in edge_options("pebble")) == ("plain",)
     assert all(spec.edge == "plain" for spec in specs if spec.base == "pebble")
@@ -216,10 +217,10 @@ def test_public_body_grammar_is_bounded_and_meaningful() -> None:
         "plain", "channels", "wide-channels",
     )
     assert tuple(slug for slug, _, _ in edge_options("faceted")) == (
-        "plain", "channels", "wide-channels", "scallops", "ribs", "soft-ridges",
+        "plain", "channels", "wide-channels", "scallops", "ribs", "soft-ridges", *EDGES,
     )
     assert tuple(slug for slug, _, _ in edge_options("pillow")) == (
-        "plain", "channels", "wide-channels", "scallops", "ribs",
+        "plain", "channels", "wide-channels", "scallops", "ribs", *EDGES,
     )
     assert all(
         not (spec.corner == "pockets" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"})
@@ -229,10 +230,10 @@ def test_public_body_grammar_is_bounded_and_meaningful() -> None:
         not (spec.face == "nested" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"})
         for spec in specs
     )
-    assert tuple(slug for slug, _, _ in corner_options("mochi")) == ("plain",)
+    assert tuple(slug for slug, _, _ in corner_options("mochi")) == ("plain", *CORNERS)
     assert tuple(slug for slug, _, _ in corner_options("balanced")) == (
         "plain",
-        "pockets",
+        "pockets", *CORNERS,
     )
     assert tuple(slug for slug, _, _ in face_options("mochi")) == ("plain",)
     assert tuple(slug for slug, _, _ in face_options("balanced")) == (
@@ -246,7 +247,8 @@ def test_public_body_grammar_is_bounded_and_meaningful() -> None:
 # coverage still checks every legal selection without redundant CAD builds.
 EDGE_GEOMETRY_SAMPLES = tuple(
     spec for spec in public_custom_body_specs()
-    if spec.texture == "plain" and spec.face in {"plain", "nested"} and (spec.edge in {"plain", "channels"}
+    if spec.edge not in EDGES and spec.corner not in CORNERS
+    and spec.texture == "plain" and spec.face in {"plain", "nested"} and (spec.edge in {"plain", "channels"}
     or (spec.corner == "plain" and spec.face == "plain")
     or (spec.base == "faceted" and spec.edge == "scallops")
     or (spec.corner == "pockets" and spec.face == "nested"
@@ -782,7 +784,7 @@ def test_special_markings_on_larger_dice(style, size):
 
 
 def test_button_choices_follow_the_selected_edge():
-    assert [key for key, *_ in corner_options("pillow", "plain")] == ["plain", "buttons"]
+    assert [key for key, *_ in corner_options("pillow", "plain")] == ["plain", "buttons", *CORNERS]
     assert [key for key, *_ in corner_options("pillow", "ribs")] == ["plain"]
     with pytest.raises(ValueError, match="natural edges"):
         make_custom_body_slug("pillow", edge="ribs", corner="buttons")

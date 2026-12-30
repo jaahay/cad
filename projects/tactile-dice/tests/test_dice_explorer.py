@@ -225,7 +225,7 @@ def test_guided_linked_edit_requires_confirmation(monkeypatch, tmp_path):
     path = tmp_path / "history.json"
     # Mochi is too round for pockets. Declining must leave the draft alone.
     show = Mock()
-    session(monkeypatch, path, ["0", "1", "0", "1", "back", "1", "apply", "finish", None], show)
+    session(monkeypatch, path, ["0", "1", "0", "10", "back", "10", "apply", "finish", None], show)
     assert show.call_count == 3
     saved, = History(project, path).designs
     assert saved.as_dict() == project.resolve_design("d6", {"base": "balanced", "corner": "pockets"})

@@ -7,12 +7,12 @@ in the shared geometry primitives.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from itertools import product
 from functools import cache, partial
 
 import cadquery as cq
 
 from .size_trial import PROFILES
+from . import ornaments
 from .surfaces import PANEL_DEPTH, apply_texture, decorate_face
 from .geometry import (
     CROWN_PROFILES,
@@ -46,12 +46,14 @@ EDGE_OPTIONS = {
     "scallops": ("Scallops", "Paired soft scoops along the twelve edges."),
     "ribs": ("Ribs", "Interrupted rounded nicks leave finger-tracking ribs."),
     "soft-ridges": ("Soft Ridges", "Paired shallow grooves leave a low ridge."),
+    **ornaments.EDGES,
 }
 
 CORNER_OPTIONS = {
     "plain": ("Natural corners", "Keep the base corners."),
     "buttons": ("Buttons", "A rounded tip gathered into three folds on Pillow."),
     "pockets": ("Pockets", "Scooped corner shoulders with preserved crests."),
+    **ornaments.CORNERS,
 }
 
 COVERAGE_OPTIONS = {
@@ -164,9 +166,17 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
         raise ValueError(f"Unknown edge treatment: {spec.edge}")
     if spec.corner not in CORNER_OPTIONS:
         raise ValueError(f"Unknown corner treatment: {spec.corner}")
-    if spec.corner == "buttons" and (spec.base != "pillow" or spec.edge != "plain"):
-        raise ValueError("Buttons follow Pillow’s rounded corners. Choose Pillow with natural edges "
-                         "to leave room for the three folds.")
+    if spec.edge in ornaments.EDGES and spec.base not in {"balanced", "faceted", "mochi", "pillow"}:
+        raise ValueError("This pattern needs a regular edge. Try Balanced, Faceted, Mochi or Pillow.")
+    if spec.corner == "buttons" and spec.base != "pillow":
+        raise ValueError("Buttons follow Pillow’s rounded tips. Choose Pillow with natural edges or piping.")
+    if spec.corner in ornaments.CORNERS and spec.base not in {"balanced", "mochi", "pillow"}:
+        if not (spec.base == "faceted" and spec.corner == "gemstones"):
+            raise ValueError("This corner needs a rounded tip. Try Balanced, Mochi or Pillow.")
+    if (spec.corner in ornaments.CORNERS or spec.corner == "buttons") and (
+            spec.edge != "plain" and spec.edge not in ornaments.EDGES):
+        raise ValueError("This corner needs room at the edge ends. Try natural edges or piping.")
+    perimeter = spec.edge not in {"plain", "scallops", "ribs"} and spec.edge not in ornaments.EDGES
     if spec.coverage not in COVERAGE_OPTIONS or spec.strength not in STRENGTH_OPTIONS:
         raise ValueError("Unknown texture coverage or strength")
     if spec.texture == "plain" and (spec.coverage != "full" or spec.strength != "distinct"):
@@ -175,13 +185,13 @@ def validate_body_spec(spec: BodySpec, *, public: bool = False) -> None:
         raise ValueError(f"Unknown texture: {spec.texture}")
     if spec.texture != "plain" and (
         spec.face not in {"plain", "nested"}
-        or spec.edge not in {"plain", "scallops", "ribs"}
+        or perimeter
     ):
-        raise ValueError("Texture needs a natural face or Nested Steps with natural edges, scallops or ribs")
+        raise ValueError("Texture needs a natural face or Nested Steps. Perimeter channels and Soft Ridges occupy its border.")
     if spec.face not in FACE_OPTIONS:
         raise ValueError(f"Unknown face treatment: {spec.face}")
 
-    if spec.face not in {"plain", "nested"} and spec.edge not in {"plain", "scallops", "ribs"}:
+    if spec.face not in {"plain", "nested"} and perimeter:
         raise ValueError("Panel overlaps the selected perimeter grooves")
     if public:
         if spec.base not in BASE_OPTIONS:
@@ -218,16 +228,32 @@ def is_public_body_spec(spec: BodySpec) -> bool:
 
 @cache
 def public_body_specs() -> tuple[BodySpec, ...]:
-    candidates = (
-        BodySpec(base, edge, corner, face, texture)
-        for base, edge, corner, face, texture in product(
-            BASE_OPTIONS,
-            EDGE_OPTIONS,
-            CORNER_OPTIONS,
-            FACE_OPTIONS, TEXTURE_OPTIONS,
-        )
-    )
-    return tuple(spec for spec in candidates if is_public_body_spec(spec))
+    # Each unfinished suffix defaults to natural traits. Reject a conflicting
+    # prefix before expanding any of its remaining dimensions.
+    candidates = [BodySpec("balanced")]
+    for field, choices in TRAIT_OPTIONS.items():
+        candidates = [item for parent in candidates for choice in choices
+                      if is_public_body_spec(item := replace(parent, **{field: choice}))]
+    return tuple(candidates)
+
+
+TRAIT_OPTIONS = dict(base=BASE_OPTIONS, edge=EDGE_OPTIONS, corner=CORNER_OPTIONS,
+                    face=FACE_OPTIONS, texture=TEXTURE_OPTIONS)
+
+
+@cache
+def body_index(trait):
+    """Group by unchanged selections for one-trait batches and random edits."""
+    result = {}
+    for spec in public_body_specs():
+        key = tuple(getattr(spec, t) for t in TRAIT_OPTIONS if t != trait)
+        result.setdefault(key, []).append(spec)
+    return result
+
+
+def siblings(body, trait):
+    key = tuple(getattr(body, t) for t in TRAIT_OPTIONS if t != trait)
+    return body_index(trait)[key]
 
 
 def custom_body_slug(
@@ -285,7 +311,13 @@ def build_body_spec(spec: BodySpec, profile=PROFILES["24"]) -> cq.Shape:
     body = surface.solid() if surface else _BASE_BUILDERS[spec.base]()
 
     compact = profile.scale < 1
-    if compact and spec.edge == "ribs" and spec.corner == "pockets":
+    radius = surface.fillet if surface else (2.7 if spec.base == "faceted" else 3.0)
+    if spec.edge in ornaments.EDGES:
+        # Faceted has a bowed bevel. Match its diagonal height, not the
+        # radius of the spherical corner cap.
+        edge_radius = (1.2 * 2**.5 - .4) / (2**.5 - 1) if spec.base == "faceted" else radius
+        body = ornaments.cut_edges(body, spec.edge, profile.scale, edge_radius, spec.corner)
+    elif compact and spec.edge == "ribs" and spec.corner == "pockets":
         # Pocket starts at 7.39. Keep the outer nick below 6.79.
         body = apply_edge_ribs(body, outer=6.15)
     elif compact and spec.edge in {"channels", "wide-channels"} and spec.base in {
@@ -299,7 +331,9 @@ def build_body_spec(spec: BodySpec, profile=PROFILES["24"]) -> cq.Shape:
                                    depth=1.2 if wide else 1.05)
     elif spec.edge != "plain":
         body = _EDGE_BUILDERS[spec.edge](body)
-    if spec.corner == "pockets":
+    if spec.corner in ornaments.CORNERS:
+        body = ornaments.cut_corners(body, spec.corner, profile.scale, radius)
+    elif spec.corner == "pockets":
         body = apply_corner_pockets(body)
     elif spec.corner == "buttons":
         body = apply_pillow_buttons(body, profile.scale)

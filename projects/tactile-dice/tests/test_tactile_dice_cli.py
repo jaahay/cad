@@ -119,7 +119,7 @@ def test_cli_help_uses_trait_language_and_output_modes() -> None:
 
 
 def test_unavailable_scripted_batch_fails_before_geometry():
-    result = run_cli("batch", "tactile-dice", "--body", "mochi-soft", "--numbers", "paws", "--vary", "corner")
+    result = run_cli("batch", "tactile-dice", "--base", "pebble", "--numbers", "paws", "--vary", "corner")
     assert result.returncode == 2
     assert "No compatible alternatives for Corner treatment" in result.stderr
     assert "Traceback" not in result.stderr
@@ -133,7 +133,7 @@ def test_custom_batch_interactive_menu_filters_available_traits():
     assert "Base character" in menu
     assert "Edge treatment" in menu
     assert "Surface texture" in menu
-    assert "Corner treatment" not in menu
+    assert "Corner treatment" in menu
     assert "Face treatment" not in menu
     assert "Surprise one trait" in menu
 
@@ -206,6 +206,11 @@ def test_all_public_body_compositions_are_reachable_in_cli(monkeypatch):
     titles = ("Choose a base character", "Choose an edge treatment",
               "Choose a corner treatment", "Choose a face treatment",
               "Choose a surface texture")
+    prefixes = {}
+    for spec in expected:
+        values = tuple(getattr(spec, key) for key in steps)
+        for i, value in enumerate(values):
+            prefixes.setdefault(values[:i], set()).add(value)
     for body in expected:
         def choose(title, options, **kwargs):
             if title == "Choose texture coverage":
@@ -216,10 +221,9 @@ def test_all_public_body_compositions_are_reachable_in_cli(monkeypatch):
                 return body.strength
             index = titles.index(title)
             prefix = steps[:index]
-            compatible = [item for item in expected
-                          if all(getattr(body, key) == getattr(item, key) for key in prefix)]
             trait = steps[index]
-            assert {key for key, _, _ in options} == {getattr(item, trait) for item in compatible}
+            values = tuple(getattr(body, key) for key in prefix)
+            assert {key for key, _, _ in options} == prefixes[values]
             return getattr(body, trait)
         monkeypatch.setattr(cli, "choose", choose)
         assert cli.choose_custom_body(project) == body.slug

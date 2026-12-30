@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 import random
 
-from .body import COVERAGE_OPTIONS, STRENGTH_OPTIONS, public_body_specs, resolve_body_spec
+from .body import siblings, COVERAGE_OPTIONS, STRENGTH_OPTIONS, public_body_specs, resolve_body_spec
 from .design import DesignSpec, INTENSITY_DEPTHS, PROFILES
 from .die import MARK_STYLES
 
@@ -42,12 +42,8 @@ def _variants(baseline: DesignSpec, trait: str) -> tuple[DesignSpec, ...]:
     if trait in BODY_TRAITS:
         return tuple(
             replace(baseline, body=candidate.with_finish_of(body).slug)
-            for candidate in public_body_specs()
+            for candidate in siblings(body, trait)
             if getattr(candidate, trait) != getattr(body, trait)
-            and all(
-                getattr(candidate, other) == getattr(body, other)
-                for other in BODY_TRAITS if other != trait
-            )
         )
     if trait == "size":
         return tuple(replace(baseline, size=s) for s in PROFILES if s != baseline.size)
