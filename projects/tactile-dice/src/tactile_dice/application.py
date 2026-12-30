@@ -122,6 +122,7 @@ def choose(
     back_label: str = "go back",
     default: str | None = None,
     steps: tuple[tuple[str, str, str], ...] = (),
+    on_view=None,
 ) -> str | None:
     # Small menus retain their ordinary numbered presentation. Large catalogues
     # offer search and paging with stable original choice numbers.
@@ -137,6 +138,8 @@ def choose(
     redraw = True
 
     commands = f"B to {back_label}, Q to quit" if allow_back else "Q to quit"
+    if on_view:
+        commands = f"V for view, {commands}"
     if steps:
         commands = f"G to go to a step (G2 or G shape), {commands}"
     if default is not None:
@@ -177,6 +180,11 @@ def choose(
         raw = input(prompt).strip().lower()
         if not raw and default is not None:
             return default
+        if on_view and raw == "v":
+            if on_view() is None:
+                return None
+            redraw = True
+            continue
         if steps and raw.startswith("g"):
             target = raw[1:].strip()
             if not target:
@@ -218,7 +226,9 @@ def choose(
         if raw.isdecimal():
             index = int(raw)
             if 1 <= index <= len(options):
-                return options[index - 1][0]
+                key, label, _ = options[index - 1]
+                print(f"Selected {label}", flush=True)
+                return key
         print("That choice was not recognized.")
 
 

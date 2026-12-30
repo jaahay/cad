@@ -8,6 +8,7 @@ from dataclasses import replace
 from cad_workspace.viewer import deliver_scene
 from pathlib import Path
 
+from tactile_dice.preview import colors as view_colors, FOCUS
 from tactile_dice.assessment import screen_die, design_notes
 from tactile_dice.blueprints.d6 import variations
 from tactile_dice.blueprints.d6.body import closest_bodies, resolve_body_spec, validate_body_spec
@@ -188,7 +189,11 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         screen["quality_notes"].extend(design_notes(spec))
         return die, groups, screen
 
-    def display(spec, pinned, *, reset):
+    view = "illustrated"
+    highlighted = None
+
+    def display(spec, pinned, *, reset, active=None):
+        nonlocal highlighted
         names, objects, colors, notes = [], [], [], {}
         gap = (float(spec.size) + float(pinned.size)) / 4 + 2 if pinned else 0
         for design, label, offset in (
@@ -198,7 +203,8 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             # Set face-only rendering on each group directly. Nested assembly
             # children can otherwise inherit the viewer's edge display.
             _, groups, screen = shape(design)
-            for name, group, color in groups:
+            focus = active if label == "Current" else None
+            for name, group, color in view_colors(groups, view, focus):
                 objects.append(group.translate((offset, 0, 0)))
                 names.append(f"{label} {name}")
                 colors.append(color)
@@ -212,9 +218,28 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                           modes=[Render.FACES] * len(objects),
                           axes=False, axes0=False, grid=False, metalness=0.0, roughness=0.65,
                           reset_camera=Camera.RESET if reset else Camera.KEEP, port=3939)
+        highlighted = active if view == "illustrated" and any(
+            name == FOCUS.get(active) for name, _, _ in groups) else None
         print()
         for note, labels in notes.items():
             print(f"  {', '.join(labels) + ': ' if pinned else ''}{note}")
+
+    def change_view(spec, reference, active=None):
+        nonlocal view
+        selected = choose("View", (
+            ("illustrated", "Illustrated", "Show each detail in colour"),
+            ("natural", "Natural", "Colour just the numbers"),
+            ("single", "Single colour", "See the whole die in ivory"),
+        ), allow_back=True)
+        if selected not in (None, back) and (selected != view or highlighted):
+            old = view
+            view = selected
+            try:
+                display(spec, reference, reset=False, active=active)
+            except Exception as error:
+                view = old
+                print(f"Could not switch views. Keeping the previous view. {error}")
+        return selected
 
     def step_menu(spec, active=None):
         return tuple((key, variations.TRAIT_LABELS[key],
@@ -226,7 +251,10 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         print(f"Current  {current_row}")
         print(f"Next     {next_row}")
 
-    def pick(spec, key, prefix="", back_label="go back"):
+    def pick(spec, key, reference, prefix="", back_label="go back"):
+        if (view == "illustrated" and key in FOCUS and FOCUS.get(highlighted) != FOCUS[key]
+                and any(name == FOCUS[key] for name, _, _ in shape(spec)[1])):
+            display(spec, reference, reset=False, active=key)
         if key in variations.BODY_TRAITS:
             edits = [(spec, ""), *compatible_edits(module, spec, key)]
             edits.sort(key=lambda item: bool(item[1]))
@@ -257,7 +285,8 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             selected = choose(title, tuple(rows),
                               allow_back=True, always_show=("surprise", "finish"),
                               back_label=back_label, steps=step_menu(spec, key) if prefix else (),
-                              default=default if prefix else None)
+                              default=default if prefix else None,
+                              on_view=lambda: change_view(spec, reference, key))
             if selected in (None, back, "finish"):
                 return selected
             if selected.startswith("goto:"):
@@ -295,9 +324,9 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
 
     plain = DesignSpec(**module.resolve_design("d6", {"base": "balanced"}))
 
-    def preview_choice(candidate, reference, *, reset):
+    def preview_choice(candidate, reference, *, reset, active=None):
         try:
-            display(candidate, reference, reset=reset)
+            display(candidate, reference, reset=reset, active=active)
         except TextureFitError as error:
             print(error)
             print("Putting the texture around the edges leaves room to feel the numbers.")
@@ -309,7 +338,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             if answer in (None, back):
                 return answer
             candidate = border
-            display(candidate, reference, reset=reset)
+            display(candidate, reference, reset=reset, active=active)
         return candidate
 
     last_step = None
@@ -322,7 +351,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         while index < len(steps := tuple(selection_options(module, draft))):
             key = steps[index]
             hint = f"revisit {variations.TRAIT_LABELS[steps[index-1]]}" if index else "leave the builder"
-            result = pick(draft, key, f"Step {index + 1} · ", hint)
+            result = pick(draft, key, reference, f"Step {index + 1} · ", hint)
             if result is None:
                 return None, None
             if result == "finish":
@@ -336,13 +365,15 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 index = steps.index(result.removeprefix("goto:"))
                 continue
             if result != draft:
-                result = preview_choice(result, reference, reset=result.size != draft.size)
+                result = preview_choice(result, reference, reset=result.size != draft.size, active=key)
                 if result is None:
                     return None, None
                 if result == back:
                     continue
                 draft = result
             index += 1
+        if highlighted:
+            display(draft, reference, reset=False)
         return draft, steps[max(index - 1, 0)]
 
     def select_design(*, startup):
@@ -392,11 +423,14 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             if choose("Viewer", (("retry", "Try again", ""),), allow_back=False) is None:
                 return 1
 
+    print("V changes the preview colours. Print files keep the same shape.")
     print("Preview shows the finished die. Export adds a print-ready copy with a removable rail.")
     while True:
         labels = describe(module, current)
         reference_labels = describe(module, pinned) if pinned else None
         print(f"Design {history.index + 1} of {len(history.designs)}")
+        if highlighted:
+            print(f"Highlighting {variations.TRAIT_LABELS[highlighted]} · V to change view")
         if pinned:
             rows = [("Characteristic", "Reference", "Current")]
             for key in dict.fromkeys((*labels, *reference_labels)):
@@ -426,7 +460,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         options.append(("paper", "Print this design", "Paper PDF"))
         action = choose("Design your die", options, allow_back=bool(last_step),
                         back_label=f"revisit {variations.TRAIT_LABELS[last_step]}" if last_step else "go back",
-                        steps=step_menu(current))
+                        steps=step_menu(current), on_view=lambda: change_view(current, pinned))
         if action is None:
             return
         candidate, reference = current, pinned
@@ -483,15 +517,17 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             elif action == "restore":
                 candidate = pinned
             else:
-                candidate = pick(current, action)
+                candidate = pick(current, action, pinned)
                 if candidate is None:
                     return
-                if candidate == back:
+                if candidate == back or candidate == current:
+                    if highlighted:
+                        display(current, pinned, reset=False)
                     continue
             if not building:
                 if (candidate, reference) == (current, pinned):
                     continue
-                candidate = preview_choice(candidate, reference,
+                candidate = preview_choice(candidate, reference, active=action,
                                            reset=candidate.size != current.size or reference != pinned)
                 if candidate is None:
                     return

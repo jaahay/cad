@@ -38,7 +38,7 @@ def test_curved_preview_and_rail_use_finished_geometry():
     design = project.DesignSpec(**project.resolve_design(
         "d6", dict(base="pillow", texture="wood-grain", number_style="leaves")))
     die, groups = project.build_preview_spec(design)
-    assert [name for name, _, _ in groups] == ["Body", "Markings"]
+    assert [name for name, _, _ in groups] == ["Body", "Texture", "Markings"]
     assert sum(group.Area() for _, group, _ in groups) == pytest.approx(die.Area(), rel=1e-7)
     assert len(screen_die(die, 16)["rest_samples"]) == 26
     supported = build_showcase_print(die, size=16)

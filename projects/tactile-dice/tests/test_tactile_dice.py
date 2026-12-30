@@ -709,7 +709,7 @@ def test_preview_faces_partition_canonical_die(style):
     canonical = build_design(spec.body, spec.number_style, spec.intensity, spec.size)["die"]
     assert preview.isValid() and len(preview.Solids()) == 1
     assert preview.Volume() == pytest.approx(canonical.Volume(), rel=1e-8)
-    assert [name for name, _, _ in groups] == ["Body", "Markings"]
+    assert [name for name, _, _ in groups] == ["Body", "Faces", "Markings"]
     assert sum(group.Area() for _, group, _ in groups) == pytest.approx(preview.Area(), rel=1e-8)
     assert sum(len(group.Faces()) for _, group, _ in groups) == len(preview.Faces())
     if style in FACE_MARK_OPTIONS:
@@ -721,7 +721,7 @@ def test_preview_faces_partition_canonical_die(style):
         cavity = cq.Vertex.makeVertex(*face_point("+Z", u, 0, floor))
         intact = cq.Vertex.makeVertex(*face_point("+Z", 3.5 * scale, 0,
                                                    (HALF - NESTED_INNER_DEPTH) * scale))
-        body_group, mark_group = groups[0][1], groups[1][1]
+        body_group, mark_group = groups[1][1], groups[2][1]
         assert mark_group.distance(cavity) < 1e-6
         assert body_group.distance(cavity) > 0.02
         assert body_group.distance(intact) < 1e-6

@@ -345,12 +345,14 @@ def count_surface_plane(spec: BodySpec, face: str, u: float, v: float) -> cq.Pla
     return face_plane(face, u, v, HALF)
 
 
-def build_body_spec(spec: BodySpec, profile=PROFILES["24"]) -> cq.Shape:
+def build_body_spec(spec: BodySpec, profile=PROFILES["24"], *, record=None) -> cq.Shape:
     validate_body_spec(spec)
     # Work in the common 24 mm construction frame until all cuts are complete.
     surface = surface_profile(spec.base, profile.scale)
     body = surface.solid() if surface else _BASE_BUILDERS[spec.base]()
 
+    if record:
+        record("Body", body)
     compact = profile.scale < 1
     radius = surface.fillet if surface else BALANCED_RADIUS
     if spec.base == "faceted":
@@ -376,20 +378,29 @@ def build_body_spec(spec: BodySpec, profile=PROFILES["24"]) -> cq.Shape:
                                    depth=1.2 if wide else 1.05)
     elif spec.edge != "plain":
         body = _EDGE_BUILDERS[spec.edge](body)
+    if record and spec.edge != "plain":
+        record("Edges", body)
     if spec.corner in ornaments.CORNERS:
         body = ornaments.cut_corners(body, spec.corner, profile.scale, radius)
     elif spec.corner == "pockets":
         body = apply_corner_pockets(body)
     elif spec.corner == "buttons":
         body = apply_pillow_buttons(body, profile.scale)
+    if record and spec.corner != "plain":
+        record("Corners", body)
     if spec.face == "nested":
         body = apply_nested_steps(body, outer=16.8) if compact else apply_nested_steps(body)
     elif spec.face != "plain":
         body = decorate_face(body, spec.face, profile.scale)
 
+    if record and spec.face != "plain":
+        record("Faces", body)
     if spec.texture != "plain" and spec.coverage == "border":
         inset = NESTED_OUTER_DEPTH if spec.face == "nested" else 0.0
         body = apply_texture(body, spec.texture, inset, profile.scale, spec.strength, surface=surface)
+
+        if record:
+            record("Texture", body)
 
     if not body.isValid() or len(body.Solids()) != 1:
         raise ValueError(f"Body specification did not produce one valid solid: {spec}")

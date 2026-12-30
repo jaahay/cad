@@ -82,3 +82,26 @@ def test_print_details_and_wrapping(monkeypatch):
 def test_selection_back_returns_to_paper_menu(tmp_path):
     actions = iter(["choices", "back", None])
     assert printing.workshop(tmp_path, lambda *a, **k: next(actions), "back") == "quit"
+
+
+def test_buildable_cards_match_the_book():
+    import tomllib
+
+    with (printing.ROOT / "cards.toml").open("rb") as handle:
+        cards = tomllib.load(handle)["card"]
+    entries = [item for spread in printing.pages() for item in spread["designs"]]
+    book = {entry["name"]: printing.recipe(entry) for entry in entries}
+    assert len(book) == len(entries)
+    for card in cards:
+        if card["status"] == "buildable":
+            assert card["evidence"]
+            assert book[card["name"]] == printing.recipe(card["characteristics"])
+
+
+def test_paper_samples_use_the_illustrated_palette():
+    from tactile_dice.preview import PALETTE
+
+    for trait, key, name in (("corner", "dimples", "Corners"), ("edge", "saddle", "Edges")):
+        groups = drawing(trait, key)
+        assert [(label, color) for label, _, color in groups] == [
+            ("Body", PALETTE["Body"][0]), (name, PALETTE[name][0])]

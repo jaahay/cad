@@ -72,7 +72,7 @@ def test_single_die_flow_can_back_out_to_workflow_menu() -> None:
 
     assert result.returncode == 0, result.stderr
     assert "Choose how to start" in result.stdout
-    assert result.stdout.count("Make print files") == 2
+    assert result.stdout.count("2) Make print files") == 2
     assert "No files created." in result.stdout
 
 
@@ -81,7 +81,8 @@ def test_single_die_custom_flow_exposes_semantic_body_traits() -> None:
 
     assert result.returncode == 0, result.stderr
     assert "Choose how to start" in result.stdout
-    assert "Build your own" in result.stdout
+    assert "Selected Make print files" in result.stdout
+    assert "Selected Build your own" in result.stdout
     assert "Choose a shape" in result.stdout
     assert "No files created." in result.stdout
 
@@ -91,7 +92,7 @@ def test_batch_flow_can_back_out_to_workflow_menu() -> None:
 
     assert result.returncode == 0, result.stderr
     assert "Choose how to start" in result.stdout
-    assert result.stdout.count("Make print files") == 2
+    assert result.stdout.count("2) Make print files") == 2
     assert "No files created." in result.stdout
 
 
