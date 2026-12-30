@@ -3,6 +3,7 @@ from pathlib import Path
 from . import project
 from .print_drawings import drawing, groups
 from .portrait import render
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.lib.utils import ImageReader
 from .explorer import describe
 from .blueprints.d6.variations import TRAIT_LABELS
@@ -71,7 +72,11 @@ def portraits(path, selected, current=None):
     pdf = book(path)
     for page, spread in enumerate(selected, 1):
         header(pdf, page, "CAD PORTRAITS")
-        label(pdf, 34, 514, spread["title"], 32, "Times-Bold")
+        title = spread["title"]
+        if current is not None:
+            pdf.setTitle(title)
+        size = min(32, 724 / stringWidth(title, "Times-Bold", 1))
+        label(pdf, 34, 514, title, size, "Times-Bold")
         single = len(spread["designs"]) == 1
         for i, entry in enumerate(spread["designs"]):
             x = 34 + i * 246
@@ -85,8 +90,10 @@ def portraits(path, selected, current=None):
                     292 if single else 372, 390 if single else 213)
             y = 438 if single else 246
             label(pdf, x, y, entry["name"], 20, "Times-Bold", "#A34030")
-            for j, line in enumerate(simpleSplit(entry["caption"], "Times-Italic", 13, 221)):
+            lines = caption_lines(entry["caption"], 274 if single else 221)
+            for j, line in enumerate(lines):
                 label(pdf, x, y-21-16*j, line, 13, "Times-Italic")
+            y -= 16 * max(0, len(lines)-2)
             for key, value in describe(project, spec).items():
                 y -= 15
                 label(pdf, x, y-43, TRAIT_LABELS[key], 9)
@@ -145,11 +152,39 @@ def show_pdf(path):
         print("Open the saved file in your PDF viewer.")
 
 
-def print_current(folder, spec, surfaces):
+def caption_lines(text, width):
+    """Split unusually long words as well as ordinary prose."""
+    words = []
+    for word in text.split():
+        part = ""
+        for char in word:
+            if stringWidth(part + char, "Times-Italic", 13) > width:
+                words.append(part)
+                part = ""
+            part += char
+        words.append(part)
+    return simpleSplit(" ".join(words), "Times-Italic", 13, width)
+
+
+def print_details():
+    values = {}
+    for field, prompt, limit in (("name", "Design name", 40), ("description", "Short description", 160)):
+        while True:
+            value = input(f"{prompt} (Enter to skip, /back to cancel): ").strip()
+            if value.lower() == "/back":
+                return None
+            if len(value) <= limit:
+                values[field] = value
+                break
+            print(f"Please use up to {limit} characters.")
+    return values
+
+
+def print_current(folder, spec, surfaces, *, name="", description=""):
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{spec.slug}.pdf"
-    spread = {"title": "My little die", "designs": [
-        {"name": "My choices", "caption": "What would you change next?"}]}
+    spread = {"title": name or "My little die", "designs": [
+        {"name": "My choices", "caption": description}]}
     portraits(path, [spread], current=(spec, surfaces))
     show_pdf(path)
 
@@ -163,41 +198,41 @@ def workshop(folder, choose, back):
                 ("one", "One design", "Choose a single portrait")]
     while True:
         answer = choose("Print on paper", options, allow_back=True)
-        if answer != "one":
-            break
-        entries = [(page["title"], item) for page in spreads for item in page["designs"]]
-        rows = [(str(i), item["name"], title) for i, (title, item) in enumerate(entries)]
-        choice = choose("Choose a design", rows, allow_back=True)
-        if choice is None:
+        if answer is None:
             return "quit"
-        if choice != back:
+        if answer == back:
+            return "back"
+        folder.mkdir(parents=True, exist_ok=True)
+        if answer == "choices":
+            rows = [(key, title, "One category") for title, key, _, _ in groups()]
+            rows.append(("all", "All categories", "All selection sheets"))
+            trait = choose("Choose sheets", rows, allow_back=True)
+            if trait is None:
+                return "quit"
+            if trait == back:
+                continue
+            path = folder / f"Pick-Your-Die-{trait}.pdf"
+            reference_sheets(path, None if trait == "all" else trait)
+            show_pdf(path)
+            return "back"
+        if answer == "one":
+            entries = [(page["title"], item) for page in spreads for item in page["designs"]]
+            rows = [(str(i), item["name"], title) for i, (title, item) in enumerate(entries)]
+            choice = choose("Choose a design", rows, allow_back=True)
+            if choice is None:
+                return "quit"
+            if choice == back:
+                continue
             title, item = entries[int(choice)]
             selected = [{"title": title, "designs": [item]}]
             name = item["name"]
-            break
-    if answer is None:
-        return "quit"
-    if answer == back:
-        return "back"
-    folder.mkdir(parents=True, exist_ok=True)
-    if answer == "choices":
-        rows = [(key, title, "One category") for title, key, _, _ in groups()]
-        rows.append(("all", "All categories", "All selection sheets"))
-        trait = choose("Choose sheets", rows, allow_back=True)
-        if trait is None:
-            return "quit"
-        if trait == back:
-            return "back"
-        path = folder / f"Pick-Your-Die-{trait}.pdf"
-        reference_sheets(path, None if trait == "all" else trait)
-    else:
-        if answer == "all":
+        elif answer == "all":
             selected = spreads
             name = "The Little Dice Workshop"
-        elif answer != "one":
+        else:
             selected = [spreads[int(answer)]]
             name = selected[0]["title"]
         path = folder / (name.replace(" ", "-") + ".pdf")
         portraits(path, selected)
-    show_pdf(path)
-    return "back"
+        show_pdf(path)
+        return "back"

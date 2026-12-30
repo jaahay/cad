@@ -380,8 +380,11 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         try:
             if action == "paper":
                 from cad_workspace.export import repo_root
-                from .printing import print_current
-                print_current(repo_root() / "build" / "tactile-dice" / "workshop", current, shape(current)[1])
+                from .printing import print_current, print_details
+                details = print_details()
+                if details is not None:
+                    folder = repo_root() / "build" / "tactile-dice" / "workshop"
+                    print_current(folder, current, shape(current)[1], **details)
                 continue
             if action == "export":
                 die, _, screen = shape(current)

@@ -63,3 +63,22 @@ def test_one_design_builds_only_the_selected_portrait(tmp_path, monkeypatch):
     assert built == [printing.recipe(first)]
     assert shown == [tmp_path / (first["name"].replace(" ", "-") + ".pdf")]
     assert shown[0].read_bytes().startswith(b"%PDF")
+
+
+def test_print_details_and_wrapping(monkeypatch):
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+
+    answers = iter(["", "", "/back", "Night tide", "W" * 160])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    assert printing.print_details() == {"name": "", "description": ""}
+    assert printing.print_details() is None
+    details = printing.print_details()
+    assert details["name"] == "Night tide"
+    lines = printing.caption_lines(details["description"], 274)
+    assert "".join(lines) == details["description"]
+    assert all(stringWidth(line, "Times-Italic", 13) <= 274 for line in lines)
+
+
+def test_selection_back_returns_to_paper_menu(tmp_path):
+    actions = iter(["choices", "back", None])
+    assert printing.workshop(tmp_path, lambda *a, **k: next(actions), "back") == "quit"
