@@ -1,7 +1,9 @@
 """Prepare printable CAD sheets for the Tactile Dice menus."""
 from pathlib import Path
 from . import project
-from .print_drawings import drawing, groups, project_lines
+from .print_drawings import drawing, groups
+from .portrait import render
+from reportlab.lib.utils import ImageReader
 from .explorer import describe
 from .blueprints.d6.variations import TRAIT_LABELS
 import tomllib
@@ -35,20 +37,23 @@ def header(pdf, page, section):
     pdf.line(34, 560, 758, 560)
 
 
-def picture(pdf, projection, x, y, width):
-    lines, guides = projection
-    xs, ys = zip(*(pt for line in lines + guides for pt in line))
+def symbol(pdf, lines, x, y, width):
+    xs, ys = zip(*(pt for line in lines for pt in line))
     scale = width / max(max(xs)-min(xs), max(ys)-min(ys))
     cx, cy = (min(xs)+max(xs))/2, (min(ys)+max(ys))/2
-    for strokes, color, weight in ((guides, "#94A6A4", .45), (lines, INK, .8)):
-        path = pdf.beginPath()
-        for line in strokes:
-            for j, (u, v) in enumerate(line):
-                draw = path.lineTo if j else path.moveTo
-                draw(x+(u-cx)*scale, y+(v-cy)*scale)
-        pdf.setStrokeColor(HexColor(color))
-        pdf.setLineWidth(weight)
-        pdf.drawPath(path)
+    path = pdf.beginPath()
+    for line in lines:
+        for j, (u, v) in enumerate(line):
+            draw = path.lineTo if j else path.moveTo
+            draw(x+(u-cx)*scale, y+(v-cy)*scale)
+    pdf.setStrokeColor(HexColor("#24777C"))
+    pdf.setLineWidth(1.5)
+    pdf.drawPath(path)
+
+
+def picture(pdf, surfaces, x, y, width, direction=(1, 1.45, 1.25)):
+    image = render(surfaces, pixels=width*3, direction=direction)
+    pdf.drawImage(ImageReader(image), x-width/2, y-width/2, width, width)
 
 
 def pages():
@@ -72,10 +77,10 @@ def portraits(path, selected, current=None):
             if current is None:
                 spec = recipe(entry)
                 print("Drawing", entry["name"], flush=True)
-                die = project.build_design_spec(spec)["die"]
+                _, surfaces = project.build_preview_spec(spec)
             else:
-                spec, die = current
-            picture(pdf, project_lines(die), x+111 if current is None else 535,
+                spec, surfaces = current
+            picture(pdf, surfaces, x+111 if current is None else 535,
                     372 if current is None else 292, 213 if current is None else 390)
             y = 246 if current is None else 438
             label(pdf, x, y, entry["name"], 20, "Times-Bold", "#A34030")
@@ -85,7 +90,7 @@ def portraits(path, selected, current=None):
                 y -= 15
                 label(pdf, x, y-43, TRAIT_LABELS[key], 9)
                 label(pdf, x+94, y-43, value, 10, "Helvetica-Bold")
-        label(pdf, 34, 28, "Enlarged views of finished geometry. Ink color and paper size do not specify filament or print scale.", 10)
+        label(pdf, 34, 28, "Teal highlights the recessed markings. The printed die uses your filament color. Views are enlarged.", 10)
         pdf.showPage()
     pdf.save()
 
@@ -105,7 +110,11 @@ def reference_sheets(path, trait_filter=None):
             print("Drawing", title, start + 1, flush=True)
             for index, (key, (name, _)) in enumerate(items[start:start+15]):
                 x, y = 106 + index%5*145, 419 - index//5*140
-                picture(pdf, drawing(trait, key), x, y, 58 if trait == "numbers" else 96)
+                sample = drawing(trait, key)
+                if trait == "numbers":
+                    symbol(pdf, sample, x, y, 58)
+                else:
+                    picture(pdf, sample, x, y, 96, (1, -1.5, 1.3))
                 pdf.setFont("Helvetica-Bold", 10)
                 pdf.drawCentredString(x, y-65, name)
             if trait == "corner":
@@ -137,12 +146,12 @@ def show_pdf(path):
         print("Open the saved file in your PDF viewer.")
 
 
-def print_current(folder, spec, die):
+def print_current(folder, spec, surfaces):
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{spec.slug}.pdf"
     spread = {"title": "My little die", "designs": [
         {"name": "My choices", "caption": "What would you change next?"}]}
-    portraits(path, [spread], current=(spec, die))
+    portraits(path, [spread], current=(spec, surfaces))
     show_pdf(path)
 
 

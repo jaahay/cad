@@ -12,7 +12,7 @@ def test_book_uses_resolvable_designs():
 
 
 def test_heart_outline_has_area():
-    lines, _ = drawing("numbers", "hearts")
+    lines = drawing("numbers", "hearts")
     xs, ys = zip(*(point for line in lines for point in line))
     assert max(xs) - min(xs) > 1
     assert max(ys) - min(ys) > 1
@@ -22,8 +22,24 @@ def test_print_current_reuses_preview(tmp_path, monkeypatch):
     spec = printing.recipe(printing.pages()[0]["designs"][0])
     shown = []
     monkeypatch.setattr(printing, "show_pdf", shown.append)
-    monkeypatch.setattr(project, "build_design_spec", lambda _: pytest.fail("rebuilt preview"))
+    monkeypatch.setattr(project, "build_preview_spec", lambda _: pytest.fail("rebuilt preview"))
     import cadquery as cq
-    printing.print_current(tmp_path, spec, cq.Workplane("XY").box(16, 16, 16).val())
+    printing.print_current(tmp_path, spec, [("Body", cq.Workplane("XY").box(16, 16, 16).val(), "#E8E1D3")])
     path, = shown
     assert path.read_bytes().startswith(b"%PDF")
+
+
+def test_paper_shading_keeps_front_motif_and_hides_rear_one():
+    import cadquery as cq
+    from tactile_dice.portrait import render
+
+    def cube(x, size):
+        return cq.Workplane("XY").box(size, size, size).val().translate((x, 0, 0))
+
+    groups = [("Body", cube(0, 10), "#E8E1D3"), ("Markings", cube(-6, 2), "#397B80")]
+    back = render(groups, pixels=64, direction=(1, 0, 0))
+    front = render(groups, pixels=64, direction=(-1, 0, 0))
+    r, g, b = back.getpixel((32, 32))
+    assert r > g > b
+    r, g, b = front.getpixel((32, 32))
+    assert r < g and r < b

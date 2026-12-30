@@ -16,7 +16,7 @@ These files are an independent editorial collection. The designer never reads th
 
 In **uv run cad → Tactile Dice → Print The Little Dice Workshop (PDF)**, choose one spread, the four-page inspiration book, or the selection sheets. The application builds the drawings locally and opens the PDF for printing. Generating a whole collection takes longer than one page. For the die already on screen, use **Design options → Print this design**. That uses the finished model at a standard viewing angle.
 
-[Book](book.toml) pairs each caption with a recipe using available options. The printed interpretations simplify the imaginative cards above. For instance Honeybee uses real Honeycomb borders and flower marks, without pearl edges. All portraits use hidden-line projections of CAD solids. They show no added fabric, painted ornament or material effects. The number sheets enlarge each symbol independently. Mahjong characters use one numeral per face.
+[Book](book.toml) pairs each caption with a recipe using available options. The printed interpretations simplify the imaginative cards above. For instance Honeybee uses real Honeycomb borders and flower marks, without pearl edges. Portraits shade the finished CAD surfaces without edge overlays. Teal identifies the same recessed markings highlighted by the 3D viewer. It does not add a second filament. They show no added fabric, painted ornament or material effects. The number sheets enlarge each symbol independently. Mahjong characters use one numeral per face.
 
 Print on landscape US Letter at 100% and check the size squares with a ruler. PDFs are saved under `build/tactile-dice/workshop`. Reprinting the same selection replaces its PDF. Close the old copy first if your reader locks it.
 

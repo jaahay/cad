@@ -381,7 +381,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             if action == "paper":
                 from cad_workspace.export import repo_root
                 from .printing import print_current
-                print_current(repo_root() / "build" / "tactile-dice" / "workshop", current, shape(current)[0])
+                print_current(repo_root() / "build" / "tactile-dice" / "workshop", current, shape(current)[1])
                 continue
             if action == "export":
                 die, _, screen = shape(current)

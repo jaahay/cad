@@ -7,6 +7,8 @@ dependencies = [
   "cadquery==2.8.0",
   "trimesh==4.11.1",
   "reportlab>=4.4,<5",
+  "pillow>=10",
+  "numpy>=2,<3",
 ]
 
 [dependency-groups]
