@@ -43,6 +43,16 @@ def summary(module, spec):
     return " · ".join(describe(module, spec).values())
 
 
+def aligned_summaries(module, designs):
+    rows = [describe(module, spec) for spec in designs]
+    widths = {}
+    for row in rows:
+        for key, value in row.items():
+            widths[key] = max(widths.get(key, 0), len(value))
+    return [" · ".join(value.ljust(widths[key]) for key, value in row.items()).rstrip()
+            for row in rows]
+
+
 def compatible_edits(module, spec, trait):
     """One closest valid body per alternative, with every side effect disclosed."""
     body = resolve_body_spec(spec.body)
@@ -194,7 +204,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         for note, labels in notes.items():
             print(f"  {', '.join(labels) + ': ' if pinned else ''}{note}")
 
-    def pick(spec, key, prefix="", back_label="go back"):
+    def pick(spec, key, prefix="", back_label="go back", back_steps=0):
         if key in variations.BODY_TRAITS:
             edits = [(spec, ""), *compatible_edits(module, spec, key)]
             edits.sort(key=lambda item: bool(item[1]))
@@ -205,9 +215,11 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             if key == "size":
                 edits.sort(key=lambda item: int(item[0].size))
         rows = []
+        default = None
         for i, (item, changes) in enumerate(edits):
             label, description = selection_options(module, item)[key]
             if item == spec:
+                default = str(i)
                 description = f"Keep current · {description}"
             if changes:
                 description += f"  Also changes {changes}"
@@ -219,9 +231,12 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         while True:
             selected = choose(prefix + variations.TRAIT_LABELS[key], tuple(rows),
                               allow_back=True, always_show=("surprise", "finish"),
-                              back_label=back_label)
+                              back_label=back_label, back_steps=back_steps,
+                              default=default if prefix else None)
             if selected in (None, back, "finish"):
                 return selected
+            if prefix and selected.startswith(back):
+                return int(selected[len(back):])
             if selected == "surprise":
                 return variations.surprise(spec, trait=key)
             item, changes = edits[int(selected)]
@@ -232,7 +247,10 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 except ValueError as reason:
                     print(reason)
                 print(f"To use {describe(module, item)[key]}, also change {changes}.")
-                answer = choose("Apply together", (("apply", "Apply changes", summary(module, item)),),
+                current_row, next_row = aligned_summaries(module, (spec, item))
+                print(f"Current  {current_row}")
+                print(f"Next     {next_row}")
+                answer = choose("Apply together", (("apply", "Apply changes", ""),),
                                 allow_back=True)
                 if answer is None:
                     return None
@@ -264,22 +282,27 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         key, _ = previous[-1]
         return f"redo {variations.TRAIT_LABELS[key]}"
 
-    def guided(reference, *, resume_from=None):
+    def guided(reference, *, resume_from=None, count=1):
         previous = completed_steps.copy() if resume_from is not None else []
-        draft = previous.pop()[1] if resume_from is not None else plain
+        draft = plain
+        if resume_from is not None:
+            draft = previous[-count][1]
+            del previous[-count:]
         display(draft, reference, reset=resume_from is None or resume_from.size != draft.size)
         while len(previous) < len(steps := tuple(selection_options(module, draft))):
             index = len(previous)
             result = pick(draft, steps[index], f"Step {index + 1} of {len(steps)} · ",
-                          back_hint(previous))
+                          back_hint(previous), back_steps=index)
             if result is None:
                 return None, []
             if result == "finish":
                 break
-            if result == back:
+            if result == back or isinstance(result, int):
                 if not previous:
                     return back, []
-                _, result = previous.pop()
+                count = 1 if result == back else result
+                _, result = previous[-count]
+                del previous[-count:]
                 if result != draft:
                     display(result, reference, reset=result.size != draft.size)
             else:
@@ -296,11 +319,12 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
     def select_design(*, startup):
         rows = [("new", "New design", "Build step by step")] if startup else []
         marker = "Last viewed" if startup else "Current"
+        descriptions = aligned_summaries(module, history.designs)
         for i in reversed(range(len(history.designs))):
             label = f"Design {i + 1}"
             if i == history.index:
                 label += f" · {marker}"
-            rows.append((str(i), label, summary(module, history.designs[i])))
+            rows.append((str(i), label, descriptions[i]))
         return choose("Start designing" if startup else "History", tuple(rows),
                       allow_back=True, always_show=("new",))
 
@@ -372,7 +396,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         options.append(("export", "Export print files", "Current die only"))
         options.append(("paper", "Print this design", "Paper PDF"))
         action = choose("Design options", options, allow_back=bool(completed_steps),
-                        back_label=back_hint(completed_steps))
+                        back_label=back_hint(completed_steps), back_steps=len(completed_steps))
         if action is None:
             return
         candidate, reference = current, pinned
@@ -391,8 +415,11 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 handoff(module, current.body, current.number_style, current.intensity,
                         size=current.size, prepared=(die, screen))
                 continue
-            if action in ("new", back):
-                candidate, next_steps = guided(pinned, resume_from=current if action == back else None)
+            if action == "new" or action.startswith(back):
+                candidate, next_steps = guided(
+                    pinned, resume_from=None if action == "new" else current,
+                    count=int(action[len(back):]) if action.startswith(back) and action != back else 1,
+                )
                 if candidate is None:
                     return
                 if candidate == back:

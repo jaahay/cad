@@ -27,8 +27,9 @@ Run **Tasks → Run Task → CAD: Open Designer**, select Tactile Dice and Desig
   A search filters the list without changing the available numbers.
 - Change any characteristic directly; **Surprise me** inside its menu randomizes that
   characteristic. Top-level **Surprise me** generates a fresh compatible design.
-- **New design** guides you through a Balanced die one setting at a time. Use **B** to
-  undo the last choice and try that step again. The prompt names the step, even during
+- **New design** guides you through a Balanced die one setting at a time.
+  Press **Enter** to keep the current setting, **B** to redo one step or **B3** to
+  go back three steps. Linked changes show Current and Next before you accept. The prompt names the step, even during
   a search. **Finish now** keeps the remaining settings. From Design options, **B** still
   revisits the last completed step until you change designs or edit a setting directly.
   Completed designs stay in history. Intermediate previews do not.

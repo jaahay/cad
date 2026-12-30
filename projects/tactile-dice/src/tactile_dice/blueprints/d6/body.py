@@ -15,6 +15,7 @@ from .size_trial import PROFILES
 from . import ornaments
 from .surfaces import PANEL_DEPTH, apply_texture, decorate_face
 from .geometry import (
+    BALANCED_RADIUS, FACET_BEVEL, FACET_RISE, FACET_ROUNDING,
     CROWN_PROFILES,
     surface_profile,
     apply_corner_pockets, apply_pillow_buttons,
@@ -93,7 +94,7 @@ FACE_OPTIONS = {
 
 # Hidden implementation profiles. These are intentionally not CLI controls.
 _BASE_BUILDERS = {
-    "balanced": partial(rounded_cube, 3.0),
+    "balanced": partial(rounded_cube, BALANCED_RADIUS),
     "faceted": faceted_cube,
 
 }
@@ -311,11 +312,15 @@ def build_body_spec(spec: BodySpec, profile=PROFILES["24"]) -> cq.Shape:
     body = surface.solid() if surface else _BASE_BUILDERS[spec.base]()
 
     compact = profile.scale < 1
-    radius = surface.fillet if surface else (2.7 if spec.base == "faceted" else 3.0)
+    radius = surface.fillet if surface else BALANCED_RADIUS
+    if spec.base == "faceted":
+        radius = FACET_BEVEL + FACET_ROUNDING
     if spec.edge in ornaments.EDGES:
         # Faceted has a bowed bevel. Match its diagonal height, not the
         # radius of the spherical corner cap.
-        edge_radius = (1.2 * 2**.5 - .4) / (2**.5 - 1) if spec.base == "faceted" else radius
+        edge_radius = radius
+        if spec.base == "faceted":
+            edge_radius = (FACET_BEVEL / 2**.5 - FACET_RISE) / (2**.5 - 1)
         body = ornaments.cut_edges(body, spec.edge, profile.scale, edge_radius, spec.corner)
     elif compact and spec.edge == "ribs" and spec.corner == "pockets":
         # Pocket starts at 7.39. Keep the outer nick below 6.79.

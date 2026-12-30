@@ -17,7 +17,7 @@ from tactile_dice.manufacturing import build_showcase_print
     ("balanced", "scales", "stepped-caps", "16"),
     ("pillow", "stitching", "blossoms", "20"),
     ("balanced", "bamboo", "pockets", "16"),
-    ("pillow", "fluting", "cushions", "20"),
+    ("pillow", "fluting", "cushions", "16"),
     ("balanced", "chain", "knots", "24"),
     ("pillow", "piping", "buttons", "16"),
 ])
@@ -29,7 +29,7 @@ def test_ornament_pair(base, edge, corner, size):
     assert shape.Volume() < plain.Volume() - .15
     box = shape.BoundingBox()
     assert (box.xlen, box.ylen, box.zlen) == pytest.approx([int(size)]*3, abs=.01)
-    if edge in {"rope", "piping", "pearls"}:
+    if edge in {"rope", "piping", "pearls", "fluting"}:
         supported = build_showcase_print(shape, size=int(size))
         assert supported.isValid() and len(supported.Solids()) == 1
 
@@ -39,3 +39,23 @@ def test_complete_edge_corner_cross_product_on_round_shoulders():
         traits = dict(base=base, edge=edge, corner=corner, texture="linen", strength="subtle")
         spec = project.resolve_design("d6", traits)
         assert project.resolve_design("d6", spec) == spec
+
+
+@pytest.mark.parametrize("edge", EDGES)
+def test_compact_patterns_leave_rail_and_separate_grooves(edge):
+    from itertools import combinations
+    from tactile_dice.blueprints.d6.ornaments import half_edge
+
+    scale = 16 / 24
+    for corner in ("plain", "rosettes"):
+        tools = half_edge(edge, scale, corner).Solids()
+        for tool in tools:
+            # Saddle uses a large sphere. Its cap is the part below the tangent.
+            box = tool.BoundingBox()
+            if edge == "saddle":
+                reach = (box.xlen**2 / 4 - tool.Center().z**2)**.5
+                assert tool.Center().x - reach > 3
+            else:
+                assert box.xmin > 3
+        for first, second in combinations(tools, 2):
+            assert first.distance(second) * scale >= .4 - 1e-6

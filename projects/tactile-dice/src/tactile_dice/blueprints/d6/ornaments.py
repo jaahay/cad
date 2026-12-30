@@ -51,33 +51,33 @@ def edge_tools(kind, scale):
                  for x in (4.31, 5.89)]
         yield bed.cut(*beads)
     elif kind == "reeding":
-        for x in (3.75, 5.1, 6.45):
-            yield slot(x, 0, 2.45, .67, 90, depth)
+        for x in (3.66, 5.1, 6.54):
+            yield slot(x, 0, 2.45, .72, 90, depth)
     elif kind == "saddle":
         # A large sphere intersects the edge in an elongated lens.
         radius = (1.78**2 + depth**2) / (2*depth)
         yield cq.Workplane("XY").sphere(radius).val().translate((5.1, 0, radius-depth))
     elif kind == "braid":
-        for x, sign in ((3.95, 1), (5.1, -1), (6.25, 1)):
-            yield slot(x, sign*.56, 1.95, .68, 61*sign, depth+.10)
+        for x, sign in ((3.83, 1), (5.1, -1), (6.37, 1)):
+            yield slot(x, sign*.81, 1.62, .72, 62*sign, depth+.10)
     elif kind == "scales":
         for x in (3.75, 5.53):
             yield (cq.Workplane("XY", origin=(x, 0, -depth-.12)).moveTo(0, -1.25)
                    .threePointArc((.61, 0), (0, 1.25)).lineTo(.72, 1.25)
                    .threePointArc((1.33, 0), (.72, -1.25)).close().extrude(1.6).val())
     elif kind == "stitching":
-        for x, angle in ((4.12, 33), (6.08, -33)):
-            yield slot(x, 0, 1.38, .66, angle, depth)
+        for x, angle in ((4.05, 33), (6.15, -33)):
+            yield slot(x, 0, 1.38, .72, angle, depth)
     elif kind == "bamboo":
         for x in (4.35, 5.85):
             yield slot(x, 0, 3.4, .72, 90, depth+.22)
     elif kind == "fluting":
-        for y in (-1.27, 0, 1.27):
-            yield slot(5.1, y, 3.48, .65, 0, depth + .26*abs(y))
+        for y in (-1.44, 0, 1.44):
+            yield slot(5.1, y, 3.48, .72, 0, depth + .26*abs(y))
     elif kind == "chain":
         outer = slot(5.1, 0, 3.55, 2.25, 0, depth+.08)
-        inner = slot(5.1, 0, 2.23, .93, 0, 1)
-        yield outer.cut(inner).fuse(slot(5.1, 0, 3, .66, 90, depth+.08)).clean()
+        inner = slot(5.1, 0, 2.11, .81, 0, 1)
+        yield outer.cut(inner).fuse(slot(5.1, 0, 3, .72, 90, depth+.08)).clean()
     elif kind == "piping":
         for y in (-.96, .96):
             yield slot(5.1, y, 3.66, .85, 0, depth+.18)
@@ -85,13 +85,17 @@ def edge_tools(kind, scale):
         raise ValueError(kind)
 
 
-def cut_edges(body, kind, scale, radius, corner):
+def half_edge(kind, scale, corner):
     # The edge axis is local X. Keep the same central contact on all 12 edges.
     # Keep a smooth bridge between the last cut and the longest gathers.
     tools = list(edge_tools(kind, scale))
     if corner not in ("plain", "pockets"):
         tools = [tool.scale(.84).translate((.63, 0, 0)) for tool in tools]
-    half = cq.Compound.makeCompound(tools)
+    return cq.Compound.makeCompound(tools)
+
+
+def cut_edges(body, kind, scale, radius, corner):
+    half = half_edge(kind, scale, corner)
     pair = cq.Compound.makeCompound([half, half.rotate((0, 0, 0), (0, 0, 1), 180)])
     cuts = []
     for axis in range(3):
@@ -120,8 +124,7 @@ def corner_tools(kind, scale, radius):
         yield bowl(0, 1.76, depth+.12)
     elif kind == "shells":
         for angle in (-60, 0, 60):
-            yield turn(slot(.38, 0, 1.42, .64, 0, depth+.18)
-                       .translate((1.12, 0, 0)), angle).translate((-.68, 0, 0))
+            yield turn(slot(1.64, 0, 1.40, .64, 0, depth+.18), angle).translate((-.68, 0, 0))
         yield bowl(-1.13, .58, depth)
     elif kind == "stepped-caps":
         # Nested triangular rings leave a small undisturbed island.
@@ -130,21 +133,21 @@ def corner_tools(kind, scale, radius):
                    .polygon(3, inner*2).extrude(d+1).val())
     elif kind == "blossoms":
         for angle in range(0, 360, 60):
-            yield turn(bowl(1.45, .57, depth), angle)
+            yield turn(bowl(1.73, .55, depth), angle)
     else:
         for angle in range(0, 360, 120):
             if kind == "cushions":
-                tool = bowl(2.05, 1.55, depth-.08)
+                tool = bowl(2.05, 1.46, depth-.08)
             elif kind == "rosettes":
                 tool = (cq.Workplane("XY", origin=(1.27, 0, -depth-.32))
                         .ellipse(.87, .48).extrude(2).val())
             elif kind == "gemstones":
                 # Intersect with three tilted planes. Keep the apex between them.
                 tool = (cq.Workplane("XY", origin=(0, 0, -.20 / scale))
-                        .circle(1.84).extrude(2).val()
+                        .circle(sqrt(2*radius*.20/scale - (.20/scale)**2) + .025).extrude(2).val()
                         .rotate((0, 0, -radius), (0, 1, -radius), 34))
             elif kind == "pinches":
-                tool = (slot(1.38, 0, 1.94, .72, 0, depth)
+                tool = (slot(1.52, 0, 1.78, .72, 0, depth)
                         .rotate((0, 0, 0), (0, 1, 0), 16))
             elif kind == "knots":
                 tool = (cq.Workplane("XY", origin=(0, 0, -depth-.31))
@@ -163,7 +166,7 @@ def cut_corners(body, kind, scale, radius):
     # two edge directions by rotation about the corner diagonal.
     tools = list(corner_tools(kind, scale, radius))
     stamp = tools[0] if len(tools) == 1 else cq.Compound.makeCompound(tools)
-    if kind in ("stepped-caps", "shells"):
+    if kind == "stepped-caps":
         stamp = tools[0].fuse(*tools[1:]).clean()
     distance = (HALF-radius)*sqrt(3) + radius
     cuts = []

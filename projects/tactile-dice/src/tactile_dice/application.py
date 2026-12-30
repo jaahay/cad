@@ -120,6 +120,8 @@ def choose(
     always_show: tuple[str, ...] = (),
     focus: str | None = None,
     back_label: str = "go back",
+    default: str | None = None,
+    back_steps: int = 0,
 ) -> str | None:
     # Small menus retain their ordinary numbered presentation. Large catalogues
     # offer search and paging with stable original choice numbers.
@@ -135,10 +137,16 @@ def choose(
     redraw = True
 
     commands = f"B to {back_label}, Q to quit" if allow_back else "Q to quit"
+    if back_steps > 1:
+        commands = f"B2 to go back two steps (up to B{back_steps}), {commands}"
+    if default is not None:
+        commands = f"Enter to keep current, {commands}"
     shortcut_keys = {"new": "d", "surprise": "s", "history": "h", "reference": "r",
                      "clear": "c", "export": "e", "previous": "p", "next": "n"}
     shortcuts = {shortcut_keys[key]: key for key, _, _ in options
                  if key in shortcut_keys and not (paged and shortcut_keys[key] in {"n", "p"})}
+    width = max((len(label) + (4 if shortcut_keys.get(key) in shortcuts else 0)
+                 for key, label, _ in options), default=0)
     while True:
         pages = max(1, (len(matching) + page_size - 1) // page_size)
         visible = sorted((*matching[page * page_size:(page + 1) * page_size], *fixed))
@@ -155,7 +163,6 @@ def choose(
                 if shortcut and shortcut in shortcuts:
                     label = f"[{shortcut.upper()}] {label}"
                 formatted.append((index, label, description))
-            width = max((len(label) for _, label, _ in formatted), default=0)
             digits = len(str(len(options)))
             for index, label, description in formatted:
                 print(f"  {index:>{digits}}) {label:<{width}}  {description}".rstrip())
@@ -168,6 +175,12 @@ def choose(
             if paged else f"Choose 1-{len(options)} or a displayed shortcut ({commands}): "
         )
         raw = input(prompt).strip().lower()
+        if not raw and default is not None:
+            return default
+        if allow_back and back_steps and raw.startswith("b"):
+            count = raw.removeprefix("back").removeprefix("b").strip()
+            if count in {str(n) for n in range(1, back_steps + 1)}:
+                return f"{BACK}{count}"
         if raw in {"q", "quit"}:
             return None
         if allow_back and raw in {"b", "back"}:

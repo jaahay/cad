@@ -826,3 +826,27 @@ def test_gathers_remove_material_without_cutting_the_button_or_face():
     # The six's outermost pips and surrounding face field stay clear.
     for face in FACE_VALUES:
         assert gathered.isInside(face_point(face, 6.6, 4.7, 11.6))
+
+
+def test_barrel_has_all_21_recesses_in_preview_and_step(tmp_path):
+    import cadquery as cq
+    from tactile_dice import project
+    from tactile_dice.blueprints.d6.geometry import surface_profile
+    from tactile_dice.blueprints.d6.parameters import FACE_VALUES, PIP_OFFSET, PIPS
+
+    spec = project.DesignSpec(**project.resolve_design("d6", {"base": "barrel", "size": "16"}))
+    preview, groups = project.build_preview_spec(spec)
+    ink = next(shape for name, shape, _ in groups if name == "Markings")
+    path = str(tmp_path / "barrel.step")
+    cq.exporters.export(project.build_design_spec(spec)["die"], path)
+    imported = cq.importers.importStep(path).val()
+    surface = surface_profile("barrel", 1)
+    for face, value in FACE_VALUES.items():
+        for x, y in PIPS[value]:
+            plane = surface.plane(face, x * PIP_OFFSET, y * PIP_OFFSET)
+            center = plane.origin.multiply(16 / 24)
+            floor = center - plane.zDir.multiply(.65)
+            assert ink.distance(cq.Vertex.makeVertex(*floor.toTuple())) < 1e-5, (face, x, y)
+            for solid in (preview, imported):
+                assert not solid.isInside(center - plane.zDir.multiply(.55)), (face, x, y)
+                assert solid.isInside(center - plane.zDir.multiply(.75)), (face, x, y)

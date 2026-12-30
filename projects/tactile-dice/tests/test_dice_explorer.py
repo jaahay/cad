@@ -27,7 +27,7 @@ def session(monkeypatch, path, actions, show, initial=None, *, check_preview=Non
 
     def choose(title, options, **kwargs):
         choice = next(steps)
-        if choice is not None and choice != "back":
+        if choice is not None and not choice.startswith("back"):
             assert choice in [row[0] for row in options]
         return choice
 
@@ -364,3 +364,26 @@ def test_failed_save_keeps_previous_builder_steps(monkeypatch, tmp_path):
     actions = ["1", "finish", "new", "2", "0", "finish", "back", "finish", None]
     session(monkeypatch, path, actions, Mock())
     assert [spec.size for spec in History(project, path).designs] == ["20", "16"]
+
+
+def test_builder_keep_and_jump(monkeypatch, tmp_path):
+    from tactile_dice.application import BACK, choose
+
+    replies = iter(["", "B4", "B2"])
+    monkeypatch.setattr("builtins.input", lambda _: next(replies))
+    options = (("0", "Small", ""), ("1", "Large", ""))
+    assert choose("Size", options, allow_back=True, default="1") == "1"
+    assert choose("Edges", options, allow_back=True, back_steps=2) == BACK + "2"
+    path = tmp_path / "history.json"
+    session(monkeypatch, path, ["1", "1", "0", "back2", "finish", None], Mock())
+    saved, = History(project, path).designs
+    assert saved.as_dict() == project.resolve_design("d6", {"base": "balanced", "size": "20"})
+
+
+def test_history_dimensions_line_up():
+    from tactile_dice.explorer import aligned_summaries
+
+    designs = [DesignSpec(**project.resolve_design("d6", {"base": base, "edge": edge}))
+               for base, edge in (("balanced", "ribs"), ("mochi", "plain"))]
+    a, b = aligned_summaries(project, designs)
+    assert [i for i, c in enumerate(a) if c == "·"] == [i for i, c in enumerate(b) if c == "·"]
