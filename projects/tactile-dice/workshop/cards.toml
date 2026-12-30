@@ -1,0 +1,114 @@
+[[card]]
+name = "Grandma's Quilt"
+collection = "The Sewing Basket"
+status = "concept"
+characteristics = { base = "pillow", edge = "stitching", corner = "buttons", face = "cushioned", texture = "quilted", numbers = "hearts", intensity = "standard" }
+intent = "Pull patchwork toward each button with tension folds. Let rounded seams separate puffy panels and keep the hearts clear."
+obstacle = "Pillow currently excludes cushioned panels. Explore local shaping on the crown."
+
+[[card]]
+name = "The Little Tailor"
+collection = "The Sewing Basket"
+status = "concept"
+characteristics = { edge = "stitching", corner = "pinches" }
+intent = "Follow a running stitch up to three folds gathered at each corner."
+
+[[card]]
+name = "Winter Sweater"
+collection = "The Sewing Basket"
+status = "concept"
+characteristics = { base = "pillow", edge = "braid", corner = "cushions", texture = "knit", numbers = "snowflakes" }
+intent = "Let columns of V stitches disappear beneath a braided cuff."
+
+[[card]]
+name = "Teddy's Favourite"
+collection = "The Sewing Basket"
+status = "concept"
+characteristics = { base = "mochi", edge = "piping", numbers = "paws" }
+intent = "Stroke short directional tufts against a smooth seam and find each padded paw."
+
+[[card]]
+name = "The Velvet Cushion"
+collection = "The Sewing Basket"
+status = "concept"
+characteristics = { base = "pillow", edge = "piping", corner = "pinches" }
+intent = "Use an uninterrupted convex panel to show how much softness comes from silhouette alone."
+
+[[card]]
+name = "Sunday Best"
+collection = "The Sewing Basket"
+status = "concept"
+characteristics = { texture = "herringbone", corner = "buttons" }
+intent = "Turn a neat line of chevrons toward a polished coat button."
+
+[[card]]
+name = "The Upholsterer"
+collection = "The Sewing Basket"
+status = "concept"
+characteristics = { base = "pillow", edge = "saddle", corner = "buttons", texture = "pebbled-leather", numbers = "pips" }
+intent = "Compare a broad thumb rest with the fine grain of a tufted leather chair."
+
+[[card]]
+name = "Woodland"
+collection = "Woodland"
+status = "buildable"
+characteristics = { base = "pillow", size = "16", texture = "wood-grain", coverage = "full", strength = "distinct", numbers = "leaves", intensity = "standard" }
+intent = "Feel the smooth margin around each leaf in a field of winding grain."
+evidence = "PR 55 development sample built as one solid with a connected print rail. Grain restarts on each face."
+
+[[card]]
+name = "Enchanted Forest"
+collection = "Woodland"
+status = "concept"
+characteristics = { base = "mochi", edge = "bamboo", corner = "rosettes", texture = "leaf-veins", numbers = "leaves" }
+intent = "Branch fine veins beneath bold leaves. Stop secondary branches first when space runs out."
+
+[[card]]
+name = "Japanese Garden"
+collection = "Woodland"
+status = "concept"
+characteristics = { base = "balanced", edge = "bamboo", corner = "shells", texture = "sandstone", numbers = "mahjong-characters" }
+intent = "Contrast smooth bamboo joints with quiet horizontal strata."
+
+[[card]]
+name = "Little Dragon"
+collection = "Natural Curiosities"
+status = "concept"
+characteristics = { base = "balanced", edge = "scales", corner = "gemstones", texture = "scales", numbers = "claws" }
+intent = "Stroke a row of protective plates in both directions. Keep the claws distinct from plate tips."
+
+[[card]]
+name = "Honeybee"
+collection = "Natural Curiosities"
+status = "concept"
+characteristics = { base = "mochi", edge = "pearls", corner = "rosettes", texture = "honeycomb", numbers = "flowers" }
+intent = "Frame a comb with beads of honey. Check that a corner flower cannot be counted as a mark."
+
+[[card]]
+name = "Treasure Island"
+collection = "Little Treasures"
+status = "concept"
+characteristics = { base = "faceted", edge = "rope", corner = "gemstones", texture = "wood-grain", numbers = "stars" }
+intent = "Bind a carved chest with twisted cord. Leave clean valleys for optional wipe-filled paint."
+
+[[card]]
+name = "Mountain Explorer"
+collection = "Miniature Worlds"
+status = "concept"
+characteristics = { base = "balanced", edge = "reeding", corner = "gemstones", texture = "topographic", numbers = "pips" }
+intent = "Trace contours circulating around the pips like little mountain lakes."
+
+[[card]]
+name = "Moonlit Sea"
+collection = "Miniature Worlds"
+status = "concept"
+characteristics = { base = "pebble", edge = "plain", corner = "dimples", texture = "waves", numbers = "moons" }
+intent = "Find a still crescent among overlapping crests. Check dimples for false counts."
+
+[[card]]
+name = "The Button Cushion"
+collection = "The Sewing Basket"
+status = "buildable"
+characteristics = { base = "pillow", size = "16", edge = "plain", corner = "buttons", texture = "plain", numbers = "pips", intensity = "standard" }
+intent = "Find the smooth button at the tip, then follow each of the three gathers with a fingertip. Compare with a natural Pillow corner."
+evidence = "Finished 16 mm CAD solid and connected breakaway rail. Physical feel and cleanup await a sample."

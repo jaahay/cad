@@ -406,6 +406,8 @@ physical rest checks, with gentle Mochi as another useful comparison.
 
 ## [The Little Dice Workshop](workshop/README.md)
 
+In `uv run cad`, choose **Tactile Dice → Print The Little Dice Workshop (PDF)** for the inspiration book or pick-and-choose sheets. In Design options use **Print this design** for the current die. Choose Print in the PDF viewer.
+
 Browse creative studies, design cards and the geometry review. Concept cards may include ideas still awaiting development.
 
 ### The Button Cushion
