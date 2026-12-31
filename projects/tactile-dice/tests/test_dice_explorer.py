@@ -74,7 +74,7 @@ def test_choose_saved_design_and_no_duplicate_designs(monkeypatch, tmp_path):
 def test_failed_preview_retains_current_and_history(monkeypatch, tmp_path):
     path = tmp_path / "history.json"
     show = Mock(side_effect=[None, RuntimeError("offline"), None])
-    _, handoff = session(monkeypatch, path, ["finish", "numbers", "1", "export", None], show)
+    _, handoff = session(monkeypatch, path, ["finish", "numbers", "1", "back", "export", None], show)
     assert len(History(project, path).designs) == 1
     assert handoff.call_args.args[2] == "pips"
 
@@ -362,7 +362,7 @@ def test_close_tilt_results_identify_the_contact():
     assert "2–4" not in notes[0]
 
 
-def test_failed_save_keeps_previous_builder_steps(monkeypatch, tmp_path):
+def test_failed_save_keeps_finished_draft_across_restart(monkeypatch, tmp_path):
     path = tmp_path / "history.json"
     visit = History.visit
 
@@ -524,3 +524,20 @@ def test_pebble_menu_shows_descriptions_without_repeated_changes(monkeypatch, tm
             status=lambda: {"model_seq": show.call_count})
     output = capsys.readouterr().out
     assert "Rope" in output and "Pebble" in output and "Also changes" not in output
+
+
+def test_direct_retry_keeps_accepted_border(monkeypatch, tmp_path):
+    from tactile_dice.blueprints.d6.body import resolve_body_spec
+    from tactile_dice.blueprints.d6.texture import TextureFitError
+
+    def crowded(spec):
+        body = resolve_body_spec(spec.body)
+        if body.texture == "woven" and body.coverage == "full":
+            raise TextureFitError("Crowded face")
+
+    show = Mock(side_effect=[None, RuntimeError("offline"), None])
+    path = tmp_path / "history.json"
+    actions = ["finish", "texture", "3", "border", "retry", None]
+    session(monkeypatch, path, actions, show, check_preview=crowded)
+    result = resolve_body_spec(History(project, path).designs[-1].body)
+    assert (result.texture, result.coverage) == ("woven", "border")

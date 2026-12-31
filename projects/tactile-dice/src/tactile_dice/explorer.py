@@ -404,27 +404,25 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
 
     plain = DesignSpec(**module.resolve_design("d6", {"base": "balanced"}))
 
-    def preview_once(candidate, reference, *, reset, active=None):
-        try:
-            display(candidate, reference, reset=reset, active=active)
-        except TextureFitError as error:
-            print(error)
-            print("Putting the texture around the edges leaves room to feel the numbers.")
-            body = replace(resolve_body_spec(candidate.body), coverage="border")
-            border = replace(candidate, body=body.slug)
-            compare(candidate, border)
-            answer = choose("Texture placement", (("border", "Around the edges", "Keep the markings"),),
-                            allow_back=True)
-            if answer in (None, back):
-                return answer
-            candidate = border
-            display(candidate, reference, reset=reset, active=active)
-        return candidate
-
     def preview_choice(candidate, reference, *, reset, active=None, recover=False):
         while True:
             try:
-                return preview_once(candidate, reference, reset=reset, active=active)
+                display(candidate, reference, reset=reset, active=active)
+                return candidate
+            except TextureFitError as error:
+                print(error)
+                body = resolve_body_spec(candidate.body)
+                if recover and body.texture != "plain" and body.coverage == "full":
+                    print("Putting the texture around the edges leaves room to feel the numbers.")
+                    border = replace(candidate, body=replace(body, coverage="border").slug)
+                    compare(candidate, border)
+                    answer = choose("Texture placement",
+                                    (("border", "Around the edges", "Keep the markings"),),
+                                    allow_back=True)
+                    if answer in (None, back):
+                        return answer
+                    candidate = border
+                    continue
             except ViewerError as error:
                 print(error)
             except Exception as error:
@@ -701,7 +699,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             if not building:
                 if (candidate, reference) == (current, pinned):
                     continue
-                candidate = preview_choice(candidate, reference, active=action,
+                candidate = preview_choice(candidate, reference, active=action, recover=True,
                                            reset=candidate.size != current.size or reference != pinned)
                 if candidate is None:
                     return
