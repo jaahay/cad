@@ -687,7 +687,7 @@ def run_batch_interactive(module) -> str:
                         print(f"  Surprise:     {variations().TRAIT_LABELS[varied_trait]}")
                     else:
                         print(f"  Change:       {variations().TRAIT_LABELS[varied_trait]}")
-                    print(f"  Pieces:   {len(specs)}")
+                    print(f"  Pieces:       {len(specs)}")
 
                     action = confirm_design(
                         f"{baseline.shape_label} · {size} mm",

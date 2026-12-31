@@ -113,3 +113,70 @@ def test_crowded_mahjong_character_reports_specific_fit_failure():
                     4.30, .975, 2/3)
     with pytest.raises(TextureFitError, match="4 face"):
         full_face_tools(body, 2/3, "-X", tools)
+
+
+def test_pattern_catalogue_is_complete_and_bounds_every_repeat():
+    import tomllib
+    from tactile_dice import printing
+    from tactile_dice.blueprints.d6 import patterns
+
+    with (printing.ROOT / "treatments.toml").open("rb") as source:
+        intended = tomllib.load(source)["textures"]
+    assert [label for label, _ in patterns.OPTIONS.values()] == list(intended)
+    assert set(patterns.OPTIONS) == set(patterns.CELLS) | set(patterns.LINES) | {"topographic"}
+    for name, (_, radius) in patterns.CELLS.items():
+        r = radius * .86
+        for phase in range(4 if name in {"brushed", "burlap", "cells"} else 1):
+            tools = list(patterns.repeats(name, [(0, 0, phase, 0, r)], .30))
+            assert tools
+            for tool in tools:
+                assert tool.isValid(), name
+                points, _ = tool.tessellate(.01, .1)
+                assert max(p.x*p.x + p.y*p.y for p in points) <= r*r + 1e-6, name
+            for a, b in zip(tools, tools[1:]):
+                assert a.distance(b) >= .399, name
+
+
+def test_compact_border_remains_inside_the_nested_terrace():
+    from tactile_dice.blueprints.d6 import patterns
+
+    scale = 16/24
+    for name in patterns.OPTIONS:
+        row = list(patterns.border(name, scale, .30))
+        for tool in row:
+            box = tool.BoundingBox()
+            assert max(abs(box.ymin), abs(box.ymax)) * scale < .46, name
+            assert max(abs(box.xmin), abs(box.xmax)) <= 6.55, name
+            assert -box.zmin * scale == pytest.approx(.30, abs=1e-6)
+        assert all(a.distance(b) * scale >= .399 for a, b in zip(row, row[1:])), name
+
+
+def test_topographic_wraps_a_single_mark():
+    depth = .975
+    tool = pip_cutter(face_plane("+Z", 0, 0, 12), depth,
+                      radius=pip_radius(depth, 3.68))
+    detail = full_face_tools(BodySpec(texture="topographic"), 2/3, "+Z", [tool])
+    assert not detail.isInside((0, 0, 11.9))
+    for radius in (2.30, 3.45):
+        for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+            assert detail.isInside((dx*radius*1.5, dy*radius*1.5, 11.9))
+
+
+@pytest.mark.parametrize("mm,value", [(16, 5), (20, 5), (20, 6)])
+def test_crowded_topographic_contours_follow_the_marks(mm, value):
+    from tactile_dice.blueprints.d6.size_trial import PROFILES
+
+    profile = PROFILES[str(mm)]
+    scale = profile.scale
+    depth = profile.standard_depth / scale
+    centers = [(4.3*x, 4.3*y) for x, y in PIPS[value]]
+    tools = [pip_cutter(face_plane("+Z", x, y, 11.55), depth,
+                        radius=pip_radius(depth, 3.68)) for x, y in centers]
+    detail = full_face_tools(BodySpec(face="nested", texture="topographic"),
+                             scale, "+Z", tools)
+    # Each arc must follow a pip or the group, even on a crowded face.
+    arcs = [edge.arcCenter() for edge in detail.Edges() if edge.geomType() == "CIRCLE"]
+    assert arcs
+    for point in arcs:
+        assert any(abs(point.x-x) < 1e-6 and abs(point.y-y) < 1e-6
+                   for x, y in [*centers, (0, 0)])

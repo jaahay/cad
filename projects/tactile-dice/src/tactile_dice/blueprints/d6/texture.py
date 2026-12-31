@@ -4,6 +4,7 @@ from math import asin, ceil, cos, degrees, exp, sin, sqrt
 import cadquery as cq
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 
+from . import patterns
 from .geometry import face_plane, face_point, surface_profile
 from .parameters import HALF, NESTED_INNER_DEPTH, FACE_VALUES
 
@@ -14,8 +15,8 @@ MARGIN = 0.42
 def _line_runs(kind, extent, clear, shift=0):
     """Clip flowing grooves into printable runs. Leave a gap at each marking."""
     pitch, width = {"satin": (1.05, .48), "fluted": (1.7, .88),
-                    "ripples": (1.55, .52), "wood-grain": (1.45, .49)}[kind]
-    bend = {"ripples": .33, "wood-grain": .34}.get(kind, 0)
+                    "ripples": (1.55, .52), "wood-grain": (1.45, .49), **patterns.LINES}[kind]
+    bend = {"ripples": .33, "wood-grain": .34, "sandstone": .23}.get(kind, 0)
     n = int((extent - width / 2 - bend) / pitch)
     span = extent - width / 2
     steps = ceil(2 * span / .24)
@@ -26,6 +27,8 @@ def _line_runs(kind, extent, clear, shift=0):
             y = (row + shift) * pitch
             if kind == "ripples":
                 y += bend * sin(1.25 * x)
+            elif kind == "sandstone":
+                y += .18*sin(.54*x + .28*row) + .05*cos(1.23*x - .6*row)
             elif kind == "wood-grain":
                 # Bend adjacent grain lines around an off-center whorl.
                 y += .17 * sin(.82 * x + row * .65) + .12 * cos(.48 * x - row * .46)
@@ -61,6 +64,7 @@ def _grooves(kind, extent, depth, clear):
 # Pitch and enclosing radius in mm. The radius includes the entire relief,
 # including the surrounding channel of a raised cell.
 CELLS = {
+    **patterns.CELLS,
     "woven": (2.58, 1.04), "grain": (1.52, .53), "hammered": (1.94, .72),
     "linen": (2.12, .84), "pebbled-leather": (2.68, 1.08),
     "honeycomb": (2.12, .82), "knurled": (2.48, 1.02), "stippled": (1.30, .32),
@@ -70,7 +74,7 @@ CELLS = {
 def _layout(kind, extent, clear):
     """Try translated lattices on crowded faces before compacting the cell."""
     pitch, radius = CELLS[kind]
-    stagger = kind in ("honeycomb", "pebbled-leather", "hammered", "knurled")
+    stagger = kind in patterns.STAGGER or kind in ("honeycomb", "pebbled-leather", "hammered", "knurled")
     best = []
     # Finally try the clear land at the axes, between four corner pips.
     for factor, at_rim in ((1., False), (.86, False), (.86, True)):
@@ -84,6 +88,8 @@ def _layout(kind, extent, clear):
                 for i in range(-n, n + 1):
                     x = dx * (i + sx)
                     y = step * (j + sy + (.5 if stagger and i % 2 else 0))
+                    if kind in ("scales", "waves", "clouds"):
+                        x, y = y, x
                     if max(abs(x), abs(y)) + r <= extent and clear(x, y, r):
                         cells.append((x, y, i, j, r))
             if len(cells) > len(best):
@@ -257,7 +263,20 @@ def full_face_tools(spec, scale, face, markings, *, core=None):
     # Project through the shoulder, then trim against the concentric inner
     # solid. A 3 mm stroke in the construction frame spans the deepest rolloff.
     stroke = 3 * scale if surface else depth
-    tools = list(pattern(spec.texture, extent, stroke, clear))
+    if spec.texture == "topographic":
+        centers = [plane.toLocalCoords(tool.Center()) for tool in markings]
+        origins = [(p.x*scale, p.y*scale) for p in centers] or [(0., 0.)]
+        # Try closer rings first. If the space between neighbouring marks
+        # is too narrow, trace the group while still clearing every cutter.
+        for pitch, anchors in ((1.15, origins), (.95, origins), (1.15, [(0., 0.)])):
+            tools = list(patterns.contours(extent, stroke, clear, anchors, pitch))
+            if tools:
+                break
+    elif spec.texture in patterns.CELLS:
+        cells = _layout(spec.texture, extent, clear)
+        tools = list(patterns.repeats(spec.texture, cells, stroke))
+    else:
+        tools = list(pattern(spec.texture, extent, stroke, clear))
     if not tools:
         name = spec.texture.replace("-", " ")
         raise TextureFitError(

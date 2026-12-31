@@ -105,3 +105,12 @@ def test_paper_samples_use_the_illustrated_palette():
         groups = drawing(trait, key)
         assert [(label, color) for label, _, color in groups] == [
             ("Body", PALETTE["Body"][0]), (name, PALETTE[name][0])]
+
+
+def test_texture_sheet_shows_the_whole_face():
+    from tactile_dice.portrait import render
+
+    groups = drawing("texture", "quilted")
+    assert [label for label, _, _ in groups] == ["Body", "Texture"]
+    image = render(groups, pixels=96, direction=(0, 0, 1))
+    assert any(r - b > 50 for r, g, b in image.crop((30, 30, 66, 66)).getdata())

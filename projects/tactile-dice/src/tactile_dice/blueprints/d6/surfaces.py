@@ -5,6 +5,7 @@ import cadquery as cq
 from .geometry import FACES, face_plane
 from .parameters import HALF
 from .texture import DEPTH, cup_on_surface
+from . import patterns
 
 
 def cut_faces(body, cutter):
@@ -178,7 +179,8 @@ def apply_texture(body, texture, inset, scale=1.0, strength="distinct", *, surfa
                       else max(DEPTH[strength], original + .06))
             row = [tool.translate((0, 0, (original-target)/scale)) for tool in row]
     else:
-        row = _border_cells(texture, scale, strength)
+        row = (list(patterns.border(texture, scale, DEPTH[strength]))
+               if texture in patterns.OPTIONS else _border_cells(texture, scale, strength))
     if surface:
         return _curved_border(body, surface, texture, row, DEPTH[strength] / scale)
     strip = cq.Compound.makeCompound(row).translate((0, center, -inset))

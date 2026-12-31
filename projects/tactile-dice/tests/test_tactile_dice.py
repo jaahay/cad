@@ -209,7 +209,10 @@ def test_faceted_edge_crest_is_unstable_in_both_tipping_directions() -> None:
 
 def test_public_body_grammar_is_bounded_and_meaningful() -> None:
     specs = public_custom_body_specs()
-    assert len(specs) == 8706
+    # Only the 613 combinations with room for texture expand.
+    from tactile_dice.blueprints.d6.body import TEXTURE_OPTIONS
+    assert sum(spec.texture == "plain" for spec in specs) == 1350
+    assert len(specs) == 1350 + 613 * (len(TEXTURE_OPTIONS) - 1)
     assert {spec.base for spec in specs} == {slug for slug, _, _ in base_options()}
     assert tuple(slug for slug, _, _ in edge_options("pebble")) == ("plain",)
     assert all(spec.edge == "plain" for spec in specs if spec.base == "pebble")

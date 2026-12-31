@@ -257,7 +257,12 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             display(spec, reference, reset=False, active=key)
         if key in variations.BODY_TRAITS:
             edits = [(spec, ""), *compatible_edits(module, spec, key)]
-            edits.sort(key=lambda item: bool(item[1]))
+            if key == "texture":
+                # Keep the same numbers across pages even when revisiting a texture.
+                order = {name: i for i, name in enumerate(module.TEXTURE_OPTIONS)}
+                edits.sort(key=lambda item: order[resolve_body_spec(item[0].body).texture])
+            else:
+                edits.sort(key=lambda item: bool(item[1]))
         elif key == "numbers":
             edits = [(replace(spec, number_style=style), "") for style in module.MARK_OPTIONS]
         else:
@@ -276,7 +281,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             rows.append((str(i), label, description))
         if prefix:
             rows.append(("finish", "Finish now", "Keep remaining settings"))
-        elif any(not changes for _, changes in edits[1:]) or key not in variations.BODY_TRAITS:
+        elif any(not changes and item != spec for item, changes in edits):
             rows.append(("surprise", "Surprise me", "Change only this setting"))
         while True:
             title = prefix + variations.TRAIT_LABELS[key]
@@ -285,6 +290,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             selected = choose(title, tuple(rows),
                               allow_back=True, always_show=("surprise", "finish"),
                               back_label=back_label, steps=step_menu(spec, key) if prefix else (),
+                              focus=default if key == "texture" else None,
                               default=default if prefix else None,
                               on_view=lambda: change_view(spec, reference, key))
             if selected in (None, back, "finish"):

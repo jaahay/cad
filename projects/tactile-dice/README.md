@@ -70,9 +70,19 @@ Pick one of six starting designs or choose **Build your own** to select each det
 - **Edges** — Smooth edges, Channels, Wide Channels, Scallops, Ribs, Soft Ridges, or one of the eleven patterned edges below.
 - **Corners** — Smooth corners, Pockets, Buttons or one of the nine sculpted tips below.
 - **Faces** — Smooth faces, Nested Steps, Recessed Frame, Cushioned Panel, Contour Frame or Beveled Panel. On Classic and Beveled, use `--face frame`, `cushioned`, `contour` or `beveled` with plain, scalloped or ribbed edges. The panel centers remain flat for the marks. The cushioned profile rounds the transition, while the bevel uses an angular slope.
-- **Texture** — leave the surface smooth or choose Satin, Ripples, Woven, Grain, Fluted, Hammered, Linen, Wood grain, Pebbled leather, Honeycomb, Knurled or Stippled.
+- **Texture** — leave the surface smooth or choose one of 39 patterns. Enter its number from any page, or search with a slash and a word such as `/knit`. The same numbers work when you come back to change the texture.
 - **Texture placement** — Whole face fills the usable flat area and leaves space around the number markings. Around the edges adds four narrow decorative bands. Previously saved bands keep their original appearance.
 - **Texture depth** — Light, Medium or Deep. This changes surface depth independently of number depth.
+
+| Look for | Patterns |
+|---|---|
+| Original textures | Satin, Ripples, Woven, Grain, Fluted, Hammered, Linen, Wood grain, Pebbled leather, Honeycomb, Knurled, Stippled |
+| Cloth | Herringbone, Knit, Twill, Burlap, Basket weave, Quilted, Corduroy |
+| Nature | Bark, Leaf veins, Scales, Sandstone, Cracked earth, Seeds |
+| Craft | Chiseled, Brushed, Crosshatched, Mosaic, Tooled leather, Parquet, Cells, Tiles |
+| Sky and sea | Topographic, Waves, Constellations, Clouds, Raindrops, Sunbursts |
+
+Try **Topographic** with Dots to trace rings around the numbers. **Knit** leaves whole V stitches wherever they fit. **Quilted** outlines little diamonds, while **Scales** uses rows of curved grooves. These are recessed patterns. The narrow **Around the edges** version uses smaller, simpler shapes. Use **Print The Little Dice Workshop → Pick and choose → Texture** for a face-on comparison.
 
 New designs start untextured. In Design in 3D, pick size and shape first, then numbers and number depth. Choose a texture to reveal texture placement and depth. Textures start at Whole face and Medium. Both coverage options work on all seven bases with smooth edges. Where available, scallops and ribs also work. Channels and other face frames need the same space. Nested Steps remain available on Classic and Beveled. On Nested Steps the full pattern stays inside the inner panel.
 
@@ -132,7 +142,7 @@ Choose a starting design or build your own die, then pick one setting to change.
 - **Edges** — compare compatible grooves, scoops and ridges.
 - **Corners** — compare all compatible corner treatments.
 - **Faces** — compare compatible panels and frames.
-- **Texture** — compare twelve textures with the smooth control on a compatible body.
+- **Texture** — compare 39 textures with the smooth control on a compatible body.
 - **Texture placement** and **Texture depth** — compare positions or depths on an already textured baseline.
 - **Numbers** — compare all number styles (a large batch; use individual handoffs for a smaller trial).
 - **Size** — compare all three sizes with the same treatments and markings.
