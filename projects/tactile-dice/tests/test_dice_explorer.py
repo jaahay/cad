@@ -234,7 +234,7 @@ def test_guided_linked_edit_requires_confirmation(monkeypatch, tmp_path, capsys)
     # Mochi is too round for pockets. Declining must leave the draft alone.
     show = Mock()
     session(monkeypatch, path, ["0", "1", "0", "10", "back", "10", "apply", "finish", None], show)
-    assert show.call_count == 3
+    assert show.call_count == 5  # Preview, decline, restore, then preview again after the initial edits.
     output = capsys.readouterr().out
     assert "We can switch to Classic" in output
     assert "pockets would be hard to feel" in output
@@ -372,10 +372,13 @@ def test_failed_save_keeps_previous_builder_steps(monkeypatch, tmp_path):
         visit(history, design)
 
     monkeypatch.setattr(History, "visit", save)
-    # The saved builder ended after Size. The failed one ended after Base.
-    actions = ["1", "finish", "new", "2", "0", "finish", "back", "0", "finish", None]
-    session(monkeypatch, path, actions, Mock())
-    assert [spec.size for spec in History(project, path).designs] == ["20", "16"]
+    actions = ["1", "finish", "new", "2", "0", "finish", "continue", "export", None]
+    _, handoff = session(monkeypatch, path, actions, Mock())
+    assert handoff.call_args.kwargs["size"] == "24"
+    assert [spec.size for spec in History(project, path).designs] == ["20"]
+    monkeypatch.setattr(History, "visit", visit)
+    session(monkeypatch, path, ["resume", "finish", None], Mock())
+    assert [spec.size for spec in History(project, path).designs] == ["20", "24"]
 
 
 def test_builder_keep_and_jump(monkeypatch, tmp_path):
@@ -466,3 +469,58 @@ def test_texture_numbers_stay_fixed_when_revisiting_another_page(monkeypatch, tm
         "Sunbursts", "Knit"]
     out = capsys.readouterr().out
     assert "Page 2/2" in out and "Selected Sunbursts" in out and "Selected Knit" in out
+
+
+def test_failed_build_retries_same_selection_and_resumes_step(monkeypatch, tmp_path, capsys):
+    path = tmp_path / "history.json"
+    attempts = []
+
+    def fail(spec):
+        if spec.size == "20":
+            attempts.append(spec)
+            raise ValueError("null shape")
+
+    session(monkeypatch, path, ["1", "retry", "back", "2", None], Mock(), check_preview=fail)
+    assert len(attempts) == 2 and attempts[0] == attempts[1]
+    output = capsys.readouterr().out
+    assert "Could not build" in output and "3939" not in output
+    assert not path.exists()
+    session(monkeypatch, path, ["resume", "1", "finish", None], Mock())
+    saved, = History(project, path).designs
+    assert saved.size == "24" and describe(project, saved)["base"] == "Mochi"
+    assert not path.with_suffix(".draft.json").exists()
+
+
+def test_viewer_retry_reuses_model(monkeypatch, tmp_path, capsys):
+    path = tmp_path / "history.json"
+    show = Mock(side_effect=[None, RuntimeError("offline"), None])
+    build, _ = session(monkeypatch, path, ["1", "retry", "finish", None], show)
+    assert build.call_count == 2
+    assert History(project, path).designs[0].size == "20"
+    output = capsys.readouterr().out
+    assert "viewer" in output and "Could not build" not in output
+
+
+def test_manage_history_keeps_draft_and_open_die(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    session(monkeypatch, path, ["finish", "size", "1", "new", "2", None], Mock())
+    assert len(History(project, path).designs) == 2
+    session(monkeypatch, path, ["remove", "1", "back", "remove", "0", "confirm", "0",
+                                "history", "erase", "confirm", "back", "export", None], Mock())
+    assert not History(project, path).designs
+    _, handoff = session(monkeypatch, path, ["resume", "finish", "export", None], Mock())
+    assert handoff.call_args.kwargs["size"] == "24"
+
+
+def test_pebble_menu_shows_descriptions_without_repeated_changes(monkeypatch, tmp_path, capsys):
+    from tactile_dice.application import choose, BACK
+
+    replies = iter(["", "6", "q"])
+    monkeypatch.setattr("builtins.input", lambda _: next(replies))
+    cube = cq.Workplane("XY").box(16, 16, 16).val()
+    monkeypatch.setattr(project, "build_preview_spec", lambda spec: (cube, [("Body", cube, "#E8E1D3")]))
+    show = Mock()
+    explore(project, choose, Mock(), back=BACK, show=show, history_path=tmp_path / "history.json",
+            status=lambda: {"model_seq": show.call_count})
+    output = capsys.readouterr().out
+    assert "Rope" in output and "Pebble" in output and "Also changes" not in output

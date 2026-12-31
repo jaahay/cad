@@ -180,3 +180,21 @@ def test_crowded_topographic_contours_follow_the_marks(mm, value):
     for point in arcs:
         assert any(abs(point.x-x) < 1e-6 and abs(point.y-y) < 1e-6
                    for x, y in [*centers, (0, 0)])
+
+
+@pytest.mark.parametrize("base", ["pebble", "pillow"])
+def test_light_texture_core_follows_all_six_compact_crowns(base):
+    from tactile_dice.blueprints.d6.geometry import FACES, surface_profile
+    from tactile_dice.blueprints.d6.texture import DEPTH
+
+    scale = project.PROFILES["16"].scale
+    profile = surface_profile(base, scale)
+    depth = DEPTH["subtle"] / scale
+    core = profile.solid(depth)
+    assert core.isValid() and len(core.Solids()) == 1
+    for face in FACES:
+        # Check the apex, crown and rounded shoulder along their own normals.
+        for offset in (0, 4, 10):
+            plane = profile.plane(face, offset, 0)
+            assert core.isInside((plane.origin - plane.zDir.multiply(depth + .001)).toTuple())
+            assert not core.isInside((plane.origin - plane.zDir.multiply(depth - .001)).toTuple())

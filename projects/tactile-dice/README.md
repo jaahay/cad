@@ -44,9 +44,17 @@ Run **Tasks → Run Task → CAD: Open Designer**, select Tactile Dice and Desig
   decline and try another option. **Finish now** saves the design as shown.
   From Design your die, **B** revisits the last completed step until you change
   designs or edit a setting directly.
+  The viewer shows a proposed combination before you confirm a linked change.
+  A failed build leaves the last working die in place. Try the same choice again
+  or press **B** to choose something else at that step.
+  The builder saves one unfinished die and its step in `~/.tactile-dice/history.draft.json`.
+  Use **Resume unfinished design** at startup or in History after quitting mid-build.
   Completed designs stay in history. Intermediate previews do not.
   Later sessions offer **New design** and the saved designs, with **Last viewed** marked.
   **History** stores distinct designs in discovery order in `~/.tactile-dice/history.json`.
+  **Remove a design** and **Clear history** ask before deleting saved entries.
+  Your unfinished die, open preview and exported files stay intact. Design numbers
+  follow the remaining entries in order.
   Previous and Next revisit discoveries. A previous favorite is imported once.
   Close an existing design session before opening another, so discoveries cannot
   overwrite each other.
