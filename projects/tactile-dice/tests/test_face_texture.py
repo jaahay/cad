@@ -123,7 +123,7 @@ def test_pattern_catalogue_is_complete_and_bounds_every_repeat():
     with (printing.ROOT / "treatments.toml").open("rb") as source:
         intended = tomllib.load(source)["textures"]
     assert [label for label, _ in patterns.OPTIONS.values()] == list(intended)
-    assert set(patterns.OPTIONS) == set(patterns.CELLS) | set(patterns.LINES)
+    assert set(patterns.OPTIONS) == set(patterns.CELLS) | set(patterns.LINES) | {"topographic"}
     for name, (_, radius) in patterns.CELLS.items():
         r = radius * .86
         for phase in range(4 if name in {"brushed", "burlap", "cells"} else 1):
@@ -160,3 +160,23 @@ def test_topographic_wraps_a_single_mark():
     for radius in (2.30, 3.45):
         for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
             assert detail.isInside((dx*radius*1.5, dy*radius*1.5, 11.9))
+
+
+@pytest.mark.parametrize("mm,value", [(16, 5), (20, 5), (20, 6)])
+def test_crowded_topographic_contours_follow_the_marks(mm, value):
+    from tactile_dice.blueprints.d6.size_trial import PROFILES
+
+    profile = PROFILES[str(mm)]
+    scale = profile.scale
+    depth = profile.standard_depth / scale
+    centers = [(4.3*x, 4.3*y) for x, y in PIPS[value]]
+    tools = [pip_cutter(face_plane("+Z", x, y, 11.55), depth,
+                        radius=pip_radius(depth, 3.68)) for x, y in centers]
+    detail = full_face_tools(BodySpec(face="nested", texture="topographic"),
+                             scale, "+Z", tools)
+    # Each arc must follow a pip or the group, even on a crowded face.
+    arcs = [edge.arcCenter() for edge in detail.Edges() if edge.geomType() == "CIRCLE"]
+    assert arcs
+    for point in arcs:
+        assert any(abs(point.x-x) < 1e-6 and abs(point.y-y) < 1e-6
+                   for x, y in [*centers, (0, 0)])

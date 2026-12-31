@@ -10,11 +10,11 @@ OPTIONS = {
     "twill": ("Twill", "Slanted stitches that step along a diagonal."),
     "burlap": ("Burlap", "Uneven threads crossing in a coarse weave."),
     "basket-weave": ("Basket weave", "Pairs of reeds turn at each crossing."),
-    "quilted": ("Quilted", "Diamond cushions surrounded by seams."),
+    "quilted": ("Quilted", "Rounded diamond seams with smooth centres."),
     "corduroy": ("Corduroy", "Broad straight ribs between narrow valleys."),
     "bark": ("Bark", "Crooked cracks that fork along the grain."),
     "leaf-veins": ("Leaf veins", "Small branches spreading from a central stem."),
-    "scales": ("Scales", "Staggered rows of overlapping bows."),
+    "scales": ("Scales", "Staggered rows of curved grooves."),
     "sandstone": ("Sandstone", "Gently bending layers of rock."),
     "cracked-earth": ("Cracked earth", "Angular cracks meeting at three-way forks."),
     "seeds": ("Seeds", "Short tapered hollows at different angles."),
@@ -28,7 +28,7 @@ OPTIONS = {
     "tiles": ("Tiles", "Square frames around smooth centres."),
     "topographic": ("Topographic", "Curving height lines like a map."),
     "waves": ("Waves", "Rolling crests with a curl at one end."),
-    "constellations": ("Constellations", "Tiny stars joined in a crooked line."),
+    "constellations": ("Constellations", "Small round points linked by a bent line."),
     "clouds": ("Clouds", "Soft billows in groups of three."),
     "raindrops": ("Raindrops", "Long drops that point up and down."),
     "sunbursts": ("Sunbursts", "Fans of short rays."),
@@ -41,7 +41,7 @@ STAGGER = {"twill", "scales", "seeds", "cells", "waves", "clouds", "raindrops",
 # crowded face. Keep fine strokes at least .4 mm wide even at that size.
 RADII = {"seeds": .81, "chiseled": .89, "raindrops": .95, "brushed": 1.09,
          "twill": 1.05, "scales": 1.07, "herringbone": 1.13, "knit": 1.15}
-CELLS = {key: (2*r + .44, r) for key in OPTIONS if key not in LINES
+CELLS = {key: (2*r + .44, r) for key in OPTIONS if key not in LINES and key != "topographic"
          for r in (RADII.get(key, 1.25),)}
 
 
@@ -87,10 +87,12 @@ def _stamp(kind, r, d, phase):
                         (.85,.24),(a,.24),(a,.9),(-a,.9),(-a,.24),(-.85,.24)])
     elif kind == "quilted":
         path = start().polygon(4,2*r).polygon(4,.84*r)
-        # Round the seam floor where the die presents a flat field.
+        # Round the corners even when projecting through a curved face.
+        seam = path.extrude(d+.25).edges("|Z").fillet(.15*r)
         if d <= .30:
-            yield path.extrude(d+.25).edges("<Z").fillet(min(.16,.8*d)).val()
-            return
+            seam = seam.edges("<Z").fillet(min(.12, .7*d))
+        yield seam.val()
+        return
     elif kind == "bark":
         path = polygon([(-.37,-.91),(.06,-.91),(.29,-.29),(.14,.08),(.69,.54),
                         (.42,.82),(-.04,.46),(-.18,.91),(-.58,.77),(-.18,-.26)])
@@ -125,27 +127,28 @@ def _stamp(kind, r, d, phase):
         path = start().ellipse(.99*r,b*r).ellipse(.57*r,(b-.42)*r)
     elif kind == "tiles":
         path = start().rect(1.4*r,1.4*r).rect(.58*r,.58*r)
-    elif kind == "topographic":
-        path = arc(0,-.60,1.35,.42,.91,pi-.91)
     elif kind == "waves":
         path = (start().moveTo(-.92*r,-.19*r)
                 .threePointArc((-.09*r,.64*r),(.89*r,.30*r))
                 .lineTo(.66*r,-.06*r).threePointArc((.19*r,.19*r),(-.12*r,-.24*r))
                 .lineTo(-.50*r,-.67*r).close())
     elif kind == "constellations":
-        path = polygon([(-.96,-.10),(-.65,-.55),(-.34,-.34),(.23,.21),(.57,-.08),
-                        (.92,.15),(.73,.57),(.34,.65),(.10,.77),(-.51,.19),(-.79,.29)])
+        # Three rounded nodes in one continuous cut, distinct from loose pips.
+        path = (start().moveTo(-.52*r,-.38*r)
+                .threePointArc((-.94*r,-.12*r),(-.52*r,.14*r))
+                .lineTo(-.28*r,.42*r).threePointArc((0,.65*r),(.28*r,.42*r))
+                .lineTo(.52*r,.14*r).threePointArc((.94*r,-.12*r),(.52*r,-.38*r))
+                .lineTo(0,.02*r).close())
     elif kind == "clouds":
         path = (start().moveTo(-.65*r,-.38*r)
                 .threePointArc((-.95*r,-.06*r),(-.45*r,.26*r))
                 .threePointArc((0,.72*r),(.45*r,.26*r))
                 .threePointArc((.95*r,-.06*r),(.65*r,-.38*r)).close())
     elif kind == "sunbursts":
-        # Blunt the five rays so the outer ends can take a nozzle pass.
-        path = polygon([(radius*cos(a), radius*sin(a))
-                        for i in range(5)
-                        for angle, radius in ((-.21, .99), (.21, .99), (pi/5, .48))
-                        for a in (pi/2 + i*2*pi/5 + angle,)])
+        # A half-sun with three blunt rays cannot read as a five-point star.
+        path = polygon([(-.55,-.56),(-.95,.04),(-.61,.30),(-.21,-.19),
+                        (-.21,.85),(.21,.85),(.21,-.19),(.61,.30),
+                        (.95,.04),(.55,-.56)])
     else:
         raise ValueError(kind)
     yield solid(path)
@@ -179,7 +182,7 @@ def repeats(kind, layout, depth):
             yield tool.moved(place)
 
 
-def contours(extent, depth, clear, centers):
+def contours(extent, depth, clear, centers, pitch=1.15):
     """Trace broken elevation rings around the marks. Reserve the space
     between neighbouring marks by stopping at their perpendicular bisector.
     """
@@ -189,8 +192,8 @@ def contours(extent, depth, clear, centers):
         # Do not let neighbouring sets of contours meet at the bisector.
         neighbours = [(u-x, v-y, ((u-x)**2+(v-y)**2)**.5)
                       for u,v in centers if (u,v) != (x,y)]
-        for n in range(1,ceil(3*extent/1.15)):
-            radius = 1.15*n
+        for n in range(1,ceil(3*extent/pitch)):
+            radius = pitch*n
             count = ceil(2*pi*radius/.20)
             delta = 2*pi/count
             margin = width/2 + .11

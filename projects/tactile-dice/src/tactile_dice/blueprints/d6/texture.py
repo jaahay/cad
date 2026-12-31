@@ -263,15 +263,18 @@ def full_face_tools(spec, scale, face, markings, *, core=None):
     # Project through the shoulder, then trim against the concentric inner
     # solid. A 3 mm stroke in the construction frame spans the deepest rolloff.
     stroke = 3 * scale if surface else depth
-    if spec.texture in patterns.CELLS:
-        tools = []
-        if spec.texture == "topographic":
-            centers = [plane.toLocalCoords(tool.Center()) for tool in markings]
-            origins = [(p.x*scale, p.y*scale) for p in centers] or [(0., 0.)]
-            tools = list(patterns.contours(extent, stroke, clear, origins))
-        if not tools:
-            cells = _layout(spec.texture, extent, clear)
-            tools = list(patterns.repeats(spec.texture, cells, stroke))
+    if spec.texture == "topographic":
+        centers = [plane.toLocalCoords(tool.Center()) for tool in markings]
+        origins = [(p.x*scale, p.y*scale) for p in centers] or [(0., 0.)]
+        # Try closer rings first. If the space between neighbouring marks
+        # is too narrow, trace the group while still clearing every cutter.
+        for pitch, anchors in ((1.15, origins), (.95, origins), (1.15, [(0., 0.)])):
+            tools = list(patterns.contours(extent, stroke, clear, anchors, pitch))
+            if tools:
+                break
+    elif spec.texture in patterns.CELLS:
+        cells = _layout(spec.texture, extent, clear)
+        tools = list(patterns.repeats(spec.texture, cells, stroke))
     else:
         tools = list(pattern(spec.texture, extent, stroke, clear))
     if not tools:

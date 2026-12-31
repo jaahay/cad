@@ -236,3 +236,14 @@ def test_size_batch_preserves_other_traits_and_scales_support(tmp_path):
     payload = json.loads((tmp_path / "manifest.json").read_text())
     assert payload["manufacturing"]["nominal_body_size_mm"] == 16
     assert payload["manufacturing"]["showcase"]["support"]["rail_mm"][0] == 4
+
+
+@pytest.mark.parametrize("texture", [key for key in TEXTURE_OPTIONS if key != "plain"])
+def test_edits_preserve_custom_texture_finish(texture):
+    body = replace(resolve_body_spec("custom--balanced--ribs--plain--nested"),
+                   texture=texture, coverage="border", strength="subtle")
+    check_body_variations(body.slug)
+    baseline = DesignSpec(body.slug, "hearts", "bold")
+    choices = variation_specs(baseline, "texture")
+    smooth = next(v for v in choices if resolve_body_spec(v.body).texture == "plain")
+    assert not set(FINISH_OPTIONS).intersection(available_traits(smooth))
