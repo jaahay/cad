@@ -261,9 +261,6 @@ def choose_custom_body(module) -> str | None:
             options = tuple((k, *v) for k, v in variations().FINISH_OPTIONS[trait].items())
         elif trait == "texture":
             options = module.texture_options(**selected)
-            if len(options) == 1:
-                selected[trait] = "plain"
-                break
         elif trait == "face":
             options = tuple(module.face_options(selected["base"], selected["edge"]))
         else:

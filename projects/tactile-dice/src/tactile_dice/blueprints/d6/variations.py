@@ -5,12 +5,12 @@ from __future__ import annotations
 from dataclasses import replace
 import random
 
-from .body import siblings, COVERAGE_OPTIONS, STRENGTH_OPTIONS, public_body_specs, resolve_body_spec
+from .body import siblings, COVERAGE_OPTIONS, STRENGTH_OPTIONS, TRAIT_OPTIONS, BodySpec, resolve_body_spec
 from .design import DesignSpec, INTENSITY_DEPTHS, PROFILES
 from .die import MARK_STYLES
 
 
-BODY_TRAITS = ("base", "edge", "corner", "face", "texture")
+BODY_TRAITS = tuple(TRAIT_OPTIONS)
 FINISH_OPTIONS = {"coverage": COVERAGE_OPTIONS, "strength": STRENGTH_OPTIONS}
 TRAITS = (*BODY_TRAITS, *FINISH_OPTIONS, "numbers", "intensity", "size")
 TRAIT_LABELS = {
@@ -46,7 +46,7 @@ def _variants(baseline: DesignSpec, trait: str) -> tuple[DesignSpec, ...]:
                      for value in FINISH_OPTIONS[trait] if value != getattr(body, trait))
     if trait in BODY_TRAITS:
         return tuple(
-            replace(baseline, body=candidate.with_finish_of(body).slug)
+            replace(baseline, body=candidate.slug)
             for candidate in siblings(body, trait)
             if getattr(candidate, trait) != getattr(body, trait)
         )
@@ -68,8 +68,7 @@ def _variants(baseline: DesignSpec, trait: str) -> tuple[DesignSpec, ...]:
 def available_traits(baseline: DesignSpec) -> tuple[str, ...]:
     """Only offer changes with a meaningful, compatible alternative."""
     body = _validated_body(baseline)
-    # Check the index without creating every alternative just to show a menu.
-    choices = tuple(key for key in BODY_TRAITS if len(siblings(body, key)) > 1)
+    choices = BODY_TRAITS
     if body.texture != "plain":
         choices += tuple(FINISH_OPTIONS)
     return (*choices, "numbers", "intensity", "size")
@@ -112,7 +111,8 @@ def surprise(spec: DesignSpec, rng=None, *, trait=None) -> DesignSpec:
     if trait is not None:
         return chooser.choice(_variants(spec, trait))
     while True:
-        candidate = DesignSpec(chooser.choice(public_body_specs()).slug,
+        body = BodySpec(*(chooser.choice(tuple(options)) for options in TRAIT_OPTIONS.values()))
+        candidate = DesignSpec(body.slug,
                                chooser.choice(MARK_STYLES),
                                chooser.choice(tuple(INTENSITY_DEPTHS)),
                                chooser.choice(tuple(PROFILES)))

@@ -5,8 +5,9 @@ import cadquery as cq
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 
 from . import patterns
+from .fields import PANEL_FIELD, count_surface_plane
 from .geometry import face_plane, face_point, surface_profile
-from .parameters import HALF, NESTED_INNER_DEPTH, FACE_VALUES
+from .parameters import HALF, FACE_VALUES
 
 DEPTH = {"subtle": 0.14, "distinct": 0.22, "pronounced": 0.30}
 MARGIN = 0.42
@@ -234,16 +235,69 @@ def cup_on_surface(surface, face, u, v, radius, depth):
     return cap.moved(local.location)
 
 
+def _compact_tools(kind, extent, depth, scale, plane, markings, surface, core, face):
+    """Fit complete narrow repeats into gaps between marks on a crowded face.
+
+    A circular envelope rejects long, thin strokes beside a glyph. Check the
+    actual solids instead. Keep widths and depth in physical millimetres.
+    """
+    stroke = 3*scale if surface else depth
+    if kind in patterns.OPTIONS:
+        row = list(patterns.border(kind, 1., stroke))
+        repeat = row[len(row)//2]
+    elif kind in ("woven", "grain", "satin", "fluted", "ripples"):
+        length, width, angle = {
+            "woven": (1.22, .44, 24), "grain": (.86, .44, 35),
+            "satin": (1.66, .44, 0), "fluted": (1.68, .76, 0),
+            "ripples": (1.36, .48, 15),
+        }[kind]
+        repeat = cq.Workplane("XY", origin=(0, 0, -stroke)).slot2D(
+            length, width, angle).extrude(stroke+.25).val()
+    elif kind == "hammered":
+        r = .38
+        sphere = (r*r + depth*depth) / (2*depth)
+        height = sphere - depth
+        repeat = cq.Solid.makeSphere(sphere, (0, 0, height), angleDegrees1=-90,
+                                      angleDegrees2=degrees(asin((.02-height)/sphere)))
+    else:
+        row = patterns.small_border(kind, 1., stroke)
+        repeat = row[len(row)//2]
+    box = repeat.BoundingBox()
+    radius = extent - max(abs(box.ymin), abs(box.ymax))
+    step = box.xlen + MARGIN
+    if surface and kind != "hammered" and core is None:
+        core = surface.solid(depth / scale)
+    accepted = []
+    for turn in range(4):
+        for i in (0, -1, 1, -2, 2):
+            if abs(i)*step + max(abs(box.xmin), abs(box.xmax)) + MARGIN > radius:
+                continue
+            if surface and kind == "hammered":
+                x, y = i*step, radius
+                for _ in range(turn):
+                    x, y = -y, x
+                tool = cup_on_surface(surface, face, x/scale, y/scale, r/scale, depth/scale)
+            else:
+                tool = repeat.translate((i*step, radius, 0)).rotate(
+                    (0, 0, 0), (0, 0, 1), 90*turn).scale(1/scale).moved(plane.location)
+            if all(tool.distance(mark)*scale >= .40 for mark in markings):
+                accepted.append(tool)
+    if accepted:
+        result = cq.Compound.makeCompound(accepted)
+        return result.cut(core) if surface and kind != "hammered" else result
+    return None
+
+
 def full_face_tools(spec, scale, face, markings, *, core=None):
     """Keep contact land, corner features and the nested step wall intact.
 
     Query the very same solid tools used for counts, including merged glyphs.
     A bounding sphere around each surface detail avoids clipping small slivers.
     """
-    nested = spec.face == "nested"
-    extent = (6.75 if nested else 8.45) * scale - MARGIN
-    plane = face_plane(face, 0, 0, HALF - (NESTED_INNER_DEPTH if nested else 0))
     surface = surface_profile(spec.base, scale)
+    # Inscribe the count field inside the rounded or clipped corners.
+    extent = (PANEL_FIELD if spec.face != "plain" else 8.45) * scale - MARGIN
+    plane = count_surface_plane(spec, face, 0, 0)
     clear = _clearance(plane, scale, markings, surface=surface, face=face)
     if spec.texture == "knurled":
         pattern = _knurl
@@ -256,14 +310,14 @@ def full_face_tools(spec, scale, face, markings, *, core=None):
         cups = [cup_on_surface(surface, face, x/scale, y/scale,
                                r*(.91 + .09*sin(7*i + 13*j))/scale, depth/scale)
                 for x, y, i, j, r in _layout(spec.texture, extent, clear)]
-        if not cups:
-            raise TextureFitError(f"No room for hammered cups on the {FACE_VALUES[face]} face. "
-                                  "Try Around the edges or a larger die.")
-        return cq.Compound.makeCompound(cups)
+        if cups:
+            return cq.Compound.makeCompound(cups)
     # Project through the shoulder, then trim against the concentric inner
     # solid. A 3 mm stroke in the construction frame spans the deepest rolloff.
     stroke = 3 * scale if surface else depth
-    if spec.texture == "topographic":
+    if surface and spec.texture == "hammered":
+        tools = []
+    elif spec.texture == "topographic":
         centers = [plane.toLocalCoords(tool.Center()) for tool in markings]
         origins = [(p.x*scale, p.y*scale) for p in centers] or [(0., 0.)]
         # Try closer rings first. If the space between neighbouring marks
@@ -278,6 +332,9 @@ def full_face_tools(spec, scale, face, markings, *, core=None):
     else:
         tools = list(pattern(spec.texture, extent, stroke, clear))
     if not tools:
+        compact = _compact_tools(spec.texture, extent, depth, scale, plane, markings, surface, core, face)
+        if compact is not None:
+            return compact
         name = spec.texture.replace("-", " ")
         raise TextureFitError(
             f"No safe room for {name} on the {FACE_VALUES[face]} face. "

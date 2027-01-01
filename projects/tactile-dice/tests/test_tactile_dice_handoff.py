@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from tactile_dice.blueprints.d6.body import (
-    PRESET_SPECS, TEXTURE_OPTIONS, public_body_specs, resolve_body_spec, validate_body_spec,
+    PRESET_SPECS, TEXTURE_OPTIONS, TRAIT_OPTIONS, BodySpec, resolve_body_spec, validate_body_spec,
 )
 from tactile_dice.blueprints.d6.design import DesignSpec, INTENSITY_DEPTHS
 from tactile_dice.blueprints.d6.die import MARK_STYLES
@@ -50,7 +50,7 @@ def visible_traits(spec: DesignSpec) -> dict[str, str]:
     }
 
 
-PUBLIC_SET = frozenset(public_body_specs())
+
 
 
 def assert_one_trait_variation(baseline, trait, available):
@@ -74,26 +74,15 @@ def assert_one_trait_variation(baseline, trait, available):
                    if original[key] != visible[key]}
         assert changed == {trait}
         body = resolve_body_spec(candidate.body)
-        validate_body_spec(body, public=True)
+        validate_body_spec(body)
         assert resolve_body_spec(body.slug) == body
-        assert replace(body, coverage="full", strength="distinct") in PUBLIC_SET
+
 
 
 def test_body_variations_preserve_marks_and_intensity():
-    # All textures use the same compatibility rule. For each structural
-    # choice, visit every texture from plain once and test the reverse
-    # direction with a decorated baseline. Check the complete set below.
-    expected = set()
-    for body in public_body_specs():
-        if body.texture == "plain":
-            expected.add(body)
-            baseline = DesignSpec(body.slug, "hearts", "bold")
-            if "texture" in available_traits(baseline):
-                expected.update(resolve_body_spec(v.body)
-                                for v in variation_specs(baseline, "texture"))
-        if body.texture in ("plain", "satin"):
-            check_body_variations(body.slug)
-    assert expected == PUBLIC_SET
+    for i in range(max(map(len, TRAIT_OPTIONS.values()))):
+        body = BodySpec(*(tuple(opts)[i % len(opts)] for opts in TRAIT_OPTIONS.values()))
+        check_body_variations(body.slug)
     for preset in PRESET_SPECS:
         check_body_variations(preset)
 
@@ -127,15 +116,13 @@ def test_intensity_variations_preserve_body_and_marks(intensity):
 
 def test_availability_preserves_other_traits_and_uses_all_safe_alternatives():
     mochi = BASELINE.spec
-    assert available_traits(mochi) == ("base", "edge", "corner", "texture", "numbers", "intensity", "size")
+    assert available_traits(mochi) == ("base", "edge", "corner", "face", "texture", "numbers", "intensity", "size")
     assert len(variation_specs(mochi, "base")) == 7
     assert len(variation_specs(mochi, "edge")) == 17
 
     decorated = DesignSpec("custom--balanced--channels--pockets--nested", "paws")
-    assert available_traits(decorated) == tuple(t for t in TRAITS if t not in ("texture", "coverage", "strength"))
-    assert tuple(v.body for v in variation_specs(decorated, "base")) == (
-        decorated.body, "custom--faceted--channels--pockets--nested",
-    )
+    assert available_traits(decorated) == tuple(t for t in TRAITS if t not in ("coverage", "strength"))
+    assert len(variation_specs(decorated, "base")) == len(TRAIT_OPTIONS["base"])
     assert len(variation_specs(decorated, "numbers")) == len(MARK_STYLES)
     assert len(variation_specs(decorated, "intensity")) == 3
 

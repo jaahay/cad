@@ -43,7 +43,7 @@ def merged_strokes(plane, paths, width, depth):
     return pieces[0].fuse(*pieces[1:]).clean()
 
 
-def cutters(style, value, face, surface_at, pitch, depth, scale):
+def cutters(style, value, face, surface_at, pitch, depth, scale, *, framed_texture=False):
     """Yield special marking tools; None means use the ordinary pip layout."""
     from .geometry import face_point, motif_cutter
     from .parameters import PIPS
@@ -58,7 +58,8 @@ def cutters(style, value, face, surface_at, pitch, depth, scale):
         plane = floor(0, 0)
         # Enlarge the whole glyph within the 13.5 mm count field; keep
         # stroke thickness independent so the interior lands stay open.
-        paths = tuple(tuple((x * 1.2, y * 1.2) for x, y in path)
+        factor = 1.04 if framed_texture and scale < 1 else 1.2
+        paths = tuple(tuple((x * factor, y * factor) for x, y in path)
                       for path in GLYPHS[value if style == "mahjong-characters" else "A"])
         if plane.yDir.dot(cq.Vector(*face_point(face, 0, 1, 0))) < 0:
             paths = tuple(tuple((x, -y) for x, y in path) for path in paths)

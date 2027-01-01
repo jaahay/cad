@@ -5,7 +5,8 @@ from collections.abc import Callable
 import cadquery as cq
 
 from .texture import DEPTH, full_face_tools
-from .body import BodySpec, count_surface_plane
+from .body import BodySpec
+from .fields import count_surface_plane, PANEL_FIELD
 from .design import intensity_depth
 from .size_trial import PROFILES
 from .geometry import surface_profile, face_plane, motif_cutter, pip_cutter, pip_radius
@@ -49,7 +50,8 @@ def _cut_counts(
     cut = cut or (lambda body, tool: body.cut(tool))
     layouts = {}
     for face, value in FACE_VALUES.items():
-        tools = cutters(mark_style, value, face, surface_at, pitch, depth, scale)
+        tools = cutters(mark_style, value, face, surface_at, pitch, depth, scale,
+                        framed_texture=spec.face != "plain" and spec.texture != "plain")
         if tools is not None:
             layouts[face] = list(tools)
             continue
@@ -77,6 +79,27 @@ def _cut_counts(
     return body
 
 
+def mark_layout(spec, mark_style, profile):
+    """Spacing, pip opening and motif envelope in the 24 mm construction frame."""
+    scale = profile.scale
+    # Preserve the physical comparison profiles for Mochi pips.
+    trial = spec.base == "mochi" and spec.edge == "plain" and mark_style in {"pips", "ace"}
+    pitch = profile.pitch / scale if trial else PIP_OFFSET
+    opening = profile.opening / scale if trial else PIP_OPENING_DIAMETER
+    # Bound spline overshoot and leave a nozzle width both between counts
+    # and inside the 6.75 mm half-panel in the construction frame.
+    shared_border = spec.coverage == "border" and spec.edge != "plain"
+    compact_field = scale < 1 and (
+        (spec.texture != "plain" and spec.base in {"balanced", "faceted"})
+        or spec.edge in {"channels", "wide-channels", "soft-ridges"})
+    if spec.face != "plain" or shared_border or compact_field:
+        pitch, opening = 4.30, 3.68
+    limit = (pitch - .4 / scale) / 2 if scale < 1 else None
+    if spec.face != "plain":
+        limit = min(1.85, (pitch - .4 / scale) / 2, PANEL_FIELD - pitch - .4 / scale)
+    return pitch, opening, limit
+
+
 def finish_die(
     body: cq.Shape,
     spec: BodySpec,
@@ -87,16 +110,7 @@ def finish_die(
 ) -> cq.Shape:
     scale = profile.scale
     depth = intensity_depth(intensity) * (profile.standard_depth / intensity_depth("standard")) / scale
-    # Preserve the physical comparison profiles for Mochi pips.
-    trial = spec.base == "mochi" and spec.edge == "plain" and mark_style in {"pips", "ace"}
-    pitch = profile.pitch / scale if trial else PIP_OFFSET
-    opening = profile.opening / scale if trial else PIP_OPENING_DIAMETER
-    # Bound spline overshoot and leave a nozzle width both between counts
-    # and inside the 6.75 mm half-panel in the construction frame.
-    if scale < 1 and (spec.face != "plain" or (spec.texture != "plain" and spec.base in {"balanced", "faceted"})
-                      or spec.edge in {"channels", "wide-channels", "soft-ridges"}):
-        pitch, opening = 4.30, 3.68
-    limit = (pitch - 0.4 / scale) / 2 if scale < 1 else None
+    pitch, opening, limit = mark_layout(spec, mark_style, profile)
     die = _cut_counts(
         body, mark_style, depth,
         lambda face, u, v: count_surface_plane(spec, face, u, v),

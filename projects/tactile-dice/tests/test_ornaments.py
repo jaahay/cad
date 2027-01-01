@@ -29,8 +29,8 @@ def test_ornament_pair(base, edge, corner, size, monkeypatch):
     cut = ornaments.cut_edges
     stages = []
 
-    def record_edges(body, *args):
-        edged = cut(body, *args)
+    def record_edges(body, *args, **kwargs):
+        edged = cut(body, *args, **kwargs)
         stages.extend((body.Volume(), edged.Volume()))
         return edged
 
@@ -73,3 +73,37 @@ def test_compact_patterns_leave_rail_and_separate_grooves(edge):
                 assert box.xmin > 3
         for first, second in combinations(tools, 2):
             assert first.distance(second) * scale >= .4 - 1e-6
+
+
+@pytest.mark.parametrize("base, edge, corner, face, texture, coverage, style, size", [
+    ("pebble", "rope", "buttons", "contour", "knit", "border", "pips", "16"),
+    ("barrel", "fluting", "blossoms", "beveled", "tiles", "full", "pips", "24"),
+    ("spherocube", "ribs", "gemstones", "nested", "hammered", "border", "mahjong-circles", "20"),
+])
+def test_shared_space_on_finished_die(base, edge, corner, face, texture, coverage, style, size):
+    body = project.make_custom_body_slug(base, edge, corner, face, texture, coverage)
+    design = project.DesignSpec(body, style, "standard", size)
+    die, groups = project.build_preview_spec(design)
+    assert die.isValid() and len(die.Solids()) == len(die.Shells()) == 1
+    parts = {name: group for name, group, _ in groups}
+    assert set(parts) == {"Body", "Corners", "Edges", "Faces", "Texture", "Markings"}
+    if style == "pips":
+        assert len(parts["Markings"].Faces()) == 21
+    if corner == "blossoms":
+        assert len(parts["Corners"].Faces()) == 8 * 6
+    if base == "pebble":
+        supported = build_showcase_print(die, size=int(size))
+        assert supported.isValid() and len(supported.Solids()) == 1
+
+
+def test_framed_marks_do_not_reach_the_contour():
+    from tactile_dice.blueprints.d6.die import mark_layout
+    from tactile_dice.blueprints.d6.body import BodySpec
+
+    for base in project.BASE_OPTIONS:
+        for frame in ("nested", "contour", "beveled", "cushioned", "frame"):
+            for profile in project.PROFILES.values():
+                pitch, opening, limit = mark_layout(BodySpec(base, face=frame), "books", profile)
+                radius = max(opening/2, limit)
+                assert (6.75 - pitch - radius) * profile.scale >= .399
+                assert (pitch - 2*radius) * profile.scale >= .399

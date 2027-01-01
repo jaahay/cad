@@ -102,17 +102,18 @@ def test_border_strength_separation_at_compact_size(monkeypatch, texture):
     assert all(b - a >= .06 - 1e-6 for a, b in zip(depths, depths[1:]))
 
 
-def test_crowded_mahjong_character_reports_specific_fit_failure():
+@pytest.mark.parametrize("texture", ["woven", "hammered", "knit", "topographic"])
+def test_crowded_mahjong_character_keeps_texture(texture):
     from tactile_dice.blueprints.d6.body import count_surface_plane
     from tactile_dice.blueprints.d6.face_marks import cutters
-    from tactile_dice.blueprints.d6.texture import TextureFitError
 
-    body = BodySpec(face="nested", texture="woven")
+    body = BodySpec(face="nested", texture=texture)
     tools = cutters("mahjong-characters", 4, "-X",
                     lambda face, x, y: count_surface_plane(body, face, x, y),
                     4.30, .975, 2/3)
-    with pytest.raises(TextureFitError, match="4 face"):
-        full_face_tools(body, 2/3, "-X", tools)
+    relief = full_face_tools(body, 2/3, "-X", tools)
+    assert relief.isValid() and relief.Solids()
+    assert relief.distance(tools[0]) * 2/3 >= .399
 
 
 def test_pattern_catalogue_is_complete_and_bounds_every_repeat():

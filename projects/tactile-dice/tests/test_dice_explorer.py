@@ -158,30 +158,22 @@ def test_catalog_focus_returns_to_current_preview_page(monkeypatch, capsys):
     assert "Page 2/2" in capsys.readouterr().out
 
 
-def test_explorer_reaches_every_public_body_via_presets_and_trait_edits():
-    from tactile_dice.blueprints.d6.body import resolve_body_spec
+def test_explorer_edits_every_trait_independently():
+    from tactile_dice.blueprints.d6.body import TRAIT_OPTIONS, resolve_body_spec
 
-    expected = {body.slug for body in project.public_custom_body_specs()}
-    pending = [DesignSpec(resolve_body_spec(name).slug, "pips")
-               for name in project.BODY_OPTIONS]
-    visited = set()
-    expanded = set()
-    while pending:
-        spec = pending.pop()
-        if spec.body in visited:
-            continue
-        visited.add(spec.body)
-        for trait in variations.available_traits(spec):
-            if trait in variations.BODY_TRAITS:
-                # Every sibling reaches the same family. Expand it only once.
-                body = resolve_body_spec(spec.body)
-                family = (trait, tuple(getattr(body, key) for key in variations.BODY_TRAITS if key != trait))
-                if family in expanded:
-                    continue
-                expanded.add(family)
-                pending.extend(candidate for candidate in variations.variation_specs(spec, trait)[1:]
-                               if candidate.body not in visited)
-    assert visited == expected
+    spec = DesignSpec(**project.resolve_design("d6", dict(
+        base="pebble", edge="rope", corner="buttons", face="contour", texture="woven",
+        coverage="border", strength="subtle")))
+    before = resolve_body_spec(spec.body)
+    for trait, choices in TRAIT_OPTIONS.items():
+        bodies = [resolve_body_spec(v.body) for v in variations.variation_specs(spec, trait)]
+        assert {getattr(b, trait) for b in bodies} == set(choices)
+        for body in bodies:
+            for key in TRAIT_OPTIONS:
+                if key != trait:
+                    assert getattr(body, key) == getattr(before, key)
+            if body.texture != "plain":
+                assert (body.coverage, body.strength) == ("border", "subtle")
 
 
 @pytest.mark.parametrize("payload", [
@@ -229,18 +221,13 @@ def test_saved_design_menu_precedes_preview(monkeypatch, tmp_path):
     assert handoff.call_args.args[2] == "pips"
 
 
-def test_guided_linked_edit_requires_confirmation(monkeypatch, tmp_path, capsys):
+def test_guided_choices_never_replace_the_shape(monkeypatch, tmp_path, capsys):
     path = tmp_path / "history.json"
-    # Mochi is too round for pockets. Declining must leave the draft alone.
-    show = Mock()
-    session(monkeypatch, path, ["0", "1", "0", "10", "back", "10", "apply", "finish", None], show)
-    assert show.call_count == 5  # Preview, decline, restore, then preview again after the initial edits.
-    output = capsys.readouterr().out
-    assert "We can switch to Classic" in output
-    assert "pockets would be hard to feel" in output
-    assert "Current  16 mm · Mochi" in output and "Next     16 mm · Classic" in output
+    session(monkeypatch, path, ["0", "5", "6", "1", "3", "finish", None], Mock())
     saved, = History(project, path).designs
-    assert saved.as_dict() == project.resolve_design("d6", {"base": "balanced", "corner": "pockets"})
+    assert saved.as_dict() == project.resolve_design("d6", dict(
+        base="pebble", edge="rope", corner="buttons", face="contour"))
+    assert "switch to" not in capsys.readouterr().out
 
 
 def test_menu_columns_include_shortcut_and_number_width(monkeypatch, capsys):
@@ -407,20 +394,6 @@ def test_history_dimensions_line_up():
                for base, edge in (("balanced", "ribs"), ("mochi", "plain"))]
     a, b = aligned_summaries(project, designs)
     assert [i for i, c in enumerate(a) if c == "·"] == [i for i, c in enumerate(b) if c == "·"]
-
-
-def test_linked_choices_keep_the_most_settings_in_catalogue_order():
-    from tactile_dice.blueprints.d6.body import BodySpec, closest_bodies, public_body_specs
-
-    body = BodySpec(base="mochi", edge="rope", corner="shells", texture="linen")
-    # A frame needs a different base and a clear border. The other features fit.
-    options = {item.face: item for item in closest_bodies(body, "face")}
-    assert options["frame"] == BodySpec(base="balanced", edge="rope", corner="shells", face="frame")
-    # Verify the tie-break on a second edit against the straightforward search.
-    expected = min((item for item in public_body_specs() if item.base == "barrel"),
-                   key=lambda item: sum(getattr(item, k) != getattr(body, k)
-                                        for k in variations.BODY_TRAITS))
-    assert next(item for item in closest_bodies(body, "base") if item.base == "barrel") == expected
 
 
 def test_view_switches_reuse_the_draft_and_restore_illustration(monkeypatch, tmp_path):
@@ -624,10 +597,10 @@ def test_remove_every_position_preserves_remaining_order_and_cursor(tmp_path):
                     assert loaded.index == min(current, len(expected)-1)
 
 
-def test_declined_proposal_retries_restoring_original(monkeypatch, tmp_path):
+def test_failed_selection_retries_restoring_original(monkeypatch, tmp_path):
     path = tmp_path / "history.json"
-    show = Mock(side_effect=[None, None, None, RuntimeError("offline"), None])
-    actions = ["0", "1", "0", "10", "back", "retry", "finish", None]
+    show = Mock(side_effect=[None, None, RuntimeError("offline"), RuntimeError("offline"), None])
+    actions = ["0", "1", "0", "2", "back", "retry", "finish", None]
     session(monkeypatch, path, actions, show)
     assert show.call_count == 5
     assert describe(project, History(project, path).designs[0])["base"] == "Mochi"

@@ -11,7 +11,7 @@ from pathlib import Path
 from tactile_dice.preview import colors as view_colors, FOCUS
 from tactile_dice.assessment import screen_die, design_notes
 from tactile_dice.blueprints.d6 import variations
-from tactile_dice.blueprints.d6.body import closest_bodies, resolve_body_spec, validate_body_spec
+from tactile_dice.blueprints.d6.body import resolve_body_spec
 from tactile_dice.blueprints.d6.design import DesignSpec
 from tactile_dice.blueprints.d6.texture import TextureFitError
 
@@ -71,18 +71,6 @@ def aligned_summaries(module, designs):
             widths[key] = max(widths.get(key, 0), len(value))
     return [" · ".join(value.ljust(widths[key]) for key, value in row.items()).rstrip()
             for row in rows]
-
-
-def compatible_edits(module, spec, trait):
-    """One closest valid body per alternative, with every side effect disclosed."""
-    body = resolve_body_spec(spec.body)
-    for other in closest_bodies(body, trait):
-        changes = [key for key in variations.BODY_TRAITS if key != trait
-                   and getattr(body, key) != getattr(other, key)]
-        candidate = replace(spec, body=other.with_finish_of(body).slug)
-        labels = describe(module, candidate)
-        detail = ", ".join(f"{variations.TRAIT_LABELS[key]} → {labels[key]}" for key in changes)
-        yield candidate, detail
 
 
 @contextmanager
@@ -351,23 +339,17 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                     display(spec, reference, reset=False, active=key)
             except Exception as error:
                 print(f"Could not highlight this detail ({error}).")
-        if key in variations.BODY_TRAITS:
-            edits = [(spec, ""), *compatible_edits(module, spec, key)]
-            if key == "texture":
-                # Keep the same numbers across pages even when revisiting a texture.
-                order = {name: i for i, name in enumerate(module.TEXTURE_OPTIONS)}
-                edits.sort(key=lambda item: order[resolve_body_spec(item[0].body).texture])
-            else:
-                edits.sort(key=lambda item: bool(item[1]))
+        edits = list(variations.variation_specs(spec, key))
+        if key == "texture":
+            order = {name: i for i, name in enumerate(module.TEXTURE_OPTIONS)}
+            edits.sort(key=lambda item: order[resolve_body_spec(item.body).texture])
         elif key == "numbers":
-            edits = [(replace(spec, number_style=style), "") for style in module.MARK_OPTIONS]
-        else:
-            edits = [(item, "") for item in variations.variation_specs(spec, key)]
-            if key == "size":
-                edits.sort(key=lambda item: int(item[0].size))
+            edits = [replace(spec, number_style=style) for style in module.MARK_OPTIONS]
+        elif key == "size":
+            edits.sort(key=lambda item: int(item.size))
         rows = []
         default = None
-        for i, (item, changes) in enumerate(edits):
+        for i, item in enumerate(edits):
             label, description = selection_options(module, item)[key]
             if item == spec:
                 default = str(i)
@@ -375,7 +357,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             rows.append((str(i), label, description))
         if prefix:
             rows.append(("finish", "Finish now", "Keep remaining settings"))
-        elif any(not changes and item != spec for item, changes in edits):
+        elif len(edits) > 1:
             rows.append(("surprise", "Surprise me", "Change only this setting"))
         while True:
             title = prefix + variations.TRAIT_LABELS[key]
@@ -395,46 +377,11 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 return selected
             if selected == "surprise":
                 return variations.surprise(spec, trait=key)
-            item, changes = edits[int(selected)]
-            if changes:
-                # Explain each extra change by trying to keep that setting.
-                old, proposed = map(resolve_body_spec, (spec.body, item.body))
-                reasons = []
-                linked = [trait for trait in variations.BODY_TRAITS
-                          if trait != key and getattr(old, trait) != getattr(proposed, trait)]
-                for trait in linked:
-                    restored = replace(proposed, **{trait: getattr(old, trait)})
-                    try:
-                        validate_body_spec(restored.with_finish_of(old), public=True)
-                    except ValueError as reason:
-                        reasons.append(str(reason))
-                for reason in dict.fromkeys(reasons):
-                    print(reason)
-                if linked == ["base"]:
-                    print(f"We can switch to {describe(module, item)['base']} for this design.")
-                else:
-                    print(f"These settings would also change: {changes}.")
-                preview = preview_choice(item, reference, reset=False, active=key, recover=True)
-                if preview is None:
-                    return None
-                if preview == back:
-                    restore_preview(spec, reference, active=key)
-                    continue
-                item = preview
-                compare(spec, item)
-                answer = choose("Would you like to make these changes?",
-                                (("apply", "Yes, apply changes", ""),),
-                                allow_back=True, back_label="keep my settings")
-                if answer is None:
-                    return None
-                if answer == back:
-                    restore_preview(spec, reference, active=key)
-                    continue
-            return item
+            return edits[int(selected)]
 
     plain = DesignSpec(**module.resolve_design("d6", {"base": "balanced"}))
 
-    def preview_choice(candidate, reference, *, reset, active=None, recover=False):
+    def preview_choice(candidate, reference, *, reset, active=None):
         while True:
             try:
                 display(candidate, reference, reset=reset, active=active)
@@ -442,7 +389,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             except TextureFitError as error:
                 print(error)
                 body = resolve_body_spec(candidate.body)
-                if recover and body.texture != "plain" and body.coverage == "full":
+                if body.texture != "plain" and body.coverage == "full":
                     print("Putting the texture around the edges leaves room to feel the numbers.")
                     border = replace(candidate, body=replace(body, coverage="border").slug)
                     compare(candidate, border)
@@ -457,8 +404,6 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 print(error)
             except Exception as error:
                 print(f"Could not build this die ({error}).")
-            if not recover:
-                return back
             answer = choose("Preview", (("retry", "Try again", "Same settings"),),
                             allow_back=True, back_label="go back without applying this choice")
             if answer in (back, None):
@@ -475,7 +420,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             if answer in (back, None):
                 return answer, None
         if resume_from is None or resume:
-            draft = preview_choice(draft, reference, reset=True, recover=True)
+            draft = preview_choice(draft, reference, reset=True)
             if draft in (None, back):
                 return draft, None
         index = tuple(selection_options(module, draft)).index(start)
@@ -499,7 +444,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 continue
             if result != draft:
                 result = preview_choice(result, reference, reset=result.size != draft.size,
-                                        active=key, recover=True)
+                                        active=key)
                 if result is None:
                     return None, None
                 if result == back:
@@ -631,9 +576,9 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                         current, last_step = guided(None)
                 else:
                     current = preview_choice(history.designs[int(selection)], None,
-                                             reset=True, recover=True)
+                                             reset=True)
             else:
-                current = preview_choice(current, None, reset=True, recover=True)
+                current = preview_choice(current, None, reset=True)
             if current is None:
                 return
             if current == back:
@@ -771,7 +716,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             if not building:
                 if (candidate, reference) == (current, pinned):
                     continue
-                candidate = preview_choice(candidate, reference, active=action, recover=True,
+                candidate = preview_choice(candidate, reference, active=action,
                                            reset=candidate.size != current.size or reference != pinned)
                 if candidate is None:
                     return

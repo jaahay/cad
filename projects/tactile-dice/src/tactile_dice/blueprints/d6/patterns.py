@@ -300,3 +300,28 @@ def border(kind, scale, depth):
     for i in range(-count,count+1):
         tool = stamp(i).extrude(depth+.3).val()
         yield tool.translate((i*pitch,0,0)).scale(1/scale)
+
+
+def small_border(texture, scale, depth):
+    # One row within the compact 1.65 mm construction terrace.
+    cells = []
+    count = int(6 * scale / 1.45)
+    for i in range(-count, count + 1):
+        x = i * 1.45 / scale
+        wp = cq.Workplane("XY", origin=(x, 0, -depth))
+        if texture == "wood-grain":
+            cells.append(wp.center(0, .08 * (-1)**i).slot2D(
+                1.04 / scale, .45 / scale, 9 * (-1)**i).extrude(depth+.5).val())
+            continue
+        if texture == "linen":
+            wp = wp.slot2D(.91 / scale, .46 / scale, 90 * (i % 2))
+        elif texture == "pebbled-leather":
+            wp = wp.ellipse(.49 / scale, .31 / scale, i * 23)
+        elif texture == "stippled":
+            wp = wp.circle(.27 / scale)
+        elif texture in ("honeycomb", "knurled"):
+            wp = wp.polygon(6 if texture == "honeycomb" else 4, .93 / scale)
+        else:
+            raise ValueError(texture)
+        cells.append(wp.extrude(depth + .5).val())
+    return cells
