@@ -1,5 +1,5 @@
 """Explore valid designs, retain discoveries and display the finished die."""
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from functools import lru_cache
 import json
 import os
@@ -134,12 +134,12 @@ class Draft:
         except FileNotFoundError:
             pass
         except (ValueError, KeyError, TypeError, OSError) as error:
-            print(f"Cannot read unfinished design ({error}). The file is unchanged.")
+            print(f"Cannot read unfinished design ({error}). Autosave is off to protect that file.")
             self.path = None
 
     def update(self, spec=None, step=None):
         if self.path is None:
-            return
+            return False
         try:
             if spec is None:
                 self.path.unlink(missing_ok=True)
@@ -149,6 +149,8 @@ class Draft:
                 self.saved = spec, step
         except OSError as error:
             print(f"Could not update unfinished design ({error}). The previous file is unchanged.")
+            return False
+        return True
 
 
 class ViewerError(RuntimeError):
@@ -157,11 +159,14 @@ class ViewerError(RuntimeError):
 
 class History:
     """Unique designs in discovery order; navigation never deletes later designs."""
-    def __init__(self, module, path):
+    def __init__(self, module, path, *, read_only=False):
         self.module = module
         self.path = path
         self.designs = []
         self.index = -1
+        self.read_only = read_only
+        if read_only:
+            return
         if path.exists():
             data = json.loads(path.read_text(encoding="utf-8"))
             if (not isinstance(data, dict) or set(data) != {"designs", "current"}
@@ -203,6 +208,8 @@ class History:
         self.save(designs, min(current, len(designs) - 1))
 
     def save(self, designs, index):
+        if self.read_only:
+            raise OSError("History is unavailable. Its original file is protected.")
         # An empty history also records that any old favorite was already imported.
         write_session_file(self.path, {
             "designs": [design.as_dict() for design in designs], "current": index,
@@ -213,12 +220,16 @@ class History:
 def explore(module, choose, handoff, *, back, history_path=None, show=None,
             status=None, initial=None):
     path = history_path or Path.home() / ".tactile-dice" / "history.json"
-    try:
-        with history_lock(path):
+    with ExitStack() as session:
+        try:
+            session.enter_context(history_lock(path))
+        except (ValueError, OSError) as error:
+            print(f"Cannot open design session ({error}). Existing history preserved.")
+            return 1
+        try:
             return _explore(module, choose, handoff, back=back, path=path, show=show, status=status, initial=initial)
-    except (ValueError, OSError) as error:
-        print(f"Cannot open design session ({error}). Existing history preserved.")
-        return 1
+        except (EOFError, KeyboardInterrupt):
+            return
 
 
 def _explore(module, choose, handoff, *, back, path, show, status, initial):
@@ -228,13 +239,14 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
     if status is None:
         from ocp_vscode import send_command
         status = lambda: send_command("status", port=3939)
+    unfinished = Draft(module, path)
     try:
         history = History(module, path)
     except (ValueError, KeyError, TypeError, OSError) as error:
         print(f"Cannot open design history ({error}). Existing file preserved.")
-        return 1
-
-    unfinished = Draft(module, path)
+        if not unfinished.saved:
+            return 1
+        history = History(module, path, read_only=True)
 
     @lru_cache(maxsize=4)
     def shape(spec):
@@ -289,6 +301,22 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         for note, labels in notes.items():
             print(f"  {', '.join(labels) + ': ' if pinned else ''}{note}")
 
+    def restore_preview(spec, reference, *, active=None, reset=False):
+        # A rejected proposal may still be on screen after a lost acknowledgement.
+        while True:
+            try:
+                display(spec, reference, reset=reset, active=active)
+                return
+            except Exception as error:
+                print(f"Could not restore the current preview ({error}).")
+                print("The viewer may show an earlier choice. The settings below are current.")
+                answer = choose("Restore preview", (("retry", "Try again", ""),),
+                                allow_back=True, back_label="continue without a preview")
+                if answer is None:
+                    raise EOFError
+                if answer == back:
+                    return
+
     def change_view(spec, reference, active=None):
         nonlocal view
         selected = choose("View", (
@@ -296,7 +324,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             ("natural", "Natural", "Colour just the numbers"),
             ("single", "Single colour", "See the whole die in ivory"),
         ), allow_back=True)
-        if selected not in (None, back) and (selected != view or highlighted):
+        if selected not in (None, back) and (selected != view or highlighted or displayed is None):
             old = view
             view = selected
             try:
@@ -351,6 +379,8 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             rows.append(("surprise", "Surprise me", "Change only this setting"))
         while True:
             title = prefix + variations.TRAIT_LABELS[key]
+            if displayed is None:
+                title = "Preview out of date. Press V to refresh.\n" + title
             if prefix:
                 title += "\n" + QUESTIONS[key]
             selected = choose(title, tuple(rows),
@@ -388,7 +418,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 if preview is None:
                     return None
                 if preview == back:
-                    preview_choice(spec, reference, reset=False, active=key)
+                    restore_preview(spec, reference, active=key)
                     continue
                 item = preview
                 compare(spec, item)
@@ -398,7 +428,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 if answer is None:
                     return None
                 if answer == back:
-                    preview_choice(spec, reference, reset=False, active=key)
+                    restore_preview(spec, reference, active=key)
                     continue
             return item
 
@@ -473,15 +503,17 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 if result is None:
                     return None, None
                 if result == back:
-                    preview_choice(draft, reference, reset=False, active=key)
+                    restore_preview(draft, reference, active=key)
                     continue
                 draft = result
             index += 1
+        # Finish now leaves the cursor on the displayed question. Back from
+        # the editor still revisits the last completed choice.
+        if unfinished.saved != (draft, key):
+            unfinished.update(draft, key)
         final_step = steps[max(index - 1, 0)]
-        if unfinished.saved != (draft, final_step):
-            unfinished.update(draft, final_step)
         if highlighted:
-            preview_choice(draft, reference, reset=False)
+            restore_preview(draft, reference)
         return draft, final_step
 
     def select_design(*, startup):
@@ -532,20 +564,52 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 except OSError as error:
                     print(f"Could not update history ({error}). No designs removed.")
 
-    def remember(spec, built):
+    # A failed save can leave the active design in the draft slot. Only
+    # subsequent edits of that same design may replace it without asking.
+    pending = None
+
+    def remember(spec, built, edit_step=None):
+        nonlocal pending
+        owns_slot = built or (edit_step is not None and pending is not None
+                              and pending == current and unfinished.saved
+                              and unfinished.saved[0] == current)
         while True:
             try:
                 history.visit(spec)
             except OSError as error:
                 print(f"Could not save design history ({error}).")
-                answer = choose("Save design", (("retry", "Try again", ""),
-                                                ("continue", "Keep working", "Not saved in history")),
-                                allow_back=False)
+                steps = selection_options(module, spec)
+                step = edit_step if edit_step in steps else "size"
+                saved = unfinished.saved
+                if spec not in history.designs and (not saved or saved[0] != spec):
+                    if not saved or owns_slot:
+                        owns_slot = unfinished.update(spec, step)
+                    else:
+                        print("Another unfinished design is saved. It will stay unchanged.")
+                checkpoint = unfinished.saved and unfinished.saved[0] == spec
+                if checkpoint:
+                    print("You can resume this die from the unfinished design.")
+                elif spec not in history.designs:
+                    print("This die is only in memory. Quitting will lose it.")
+                options = [("retry", "Try again", "Save to History"),
+                           ("continue", "Keep working", "Leave History unchanged")]
+                if not checkpoint and unfinished.saved and spec not in history.designs:
+                    options.append(("replace", "Replace unfinished design",
+                                    summary(module, unfinished.saved[0])))
+                answer = choose("Save design", tuple(options), allow_back=False)
                 if answer == "retry":
                     continue
+                if answer == "replace":
+                    if not unfinished.update(spec, step):
+                        continue
+                    owns_slot = True
+                if owns_slot:
+                    pending = spec
                 return answer is not None
-            if built:
-                unfinished.update()
+            if owns_slot:
+                if unfinished.saved and unfinished.saved[0] in (spec, pending):
+                    unfinished.update()
+                pending = None
             return True
 
     current = initial
@@ -589,6 +653,8 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         labels = describe(module, current)
         reference_labels = describe(module, pinned) if pinned else None
         position = history.designs.index(current) if current in history.designs else None
+        if displayed is None:
+            print("Preview out of date. Press V to refresh before printing.")
         print(f"Design {position + 1} of {len(history.designs)}" if position is not None
               else "Current die · Not saved in history")
         if highlighted:
@@ -611,6 +677,8 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             ("surprise", "Surprise me", "Generate a new design"),
             ("history", "History", "Browse all discovered designs"),
         ])
+        if position is None:
+            options.append(("save", "Save to History", "Keep this design"))
         if position is not None and position > 0:
             options.append(("previous", "Previous design", ""))
         if position is not None and position + 1 < len(history.designs):
@@ -629,6 +697,10 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         next_step = last_step
         building = action in ("new", back) or action.startswith("goto:")
         try:
+            if action == "save":
+                if not remember(current, False, "size"):
+                    return
+                continue
             if action == "paper":
                 from cad_workspace.export import repo_root
                 from .printing import print_current, print_details
@@ -705,9 +777,15 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                     return
                 if candidate == back:
                     print("Your current settings are unchanged.")
-                    preview_choice(current, pinned, reset=False)
+                    restore_preview(current, pinned)
                     continue
-            if (building or candidate != current) and not remember(candidate, building):
+            edit_step = None if action in ("history", "previous", "next", "restore") else action
+            if (building and action not in ("new", "history")
+                    and candidate == current and position is None):
+                # Revisiting an unchanged setting cannot undo a history removal.
+                if pending != current and unfinished.saved and unfinished.saved[0] == current:
+                    unfinished.update()
+            elif (building or candidate != current) and not remember(candidate, building, edit_step):
                 return
         except (EOFError, KeyboardInterrupt):
             return
@@ -718,10 +796,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 print(error)
             else:
                 print(f"Could not complete {action}: {error}. Current selection kept.")
-            try:
-                display(current, pinned, reset=True)
-            except Exception:
-                print("Could not restore the viewer. Check the connection.")
+            restore_preview(current, pinned, reset=True)
             continue
         if not building and candidate != current:
             next_step = None

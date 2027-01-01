@@ -49,6 +49,11 @@ Run **Tasks → Run Task → CAD: Open Designer**, select Tactile Dice and Desig
   or press **B** to choose something else at that step.
   The builder saves one unfinished die and its step in `~/.tactile-dice/history.draft.json`.
   Use **Resume unfinished design** at startup or in History after quitting mid-build.
+  If a History save fails, you can retry or keep working. The designer uses
+  the unfinished slot for recovery when available and asks before replacing
+  another draft. **Save to History** saves an open die again after removal.
+  If the viewer loses its connection during a change, check the settings
+  shown in the terminal and press **V** to refresh the preview.
   Completed designs stay in history. Intermediate previews do not.
   Later sessions offer **New design** and the saved designs, with **Last viewed** marked.
   **History** stores distinct designs in discovery order in `~/.tactile-dice/history.json`.

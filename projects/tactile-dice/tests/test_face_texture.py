@@ -198,3 +198,24 @@ def test_light_texture_core_follows_all_six_compact_crowns(base):
             plane = profile.plane(face, offset, 0)
             assert core.isInside((plane.origin - plane.zDir.multiply(depth + .001)).toTuple())
             assert not core.isInside((plane.origin - plane.zDir.multiply(depth - .001)).toTuple())
+
+
+def test_pebble_light_grain_border_preserves_detail_and_counts():
+    from collections import Counter
+    from tactile_dice.blueprints.d6.parameters import FACE_VALUES
+
+    body = BodySpec(base="pebble", texture="grain", coverage="border", strength="subtle")
+    die, groups = project.build_preview_spec(project.DesignSpec(body.slug, "pips", "bold", "16"))
+    assert die.isValid() and len(die.Solids()) == 1
+
+    def face_counts(group):
+        counts = Counter()
+        for face in group.Faces():
+            point = face.Center().toTuple()
+            axis = max(range(3), key=lambda i: abs(point[i]))
+            counts[("+" if point[axis] > 0 else "-") + "XYZ"[axis]] += 1
+        return counts
+
+    parts = {name: group for name, group, _ in groups}
+    assert face_counts(parts["Markings"]) == FACE_VALUES
+    assert set(face_counts(parts["Texture"])) == set(FACE_VALUES)

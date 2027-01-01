@@ -541,3 +541,110 @@ def test_direct_retry_keeps_accepted_border(monkeypatch, tmp_path):
     session(monkeypatch, path, actions, show, check_preview=crowded)
     result = resolve_body_spec(History(project, path).designs[-1].body)
     assert (result.texture, result.coverage) == ("woven", "border")
+
+
+def test_resume_after_failed_selection_at_every_step(monkeypatch, tmp_path):
+    from tactile_dice.explorer import Draft
+
+    draft = DesignSpec(**project.resolve_design("d6", {"texture": "woven"}))
+    for step in describe(project, draft):
+        path = tmp_path / step / "history.json"
+        checkpoint = Draft(project, path)
+        assert checkpoint.update(draft, step)
+        attempted = []
+
+        def reject_edit(spec):
+            if spec != draft:
+                attempted.append(spec)
+                raise ValueError("invalid geometry")
+
+        # All menus have a different second choice for this baseline.
+        session(monkeypatch, path, ["resume", "1", None], Mock(), check_preview=reject_edit)
+        assert len(attempted) == 1, step
+        assert Draft(project, path).saved == (draft, step)
+        assert not path.exists()
+
+
+def test_direct_save_failure_and_recovery(monkeypatch, tmp_path):
+    from tactile_dice.explorer import Draft
+
+    path = tmp_path / "history.json"
+    visit = History.visit
+
+    def save(history, design):
+        if design.size == "20" and design.number_style == "pips":
+            raise OSError("history unavailable")
+        visit(history, design)
+
+    monkeypatch.setattr(History, "visit", save)
+    session(monkeypatch, path, ["finish", "size", "1", None], Mock())
+    draft, step = Draft(project, path).saved
+    assert draft.size == "20" and step == "size"
+    session(monkeypatch, path, ["resume", "goto:texture", "finish", None], Mock())
+    assert Draft(project, path).saved == (draft, "texture")
+    session(monkeypatch, path, ["resume", "finish", "continue", "numbers", "1", None], Mock())
+    assert Draft(project, path).saved is None
+    assert History(project, path).designs[-1].number_style == "paws"
+
+
+def test_history_damage_does_not_hide_draft(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    session(monkeypatch, path, ["1", None], Mock())
+    path.write_text("broken", encoding="utf-8")
+    _, handoff = session(monkeypatch, path, ["resume", "finish", "continue", "export", None], Mock())
+    assert handoff.call_args.kwargs["size"] == "20"
+    assert path.read_text(encoding="utf-8") == "broken"
+
+
+def test_revisiting_steps_does_not_undo_clear(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    session(monkeypatch, path, ["finish", "history", "erase", "confirm", "back", "finish", None], Mock())
+    assert not History(project, path).designs
+    assert not path.with_suffix(".draft.json").exists()
+
+
+def test_remove_every_position_preserves_remaining_order_and_cursor(tmp_path):
+    designs = [DesignSpec(project.make_custom_body_slug("balanced"), style)
+               for style in list(project.MARK_OPTIONS)[:5]]
+    path = tmp_path / "history.json"
+    for count in range(1, len(designs) + 1):
+        for current in range(count):
+            for removed in range(count):
+                history = History(project, path)
+                history.save(designs[:count], current)
+                history.remove(removed)
+                loaded = History(project, path)
+                expected = designs[:removed] + designs[removed+1:count]
+                assert loaded.designs == expected
+                if not expected:
+                    assert loaded.index == -1
+                elif current != removed:
+                    assert loaded.designs[loaded.index] == designs[current]
+                else:
+                    assert loaded.index == min(current, len(expected)-1)
+
+
+def test_declined_proposal_retries_restoring_original(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    show = Mock(side_effect=[None, None, None, RuntimeError("offline"), None])
+    actions = ["0", "1", "0", "10", "back", "retry", "finish", None]
+    session(monkeypatch, path, actions, show)
+    assert show.call_count == 5
+    assert describe(project, History(project, path).designs[0])["base"] == "Mochi"
+
+
+def test_failed_direct_edit_save_protects_unrelated_draft(monkeypatch, tmp_path):
+    path = tmp_path / "history.json"
+    session(monkeypatch, path, ["finish", "new", "2", None], Mock())
+    original = path.with_suffix(".draft.json").read_bytes()
+    visit = History.visit
+
+    def save(history, spec):
+        if spec.size == "20":
+            raise OSError("unavailable")
+        visit(history, spec)
+
+    monkeypatch.setattr(History, "visit", save)
+    session(monkeypatch, path, ["0", "size", "1", "continue", None], Mock())
+    assert path.with_suffix(".draft.json").read_bytes() == original
+    assert len(History(project, path).designs) == 1
