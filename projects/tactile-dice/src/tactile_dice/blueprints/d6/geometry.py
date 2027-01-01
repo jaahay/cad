@@ -134,6 +134,13 @@ def crowned_cube(edge_radius: float, crown_radius: float, *,
     """
     # A concentric inner surface limits texture depth even across the fillet.
     body = rounded_cube(edge_radius - inset, size=SIZE - 2*inset)
+    if not cylindrical:
+        # A sphere tangent to a flat face can yield an empty intersection.
+        # Extend stock through each tangent point, entirely within the flat
+        # land. The six crowns remove all of it, preserving the exact fillet.
+        width = HALF - edge_radius
+        body = body.fuse(*(box_shape(width, width, 1).moved(
+            face_plane(face, 0, 0, HALF - inset).location) for face in FACES))
     for face in FACES:
         center = face_point(face, 0.0, 0.0, HALF - crown_radius)
         if cylindrical:
@@ -143,7 +150,10 @@ def crowned_cube(edge_radius: float, crown_radius: float, *,
                 crown_radius - inset, SIZE + 2.0, cq.Vector(*origin), cq.Vector(*axis),
             )
         else:
-            crown = wp_solid(cq.Workplane("XY").sphere(crown_radius - inset).translate(center))
+            # Keep the sphere's poles and longitude seam outside the face.
+            frame = cq.Plane(center, xDir=-cq.Vector(*face_normal(face)),
+                             normal=face_point(face, 1, 0, 0))
+            crown = cq.Solid.makeSphere(crown_radius - inset, angleDegrees1=-90).moved(frame.location)
         body = body.intersect(crown)
     return body
 
