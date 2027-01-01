@@ -65,7 +65,6 @@ def interactive(projects):
         while True:
             action = select(spec.display_name, activities, back=True)
             if action is None:
-                print("No files created.")
                 return 0
             if action == "back":
                 break
@@ -78,8 +77,6 @@ def interactive(projects):
             result = app.interact(action, module, blueprint)
             if result == "back":
                 continue
-            if result == "quit":
-                print("No files created.")
             return result if isinstance(result, int) else 0
 
 

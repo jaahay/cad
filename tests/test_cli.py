@@ -100,11 +100,11 @@ def test_unrelated_project_is_never_imported(monkeypatch, tmp_path):
     assert cli.main(["export", "weekly-pill-organizer"]) == 0
 
 
-def test_back_then_roll_summary(monkeypatch, capsys):
-    answers = iter(["2", "b", "1", "4", "1 1 1 1 1 1 0 1"])
+def test_back_then_inspiration_book(monkeypatch, capsys):
+    answers = iter(["2", "b", "1", "2", "q"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
     assert cli.main([]) == 0
-    assert "Readable rolls: 6 of 7" in capsys.readouterr().out
+    assert "The Button Cushion" in capsys.readouterr().out
 
 
 def test_failed_history_startup_returns_failure(monkeypatch, tmp_path):

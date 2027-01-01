@@ -18,26 +18,6 @@ from cad_workspace.export import export_parts, normalize_stl, repo_root
 PROJECT_SLUG = "tactile-dice"
 BACK = "__back__"
 
-BODY_SOURCE_OPTIONS = (
-    ("preset", "Choose a starting design", "Start with a shape and matching details."),
-    ("custom", "Build your own", "Pick the shape, edges, corners, faces and texture."),
-)
-
-BATCH_TRAIT_OPTIONS = (
-    ("base", "Shape", "Compare shapes."),
-    ("edge", "Edges", "Compare grooves, ribs and other edge details."),
-    ("corner", "Corners", "Compare the details at each tip."),
-    ("face", "Faces", "Compare the frames around the numbers."),
-    ("texture", "Texture", "Compare patterns you can feel."),
-    ("coverage", "Texture placement", "Compare Whole face and Around the edges."),
-    ("strength", "Texture depth", "Compare Light, Medium and Deep."),
-    ("numbers", "Numbers", "Compare dots, pictures and symbols."),
-    ("size", "Size", "Compare 16, 20 and 24 mm."),
-    ("intensity", "Number depth", "Compare Shallow, Medium, and Deep."),
-    ("surprise", "Surprise me", "Let the designer choose what to vary."),
-)
-
-
 def handoff_api():
     """Load project-specific handoff helpers after project discovery sets sys.path."""
     return import_module("tactile_dice.handoff")
@@ -97,7 +77,7 @@ def print_options(module) -> None:
         for slug, label, description in rows:
             print(f"  {label:<{width}}  {description:<{detail}}  [id: {slug}]")
         print()
-    print("Batch settings:", ", ".join(key for key, _, _ in BATCH_TRAIT_OPTIONS))
+    print("Batch settings:", ", ".join(batch_traits()))
     print("For scripted use (omitted settings use their defaults):")
     print("  uv run cad export tactile-dice --size 20 --handoff")
     print("  uv run cad batch tactile-dice --vary size")
@@ -123,6 +103,7 @@ def choose(
     default: str | None = None,
     steps: tuple[tuple[str, str, str], ...] = (),
     on_view=None,
+    search_terms=None,
 ) -> str | None:
     # Small menus retain their ordinary numbered presentation. Large catalogues
     # offer search and paging with stable original choice numbers.
@@ -145,7 +126,7 @@ def choose(
     if default is not None:
         commands = f"Enter to keep current, {commands}"
     shortcut_keys = {"new": "d", "surprise": "s", "history": "h", "reference": "r",
-                     "clear": "c", "export": "e", "previous": "p", "next": "n"}
+                     "clear": "c", "export": "e", "previous": "p", "next": "n", "view": "v"}
     shortcuts = {shortcut_keys[key]: key for key, _, _ in options
                  if key in shortcut_keys and not (paged and shortcut_keys[key] in {"n", "p"})}
     width = max((len(label) + (4 if shortcut_keys.get(key) in shortcuts else 0)
@@ -208,7 +189,7 @@ def choose(
             query = raw[1:].strip()
             matching = tuple(
                 row for row in entries
-                if not query or query in " ".join(row[1]).casefold()
+                if not query or query in " ".join((*row[1], (search_terms or {}).get(row[1][0], ""))).casefold()
             )
             page = 0
             redraw = True
@@ -230,103 +211,6 @@ def choose(
                 print(f"Selected {label}", flush=True)
                 return key
         print("That choice was not recognized.")
-
-
-def choose_custom_body(module) -> str | None:
-    """Interactively compose one public body specification."""
-    steps = ("base", "edge", "corner", "face", "texture", "coverage", "strength")
-    titles = {
-        "base": "Choose a shape",
-        "edge": "Choose edges",
-        "corner": "Choose corners",
-        "face": "Choose faces",
-        "texture": "Choose a texture",
-        "coverage": "Choose texture placement",
-        "strength": "Choose texture depth",
-    }
-    selected: dict[str, str] = {}
-    index = 0
-
-    while index < len(steps):
-        trait = steps[index]
-        if trait == "base":
-            options = tuple(module.base_options())
-        elif trait == "edge":
-            options = tuple(module.edge_options(selected["base"]))
-        elif trait == "corner":
-            options = tuple(module.corner_options(selected["base"], selected["edge"]))
-        elif trait in ("coverage", "strength"):
-            if selected["texture"] == "plain":
-                break
-            options = tuple((k, *v) for k, v in variations().FINISH_OPTIONS[trait].items())
-        elif trait == "texture":
-            options = module.texture_options(**selected)
-        elif trait == "face":
-            options = tuple(module.face_options(selected["base"], selected["edge"]))
-        else:
-            raise AssertionError(trait)
-
-        choice = choose(titles[trait], options, allow_back=True)
-        if choice is None:
-            return None
-        if choice == BACK:
-            if index == 0:
-                return BACK
-            index -= 1
-            for later_trait in steps[index:]:
-                selected.pop(later_trait, None)
-            continue
-
-        selected[trait] = choice
-        index += 1
-
-    return module.make_custom_body_slug(**selected)
-
-
-def choose_body(module) -> str | None:
-    while True:
-        source = choose("Choose how to start", BODY_SOURCE_OPTIONS, allow_back=True)
-        if source is None or source == BACK:
-            return source
-
-        if source == "preset":
-            body = choose(
-                "Choose a starting design",
-                tuple(module.body_options()),
-                allow_back=True,
-            )
-        elif source == "custom":
-            body = choose_custom_body(module)
-        else:
-            raise AssertionError(source)
-
-        if body == BACK:
-            continue
-        return body
-
-
-def confirm_design(
-    body_label: str,
-    number_label: str,
-    intensity_label: str,
-    prompt: str,
-) -> str:
-    print()
-    print("Your die:")
-    print(f"  Shape:         {body_label}")
-    print(f"  Numbers:       {number_label}")
-    print(f"  Number depth:  {intensity_label}")
-    print()
-
-    while True:
-        raw = input(f"{prompt} [Y] Yes  [B] Back  [Q] Quit: ").strip().lower()
-        if raw in {"", "y", "yes"}:
-            return "create"
-        if raw in {"b", "back"}:
-            return "back"
-        if raw in {"q", "quit"}:
-            return "quit"
-        print("Enter Y, B, or Q.")
 
 
 def option_by_slug(
@@ -556,159 +440,7 @@ def _write_candidates(module, api, output, specs, baseline, requested_trait, var
     return candidates
 
 
-def run_single_interactive(module) -> str:
-    number_styles = tuple(module.mark_options())
-    intensities = tuple(module.intensity_options())
-
-    while True:
-        body = choose_body(module)
-        if body is None:
-            return "quit"
-        if body == BACK:
-            return "back"
-
-        while True:
-            number_style = choose(
-                "Choose numbers",
-                number_styles,
-                allow_back=True,
-            )
-            if number_style is None:
-                return "quit"
-            if number_style == BACK:
-                break
-
-            while True:
-                intensity = choose(
-                    "Choose number depth",
-                    intensities,
-                    allow_back=True,
-                )
-                if intensity is None:
-                    return "quit"
-                if intensity == BACK:
-                    break
-                size = choose("Choose die size", tuple(
-                    (key, *info) for key, info in module.SIZE_OPTIONS.items()
-                ), allow_back=True)
-                if size is None:
-                    return "quit"
-                if size == BACK:
-                    continue
-
-                body_label = f"{module.body_label(body)} · {size} mm"
-                number_label = option_by_slug(number_styles, number_style)[1]
-                intensity_label = option_by_slug(intensities, intensity)[1]
-                action = confirm_design(
-                    body_label,
-                    number_label,
-                    intensity_label,
-                    "Create print handoff?",
-                )
-                if action == "quit":
-                    return "quit"
-                if action == "back":
-                    continue
-
-                create_handoff(module, body, number_style, intensity, size=size)
-                return "created"
-
-
-def run_batch_interactive(module) -> str:
-    number_styles = tuple(module.mark_options())
-    intensities = tuple(module.intensity_options())
-
-    while True:
-        body = choose_body(module)
-        if body is None:
-            return "quit"
-        if body == BACK:
-            return "back"
-
-        while True:
-            number_style = choose(
-                "Choose numbers for the starting die",
-                number_styles,
-                allow_back=True,
-            )
-            if number_style is None:
-                return "quit"
-            if number_style == BACK:
-                break
-
-            while True:
-                intensity = choose(
-                    "Choose number depth for the starting die",
-                    intensities,
-                    allow_back=True,
-                )
-                if intensity is None:
-                    return "quit"
-                if intensity == BACK:
-                    break
-                size = choose("Choose die size", tuple(
-                    (key, *info) for key, info in module.SIZE_OPTIONS.items()
-                ), allow_back=True)
-                if size is None:
-                    return "quit"
-                if size == BACK:
-                    continue
-
-                baseline = design_ref(module, body, number_style, intensity, size)
-                available = variations().available_traits(baseline.spec)
-                options = tuple(
-                    option for option in BATCH_TRAIT_OPTIONS
-                    if option[0] in (*available, "surprise")
-                )
-                while True:
-                    requested_trait = choose(
-                        "What should change?",
-                        options,
-                        allow_back=True,
-                    )
-                    if requested_trait is None:
-                        return "quit"
-                    if requested_trait == BACK:
-                        break
-
-                    varied_trait = variations().resolve_trait(baseline.spec, requested_trait)
-                    specs = variations().variation_specs(baseline.spec, varied_trait)
-
-                    print()
-                    print("Prototype batch:")
-                    print(
-                        f"  Starting die: {baseline.shape_label} + "
-                        f"{baseline.number_label} + {baseline.intensity_label}"
-                    )
-                    if requested_trait == "surprise":
-                        print(f"  Surprise:     {variations().TRAIT_LABELS[varied_trait]}")
-                    else:
-                        print(f"  Change:       {variations().TRAIT_LABELS[varied_trait]}")
-                    print(f"  Pieces:       {len(specs)}")
-
-                    action = confirm_design(
-                        f"{baseline.shape_label} · {size} mm",
-                        baseline.number_label,
-                        baseline.intensity_label,
-                        "Create prototype batch?",
-                    )
-                    if action == "quit":
-                        return "quit"
-                    if action == "back":
-                        continue
-
-                    create_prototype_batch(
-                        module,
-                        body,
-                        number_style,
-                        intensity,
-                        requested_trait,
-                        size=size, resolved_trait=varied_trait,
-                    )
-                    return "created"
-
-
-def run_explorer(module, initial=None) -> int:
+def run_explorer(module, initial=None):
     from .explorer import explore
     return explore(module, choose, create_handoff, back=BACK, initial=initial) or 0
 
@@ -764,7 +496,8 @@ def batch(module, blueprint, values, trait):
 
 
 def batch_traits():
-    return tuple(key for key, _, _ in BATCH_TRAIT_OPTIONS)
+    traits = variations()
+    return (*traits.BODY_TRAITS, *traits.FINISH_OPTIONS, "numbers", "size", "intensity", "surprise")
 
 
 def add_roll_arguments(parser):
@@ -779,39 +512,17 @@ def rolls(args):
 
 
 def activities(commands):
-    return [("design", commands["design"]), ("export", "Make print files"),
-            ("batch", commands["batch"]), ("rolls", commands["rolls"]),
-            ("paper", "Print The Little Dice Workshop (PDF)")]
+    return [("design", "Designer"), ("book", "Inspiration Book")]
 
 
 def interact(action, module, blueprint):
-    if action == "paper":
-        from .printing import workshop
-        try:
-            return workshop(repo_root() / "build" / PROJECT_SLUG / "workshop", choose, BACK)
-        except Exception as error:
-            print(f"Could not prepare the PDF ({error}).")
-            return "back"
     if action == "design":
         return design(module, blueprint, {})
-    if action == "export":
-        return run_single_interactive(module)
-    if action == "batch":
-        return run_batch_interactive(module)
-    while True:
-        entry = input("Counts for faces 1–6, unclear rolls and off-tray rolls (B back, Q quit): ").strip()
-        if entry.lower() in ("b", "q"):
-            return "back" if entry.lower() == "b" else "quit"
-        try:
-            counts = list(map(int, entry.split()))
-            if len(counts) not in (6, 8):
-                raise ValueError("Enter six face counts, optionally followed by both extra counts.")
-            extra = counts[6:] or [0, 0]
-            api = import_module("tactile_dice.assessment")
-            print_roll_summary(api.summarize_rolls(counts[:6], cocked=extra[0], off_tray=extra[1]))
-            return 0
-        except ValueError as error:
-            print(error)
+    if action == "book":
+        from .book import browse
+        folder = repo_root() / "build" / PROJECT_SLUG / "workshop"
+        return browse(module, choose, create_handoff, BACK, folder)
+    raise ValueError(f"Unknown activity: {action}")
 
 
 def uses_design(command):
@@ -831,7 +542,8 @@ def execute(args, module, blueprint, values):
     if args.command == "rolls":
         rolls(args)
     elif args.command == "design":
-        return design(module, blueprint, values)
+        result = design(module, blueprint, values)
+        return 0 if result == "back" else result
     elif args.command == "batch":
         batch(module, blueprint, values, args.vary)
     elif args.command == "export":

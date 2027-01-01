@@ -14,7 +14,11 @@ These files are an independent editorial collection. The designer never reads th
 
 ## Print on paper
 
-In **uv run cad → Tactile Dice → Print The Little Dice Workshop (PDF)**, choose **One design** for a named portrait, one spread, the complete inspiration book, or the selection sheets. The application builds the drawings locally and opens the PDF for printing. Generating a whole collection takes longer than one page. For the die already on screen, use **Design your die → Print this design**. That uses the finished model at a standard viewing angle. Add an optional name and short description for the PDF. Press Enter to skip either field or type `/back` to cancel. These details leave your design and History unchanged.
+Open **Tactile Dice → Inspiration Book**. Search with `/leaves`, choose a title or try **Surprise me**. **V** shows the die in OCP and **E** writes both editable STEP and printable STL files. **Make it my own** opens an independent copy in Designer. Only Designer writes personal history.
+
+Choose **Print this design** on a title for a single PDF, or **Print on paper** in the catalogue for a spread, the complete book or the selection sheets. Designer also offers **Print this design** for a personal portrait with an optional name and description.
+
+To extend the book, add a page with three titled recipes and captions in [book.toml](book.toml). Use designer setting IDs. Every entry supplies the same recipe for preview, export, paper and customization.
 
 [Book](book.toml) includes **The window seat**, where Rain on the Pane, The Tailor’s Cushion and Catnap tell a rainy afternoon story. **A Sunday outing** takes Sunday Best through Enchanted Forest to Mountain Explorer. Japanese Garden now uses Sandstone, Bamboo and Shells at 20 mm. **The tailor’s table** pairs The Little Tailor, Teddy's Favourite and The Velvet Cushion. **Hidden treasures** brings together The Upholsterer, Honeybee and Treasure Island. The simpler honeycomb border with flowers is still available as Wildflower. **A bedtime story** begins with Grandma’s Quilt and ends with The Sleeping Dragon. **Under the night sky** follows The Cartographer from The Astronomer’s Pocket to Moonlit Sea. Other portraits can explore an idea before its full concept is buildable.
 

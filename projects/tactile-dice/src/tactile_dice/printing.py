@@ -194,13 +194,19 @@ def print_current(folder, spec, surfaces, *, name="", description=""):
     show_pdf(path)
 
 
+def print_portrait(folder, title, entry, spec, surfaces):
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / (entry["name"].replace(" ", "-") + ".pdf")
+    portraits(path, [{"title": title, "designs": [entry]}], current=(spec, surfaces))
+    show_pdf(path)
+
+
 def workshop(folder, choose, back):
     spreads = pages()
     options = [(str(i), item["title"], "One page · three designs")
                for i, item in enumerate(spreads)]
     options += [("all", "Inspiration book", "All portrait pages"),
-                ("choices", "Pick and choose", "CAD selection sheets"),
-                ("one", "One design", "Choose a single portrait")]
+                ("choices", "Pick and choose", "CAD selection sheets")]
     while True:
         answer = choose("Print on paper", options, allow_back=True)
         if answer is None:
@@ -220,18 +226,7 @@ def workshop(folder, choose, back):
             reference_sheets(path, None if trait == "all" else trait)
             show_pdf(path)
             return "back"
-        if answer == "one":
-            entries = [(page["title"], item) for page in spreads for item in page["designs"]]
-            rows = [(str(i), item["name"], title) for i, (title, item) in enumerate(entries)]
-            choice = choose("Choose a design", rows, allow_back=True)
-            if choice is None:
-                return "quit"
-            if choice == back:
-                continue
-            title, item = entries[int(choice)]
-            selected = [{"title": title, "designs": [item]}]
-            name = item["name"]
-        elif answer == "all":
+        if answer == "all":
             selected = spreads
             name = "The Little Dice Workshop"
         else:

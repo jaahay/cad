@@ -205,8 +205,43 @@ class History:
         self.designs, self.index = designs, index
 
 
+def model_cache(module):
+    """Keep recent solids, illustrated groups and checks together for a session."""
+    @lru_cache(maxsize=4)
+    def shape(spec):
+        print("Building", summary(module, spec), flush=True)
+        die, groups = module.build_preview_spec(spec)
+        screen = screen_die(die, int(spec.size))
+        screen["quality_notes"].extend(design_notes(spec))
+        return die, groups, screen
+
+    return shape
+
+
+def show_scene(objects, names, colors, *, reset=True, show=None, status=None):
+    from ocp_vscode import Camera, Render
+    if show is None:
+        from ocp_vscode import show
+    if status is None:
+        from ocp_vscode import send_command
+        status = lambda: send_command("status", port=3939)
+    with warnings.catch_warnings():
+        # Same-sized edits deliberately preserve the user's angle and zoom.
+        warnings.filterwarnings("ignore", message=r"^reset_camera is set to KEEP\.",
+                                category=UserWarning)
+        try:
+            deliver_scene(show, status, objects, names=names, colors=colors,
+                          modes=[Render.FACES] * len(objects),
+                          axes=False, axes0=False, grid=False, metalness=0.0, roughness=0.65,
+                          reset_camera=Camera.RESET if reset else Camera.KEEP, port=3939)
+        except Exception as error:
+            raise ViewerError(f"Could not show the die in the viewer ({error}). "
+                              "Check the connection on port 3939.") from error
+
+
+
 def explore(module, choose, handoff, *, back, history_path=None, show=None,
-            status=None, initial=None):
+            status=None, initial=None, models=None, origin="Tactile Dice"):
     path = history_path or Path.home() / ".tactile-dice" / "history.json"
     with ExitStack() as session:
         try:
@@ -215,18 +250,13 @@ def explore(module, choose, handoff, *, back, history_path=None, show=None,
             print(f"Cannot open design session ({error}). Existing history preserved.")
             return 1
         try:
-            return _explore(module, choose, handoff, back=back, path=path, show=show, status=status, initial=initial)
+            return _explore(module, choose, handoff, back=back, path=path, show=show, status=status, initial=initial,
+                            models=models, origin=origin)
         except (EOFError, KeyboardInterrupt):
             return
 
 
-def _explore(module, choose, handoff, *, back, path, show, status, initial):
-    from ocp_vscode import Camera, Render
-    if show is None:
-        from ocp_vscode import show
-    if status is None:
-        from ocp_vscode import send_command
-        status = lambda: send_command("status", port=3939)
+def _explore(module, choose, handoff, *, back, path, show, status, initial, models, origin):
     unfinished = Draft(module, path)
     try:
         history = History(module, path)
@@ -236,14 +266,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             return 1
         history = History(module, path, read_only=True)
 
-    @lru_cache(maxsize=4)
-    def shape(spec):
-        print("Building", summary(module, spec), flush=True)
-        die, groups = module.build_preview_spec(spec)
-        screen = screen_die(die, int(spec.size))
-        screen["quality_notes"].extend(design_notes(spec))
-        return die, groups, screen
-
+    shape = models or model_cache(module)
     view = "illustrated"
     highlighted = None
     displayed = None
@@ -270,18 +293,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 colors.append(color)
             for note in screen["quality_notes"]:
                 notes.setdefault(note, []).append(label)
-        with warnings.catch_warnings():
-            # Same-sized edits deliberately preserve the user's angle and zoom.
-            warnings.filterwarnings("ignore", message=r"^reset_camera is set to KEEP\.",
-                                    category=UserWarning)
-            try:
-                deliver_scene(show, status, objects, names=names, colors=colors,
-                              modes=[Render.FACES] * len(objects),
-                              axes=False, axes0=False, grid=False, metalness=0.0, roughness=0.65,
-                              reset_camera=Camera.RESET if reset else Camera.KEEP, port=3939)
-            except Exception as error:
-                raise ViewerError(f"Could not show the die in the viewer ({error}). "
-                                  "Check the connection on port 3939.") from error
+        show_scene(objects, names, colors, reset=reset, show=show, status=status)
         displayed = scene
         highlighted = active if view == "illustrated" and any(
             name == FOCUS.get(active) for name, _, _ in groups) else None
@@ -566,7 +578,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
                 selection = (select_design(startup=True)
                              if history.designs or unfinished.saved else "new")
                 if selection in (None, back):
-                    return
+                    return "back" if selection == back else None
                 if selection in ("new", "resume"):
                     building = True
                     if selection == "resume":
@@ -582,8 +594,8 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
             if current is None:
                 return
             if current == back:
-                if not history.designs and not unfinished.saved:
-                    return
+                if initial is not None or (not history.designs and not unfinished.saved):
+                    return "back"
                 current = None
                 continue
             if not remember(current, building):
@@ -631,13 +643,15 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial):
         options.append(("reference", "Replace reference" if pinned else "Set reference", ""))
         if pinned:
             options.extend([("clear", "Clear reference", ""), ("restore", "Restore reference", "")])
-        options.append(("export", "Export print files", "Current die only"))
+        options.append(("export", "Export print files", "Print-ready STL and editable STEP"))
         options.append(("paper", "Print this design", "Paper PDF"))
-        action = choose("Design your die", options, allow_back=bool(last_step),
-                        back_label=f"revisit {variations.TRAIT_LABELS[last_step]}" if last_step else "go back",
+        action = choose("Design your die", options, allow_back=True,
+                        back_label=f"revisit {variations.TRAIT_LABELS[last_step]}" if last_step else f"return to {origin}",
                         steps=step_menu(current), on_view=lambda: change_view(current, pinned))
         if action is None:
             return
+        if action == back and not last_step:
+            return "back"
         candidate, reference = current, pinned
         next_step = last_step
         building = action in ("new", back) or action.startswith("goto:")

@@ -57,43 +57,27 @@ def test_cli_lists_friendly_choices_and_script_ids() -> None:
     assert "Sizes (mm): " + ", ".join(project.SIZE_OPTIONS) in result.stdout
 
 
-def test_interactive_cli_can_quit_from_workflow_menu() -> None:
-    result = run_cli(input_text="1\nq\n")
-
-    assert result.returncode == 0, result.stderr
-    assert "Design in 3D" in result.stdout
-    assert "Make print files" in result.stdout
-    assert "Create prototype batch" in result.stdout
-    assert "No files created." in result.stdout
-
-
-def test_single_die_flow_can_back_out_to_workflow_menu() -> None:
+def test_book_returns_to_the_two_activity_menu():
     result = run_cli(input_text="1\n2\nb\nq\n")
-
     assert result.returncode == 0, result.stderr
-    assert "Choose how to start" in result.stdout
-    assert result.stdout.count("2) Make print files") == 2
-    assert "No files created." in result.stdout
+    assert result.stdout.count("1) Designer") == 2
+    assert result.stdout.count("2) Inspiration Book") == 2
+    for removed in ("Make print files", "Create prototype batch", "Review physical roll results"):
+        assert removed not in result.stdout
 
 
-def test_single_die_custom_flow_exposes_semantic_body_traits() -> None:
-    result = run_cli(input_text="1\n2\n2\nq\n")
-
+def test_search_by_detail_and_browse_without_building():
+    from tactile_dice import printing
+    entries = [item for page in printing.pages() for item in page["designs"]]
+    index = next(i for i, entry in enumerate(entries) if entry["name"].endswith("s Cushion")
+                 and entry.get("texture") == "linen")
+    result = run_cli(input_text=f"1\n2\n/linen\n{index+1}\nn\np\nq\n")
     assert result.returncode == 0, result.stderr
-    assert "Choose how to start" in result.stdout
-    assert "Selected Make print files" in result.stdout
-    assert "Selected Build your own" in result.stdout
-    assert "Choose a shape" in result.stdout
-    assert "No files created." in result.stdout
-
-
-def test_batch_flow_can_back_out_to_workflow_menu() -> None:
-    result = run_cli(input_text="1\n3\nb\nq\n")
-
-    assert result.returncode == 0, result.stderr
-    assert "Choose how to start" in result.stdout
-    assert result.stdout.count("2) Make print files") == 2
-    assert "No files created." in result.stdout
+    filtered = result.stdout.split("matching 'linen'", 1)[1].split("Choose any", 1)[0]
+    assert "The Tailor" in filtered and "Catnap" not in filtered
+    assert entries[(index+1) % len(entries)]["name"] + " · " in result.stdout
+    assert "Export print files" in result.stdout and "STEP" in result.stdout
+    assert "Building " not in result.stdout
 
 
 def test_cli_help_uses_trait_language_and_output_modes() -> None:
@@ -124,19 +108,6 @@ def test_unavailable_scripted_batch_fails_before_geometry():
     assert result.returncode == 2
     assert "No compatible alternatives for Texture depth" in result.stderr
     assert "Traceback" not in result.stderr
-
-
-def test_custom_batch_interactive_menu_filters_available_traits():
-    # Create prototype batch -> custom -> Mochi + plain traits -> pips -> standard -> quit.
-    result = run_cli(input_text="1\n3\n2\n2\n1\n1\n1\n1\n1\n2\n1\nq\n")
-    assert result.returncode == 0, result.stderr
-    menu = result.stdout.split("What should change?", 1)[1]
-    assert "Shape" in menu
-    assert "Edges" in menu
-    assert "Texture" in menu
-    assert "Corners" in menu
-    assert "Faces" in menu
-    assert "Surprise me" in menu
 
 
 @pytest.mark.parametrize("body_args", [
@@ -200,27 +171,6 @@ def test_size_trial_exports_supported_candidates(monkeypatch, tmp_path):
         supported = trimesh.load_mesh(manifest.parent / entry["plate_stl"])
         assert supported.is_volume and supported.body_count == 1
         assert supported.bounds[0, 2] == pytest.approx(0, abs=0.01)
-
-
-def test_all_public_body_compositions_are_reachable_in_cli(monkeypatch):
-    from tactile_dice import project
-    from tactile_dice.blueprints.d6.body import TRAIT_OPTIONS, BodySpec
-    titles = ("Choose a shape", "Choose edges", "Choose corners", "Choose faces", "Choose a texture")
-    # Every menu value is selected at least once, without rebuilding the
-    # complete sequence of menus for each element of the Cartesian product.
-    for i in range(max(map(len, TRAIT_OPTIONS.values()))):
-        body = BodySpec(*(tuple(opts)[i % len(opts)] for opts in TRAIT_OPTIONS.values()))
-
-        def choose(title, options, **kwargs):
-            if title == "Choose texture placement":
-                return body.coverage
-            if title == "Choose texture depth":
-                return body.strength
-            trait = tuple(TRAIT_OPTIONS)[titles.index(title)]
-            assert [key for key, *_ in options] == list(TRAIT_OPTIONS[trait])
-            return getattr(body, trait)
-        monkeypatch.setattr(cli, "choose", choose)
-        assert cli.choose_custom_body(project) == body.slug
 
 
 def test_scripted_traits_and_explorer_use_blueprint_defaults(monkeypatch):

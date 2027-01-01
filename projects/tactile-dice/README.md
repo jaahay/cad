@@ -13,14 +13,14 @@ uv run cad
 Choose Tactile Dice from the project menu. The command is identical on Windows,
 macOS and Linux.
 
-Choose Design in 3D, Make print files, Create prototype batch, Review physical roll results or Print The Little Dice Workshop (PDF).
+Choose **Designer** to create or revisit a personal die, or **Inspiration Book** to explore curated designs.
 Use B to return to project selection or Q to quit.
 
-### Design in 3D
+### Designer
 
 [Start the OCP viewer in VS Code](../../README.md#live-cad-preview-in-vs-code)
 on port 3939. Stop any Preview Blueprint Changes watcher first so it won't replace your view.
-Run **Tasks → Run Task → CAD: Open Designer**, select Tactile Dice and Design in 3D, or run `uv run cad design tactile-dice`.
+Run **Tasks → Run Task → CAD: Open Designer**, select Tactile Dice and Designer, or run `uv run cad design tactile-dice`.
 
 - **Illustrated** uses copper edges, plum corners, blue frames, gold texture and teal numbers on ivory.
   The detail you edit stands out while other decorations fade. Finishing the guided builder
@@ -77,7 +77,7 @@ samples for tactile clarity, especially detailed designs. Restart after source c
 
 ### Make print files
 
-Pick one of six starting designs or choose **Build your own** to select each detail.
+From Designer or a selected book design, press **E** to export. Use `print/showcase.stl` in the slicer and `step/die.step` for CAD editing.
 
 - **Shape** — Classic, Mochi, Extra round, Beveled, Pillow, Pebble, or Barrel.
 - **Edges** — Smooth edges, Channels, Wide Channels, Scallops, Ribs, Soft Ridges, or one of the eleven patterned edges below.
@@ -97,7 +97,7 @@ Pick one of six starting designs or choose **Build your own** to select each det
 
 Try **Topographic** with Dots to trace rings around the numbers. **Knit** leaves whole V stitches wherever they fit. **Quilted** outlines little diamonds, while **Scales** uses rows of curved grooves. These are recessed patterns. The narrow **Around the edges** version uses smaller, simpler shapes. Use **Print The Little Dice Workshop → Pick and choose → Texture** for a face-on comparison.
 
-New designs start untextured. In Design in 3D, pick size and shape first, then numbers and number depth. Choose a texture to reveal texture placement and depth. Textures start at Whole face and Medium. Both placements work with every shape, edge, corner and face. Frames share space with shorter decorative bands.
+New designs start untextured. In Designer, pick size and shape first, then numbers and number depth. Choose a texture to reveal texture placement and depth. Textures start at Whole face and Medium. Both placements work with every shape, edge, corner and face. Frames share space with shorter decorative bands.
 
 The designer leaves a smooth outer land and omits pattern elements near markings. On a small, crowded face this can leave just a few elements. Try a larger size for more detail. These are engraved interpretations of materials. Full-face Wood grain bends around an off-center whorl. Woven leaves broad ribbons between paired grooves, while Linen uses finer thread pairs. Pebbled leather leaves rounded islands at the original surface. Knurled crosses diagonal channels to form raised diamonds. Narrow borders use simplified motifs.
 
@@ -147,9 +147,9 @@ Painting is optional and should stay similarly low-friction. For the next produc
 
 No primer/full-body sanding pipeline is assumed. Future CAD should prefer clean support removal, printable surfaces, and features that can accept selective paint without depending on hand finishing.
 
-### Create prototype batch
+### Scripted prototype comparisons
 
-Choose a starting design or build your own die, then pick one setting to change.
+For experiments outside the menus, run `uv run cad batch tactile-dice --vary size`. Change the argument to compare a different setting.
 
 - **Shape** — compare shapes.
 - **Edges** — compare grooves, scoops and ridges.
@@ -381,7 +381,7 @@ surface. The explicit 24 mm baseline keeps this comparison order regardless of t
 
 ## Mass balance and rolling assessment
 
-Design in 3D and dice exports check whether
+Designer and dice exports check whether
 its center of mass is near the middle, and whether it appears likely to tip
 off its edges and corners and settle on a face. If it finds a concern, it
 suggests what to check when you roll the printed die. You can still use any
@@ -427,7 +427,7 @@ physical specimen.
 | Control | | | | | | | | |
 | Variant | | | | | | | | |
 
-Choose **Review physical roll results** and enter six space-separated counts in face order from 1 through 6. Optionally append two more counts for unclear rolls and off-tray rolls, in that order. For example, `30 30 30 30 30 30 0 0` records 180 readable rolls. The equivalent scripted command is below.
+For a scripted roll analysis, supply six counts in face order and optionally specify unclear and off-tray rolls.
 
 ```powershell
 uv run cad rolls tactile-dice 30 30 30 30 30 30 --cocked 0 --off-tray 0
@@ -468,14 +468,14 @@ physical rest checks, with gentle Mochi as another useful comparison.
 
 ## [The Little Dice Workshop](workshop/README.md)
 
-In `uv run cad`, choose **Tactile Dice → Print The Little Dice Workshop (PDF)** for the inspiration book or pick-and-choose sheets. In Design your die use **Print this design** for the current die. Choose Print in the PDF viewer.
+In **Tactile Dice → Inspiration Book**, search by title, collection or characteristic with a slash, for example `/piping`. Choose a number, then use **V** to view, **E** to export, or **N** and **P** to explore adjacent designs. **Make it my own** starts a personal copy with all the selected settings. Personal edits never change the book. **Print this design** creates a single paper portrait. **Print on paper** in the catalogue offers individual pages, the entire book and selection sheets.
 
 Browse creative studies, design cards and the geometry review. Concept cards may include ideas still awaiting development.
 
 ### The Button Cushion
 
 Choose **Pillow → Smooth edges → Buttons**. The rounded tip stays at its original height.
-A recessed ring surrounds it and three short folds run out along the edges. Try Piping to add a cord between the gathered ends. The existing Cushioned Panel needs a flatter face.
+A recessed ring surrounds it and three short folds run out along the edges. Try Piping to add a cord between the gathered ends. Add a Cushioned Panel for a rounded lip around the middle.
 
 ```powershell
 uv run cad design tactile-dice --base pillow --corner buttons --size 16

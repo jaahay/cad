@@ -22,19 +22,21 @@ Choose a project and then an activity. You can make print files without opening 
 
 Run `uv run cad` or choose **CAD: Open Designer** from **Tasks: Run Task** in VS Code. Enter the number beside a choice. At the activity menu, **B** returns to project selection and **Q** quits. A project with a single blueprint skips the blueprint prompt.
 
-For a first die, select **Tactile Dice → Design in 3D**. Your first session starts with a Classic die and plain surfaces. Choose one setting at a time and watch the preview. Use **G** to choose a step by name or number, **B** for the previous step or **Finish now** to keep the remaining settings. Only the finished design enters history. Later sessions offer **New design** and all saved designs, with **Last viewed** marked.
+For a first die, select **Tactile Dice → Designer**. Your first session starts with a Classic die and plain surfaces. Choose one setting at a time and watch the preview. Use **G** to choose a step by name or number, **B** for the previous step or **Finish now** to keep the remaining settings. Only the finished design enters history. Later sessions offer **New design** and all saved designs, with **Last viewed** marked.
 
-When an option needs other changes, the menu lists them. Selecting it explains why and asks before applying them together. **Set reference** keeps one die visible while you edit the current one. **Export print files** exports only the current die. To work without a viewer, choose **Make print files** directly from the project menu.
+**Set reference** keeps one die visible while you edit another. **Export print files** exports the current die.
+
+To try a curated design, open **Tactile Dice → Inspiration Book**. Search with `/linen` or choose a title by number. Press **V** to view it in OCP, **E** to export it directly, or **Make it my own** to start a personal copy in Designer. Browsing and exporting require no viewer or personal history.
 
 ## Previewing and printing
 
 | Operation | Result |
 | --- | --- |
-| Design in 3D | Colored dice, comparison and saved design history. Printing requires an explicit export. |
+| Designer | Colored dice, comparison and saved design history. Printing requires an explicit export. |
 | Preview in 3D or `cad preview` | Canonical geometry in the viewer with no manufacturing supports or file export. |
 | `cad export PROJECT` | STEP and STL parts plus `design.json` under `build/<project>/<blueprint>/`. Parameterized designs have a design ID subdirectory. Dice also include `quality.json`. |
-| Dice **Make print files** or `--handoff` | Canonical parts, `manifest.json` and a supported `print/showcase.stl` under `build/tactile-dice/handoffs/`. |
-| Dice **Create prototype batch** | A `batch.json` summary, individual handoffs and separate STLs in `plate/` under `build/tactile-dice/prototype-batches/`. |
+| Dice **Export print files** or `--handoff` | Editable STEP, plain STL, `manifest.json` and a supported `print/showcase.stl` under `build/tactile-dice/handoffs/`. |
+| Scripted `cad batch tactile-dice` | A batch summary, individual handoffs and plate STLs under `build/tactile-dice/prototype-batches/`. |
 | Organizer **Make print files** | The same four-part export as `uv run cad export weekly-pill-organizer`. |
 
 For dice, see the [printing and finishing instructions](projects/tactile-dice/README.md#make-print-files) before slicing. Viewer colors and comparison positions stay out of the exported geometry.
