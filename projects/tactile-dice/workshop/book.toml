@@ -59,3 +59,19 @@ designs = [
  {name="The Tailor’s Cushion", size="20", base="pillow", edge="piping", corner="buttons", face="cushioned", numbers="leaves", texture="linen", coverage="full", strength="subtle", caption="Follow the cord to a button. Can you feel the little leaves among the threads?"},
  {name="Catnap", base="mochi", edge="braid", numbers="cat-faces", caption="A kitten curled up beside a braid of yarn. Turn the die to find its friends."},
 ]
+
+[[page]]
+title = "A bedtime story"
+designs = [
+ {name="Grandma's Quilt", base="pillow", edge="stitching", corner="buttons", face="cushioned", texture="quilted", numbers="hearts", caption="Start at a button and follow the stitches. How many hearts are tucked into the quilt?"},
+ {name="The Porcelain Garden", base="balanced", edge="scallops", corner="blossoms", face="contour", numbers="flowers", caption="Find the flowers inside the frame. Can you spot the tiny blossoms growing outside it?"},
+ {name="The Sleeping Dragon", base="spherocube", edge="scales", corner="stepped-caps", texture="pebbled-leather", strength="subtle", numbers="flames", caption="Tiptoe over the scales. How many little flames escaped while the dragon slept?"},
+]
+
+[[page]]
+title = "Under the night sky"
+designs = [
+ {name="The Astronomer's Pocket", base="pebble", edge="reeding", corner="dimples", texture="hammered", strength="subtle", numbers="planets", caption="Look for a ring around each planet. Which craters can you feel with your thumb?"},
+ {name="The Cartographer", base="faceted", edge="rope", corner="gemstones", texture="topographic", numbers="compass-arrows", caption="Follow the arrows across the hills. Which jewel will you reach first?"},
+ {name="Moonlit Sea", base="pebble", corner="dimples", texture="waves", numbers="crescents", caption="Rock the waves from side to side. How many moons are riding the tide?"},
+]
