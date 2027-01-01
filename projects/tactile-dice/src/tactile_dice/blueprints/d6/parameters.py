@@ -2,6 +2,10 @@
 
 SIZE = 24.0
 HALF = SIZE / 2.0
+# Physical separation between independent details, before conversion to model units.
+CLEARANCE = .40
+POCKET_POSITION = 8.18
+POCKET_RADIUS = .84
 PIP_OFFSET = 4.7
 # Keep the projected pip opening constant across intensity levels.
 PIP_OPENING_DIAMETER = 3.75

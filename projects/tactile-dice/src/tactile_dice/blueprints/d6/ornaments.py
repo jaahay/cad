@@ -42,7 +42,19 @@ def slot(x, y, length, width, angle, depth):
 def edge_tools(kind, scale):
     """One half-edge. Reserve |x| <= 3 for the rail and end before x=7."""
     depth = .34 / scale
-    if kind == "rope":
+    if kind in {"channels", "wide-channels", "soft-ridges"}:
+        if kind == "soft-ridges":
+            for y in (-.72, .72):
+                yield slot(5.1, y, 3.8, .72, 0, depth+.08)
+        else:
+            wide = kind == "wide-channels"
+            yield slot(5.1, 0, 3.8, 1.68 if wide else 1.05, 0, depth+(.26 if wide else 0))
+    elif kind == "ribs":
+        for x in (3.9, 6.2):
+            yield slot(x, 0, 2.62, 1.06, 90, depth+.14)
+    elif kind == "scallops":
+        yield cq.Workplane("XY").sphere(2.4).val().translate((5.1, 0, 1.65))
+    elif kind == "rope":
         for x in (4.27, 5.98):
             yield slot(x, 0, 3.05, .76, 64, depth+.15)
     elif kind == "pearls":
@@ -85,17 +97,43 @@ def edge_tools(kind, scale):
         raise ValueError(kind)
 
 
-def half_edge(kind, scale, corner):
+def half_edge(kind, scale, space):
     # The edge axis is local X. Keep the same central contact on all 12 edges.
     # Keep a smooth bridge between the last cut and the longest gathers.
-    tools = list(edge_tools(kind, scale))
-    if corner not in ("plain", "pockets"):
-        tools = [tool.scale(.84).translate((.63, 0, 0)) for tool in tools]
-    return cq.Compound.makeCompound(tools)
+    return cq.Compound.makeCompound([space.fit(tool) for tool in edge_tools(kind, scale)])
 
 
-def cut_edges(body, kind, scale, radius, corner):
-    half = half_edge(kind, scale, corner)
+def _cylinder_drop(plane, x, y, sag, radius):
+    """Depth from a local tangent to the nearest of Barrel's three cylinders.
+
+    Project along the cutter normal, solving the circle equation in each
+    cyclic section. Subtract the roll-off already built into the tool.
+    """
+    point = plane.toWorldCoords((x, y, 0)).toTuple()
+    normal = plane.zDir.toTuple()
+    depth = sag
+    for i in range(3):
+        j = (i+1) % 3
+        u = abs(point[i]) + radius - HALF
+        v = point[j]
+        a = normal[i]**2 + normal[j]**2
+        b = u * abs(normal[i]) + v * normal[j]
+        c = u*u + v*v - radius*radius
+        if c > 0 and b > 0:
+            depth = max(depth, c / (b + sqrt(b*b-a*c)))
+    return depth - sag
+
+
+def _cylinder_tools(tools, plane, radius, cylinder):
+    for tool in tools:
+        x, y, _ = tool.Center().toTuple()
+        sag = radius - sqrt(radius*radius - y*y)
+        yield tool.translate((0, 0, -_cylinder_drop(plane, x, y, sag, cylinder)))
+
+
+def cut_edges(body, kind, scale, radius, space, *, cylinder=None):
+    # Stop before the rounded tip begins to roll away from the edge.
+    half = half_edge(kind, scale, space)
     pair = cq.Compound.makeCompound([half, half.rotate((0, 0, 0), (0, 0, 1), 180)])
     cuts = []
     for axis in range(3):
@@ -105,7 +143,11 @@ def cut_edges(body, kind, scale, radius, corner):
             normal = cq.Vector(*direction).normalized()
             center = normal.multiply((HALF-radius)*sqrt(2) + radius)
             along = tuple(int(i == axis) for i in range(3))
-            cuts.append(pair.moved(cq.Plane(center, along, normal).location))
+            plane = cq.Plane(center, along, normal)
+            stamp = pair
+            if cylinder:
+                stamp = cq.Compound.makeCompound(list(_cylinder_tools(pair.Solids(), plane, radius, cylinder)))
+            cuts.append(stamp.moved(plane.location))
     return body.cut(*cuts)
 
 
@@ -120,7 +162,10 @@ def corner_tools(kind, scale, radius):
         sag = radius - sqrt(radius**2 - x*x)
         return cq.Workplane("XY").sphere(r).val().translate((x, 0, r-d-sag))
 
-    if kind == "dimples":
+    if kind == "pockets":
+        for angle in range(0, 360, 120):
+            yield turn(bowl(1.67, .88, depth+.12), angle)
+    elif kind == "dimples":
         yield bowl(0, 1.76, depth+.12)
     elif kind == "shells":
         for angle in (-60, 0, 60):
@@ -145,7 +190,7 @@ def corner_tools(kind, scale, radius):
                 # Intersect with three tilted planes. Keep the apex between them.
                 tool = (cq.Workplane("XY", origin=(0, 0, -.20 / scale))
                         .circle(sqrt(2*radius*.20/scale - (.20/scale)**2) + .025).extrude(2).val()
-                        .rotate((0, 0, -radius), (0, 1, -radius), 34))
+                        .rotate((0, 0, -radius), (0, 1, -radius), min(34, 145/radius)))
             elif kind == "pinches":
                 tool = (slot(1.52, 0, 1.78, .72, 0, depth)
                         .rotate((0, 0, 0), (0, 1, 0), 16))
@@ -161,7 +206,7 @@ def corner_tools(kind, scale, radius):
             yield turn(tool, angle)
 
 
-def cut_corners(body, kind, scale, radius):
+def cut_corners(body, kind, scale, radius, *, cylinder=None):
     # X points down an adjoining edge. Threefold motifs share the other
     # two edge directions by rotation about the corner diagonal.
     tools = list(corner_tools(kind, scale, radius))
@@ -174,5 +219,12 @@ def cut_corners(body, kind, scale, radius):
         normal = cq.Vector(*signs).normalized()
         along = (-2*signs[0], signs[1], signs[2])
         plane = cq.Plane(normal.multiply(distance), along, normal)
+        if cylinder and kind in ("blossoms", "shells"):
+            adjusted = []
+            for tool in tools:
+                x, y, _ = tool.Center().toTuple()
+                sag = radius - sqrt(radius*radius - x*x - y*y)
+                adjusted.append(tool.translate((0, 0, -_cylinder_drop(plane, x, y, sag, cylinder))))
+            stamp = cq.Compound.makeCompound(adjusted)
         cuts.append(stamp.moved(plane.location))
     return body.cut(*cuts)

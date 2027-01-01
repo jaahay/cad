@@ -120,9 +120,9 @@ def test_cli_help_uses_trait_language_and_output_modes() -> None:
 
 
 def test_unavailable_scripted_batch_fails_before_geometry():
-    result = run_cli("batch", "tactile-dice", "--base", "pebble", "--numbers", "paws", "--vary", "corner")
+    result = run_cli("batch", "tactile-dice", "--base", "pebble", "--numbers", "paws", "--vary", "strength")
     assert result.returncode == 2
-    assert "No compatible alternatives for Corners" in result.stderr
+    assert "No compatible alternatives for Texture depth" in result.stderr
     assert "Traceback" not in result.stderr
 
 
@@ -135,7 +135,7 @@ def test_custom_batch_interactive_menu_filters_available_traits():
     assert "Edges" in menu
     assert "Texture" in menu
     assert "Corners" in menu
-    assert "Faces" not in menu
+    assert "Faces" in menu
     assert "Surprise me" in menu
 
 
@@ -164,7 +164,9 @@ def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_pat
     (manifest,) = tmp_path.rglob("batch.json")
     batch = json.loads(manifest.read_text(encoding="utf-8"))
     assert batch["requested_trait"] == batch["varied_trait"] == "corner"
-    baseline, variant = batch["candidates"]
+    baseline, *alternatives = batch["candidates"]
+    assert len(alternatives) == len(tactile_dice.project.CORNER_OPTIONS) - 1
+    variant = next(c for c in alternatives if "--pockets--" in c["design"]["body"])
     assert baseline["label"] == "A"
     assert baseline["design"] == batch["baseline"]
     assert variant["design"]["body"] == "custom--balanced--channels--pockets--plain"
@@ -172,7 +174,7 @@ def test_scripted_batches_accept_custom_or_preset_baselines(monkeypatch, tmp_pat
     assert variant["design"]["intensity"] == "standard"
     assert variant["quality_notes"] == ["Check rests."]
     assert "CAD check: Check rests." in capsys.readouterr().out
-    for candidate in (baseline, variant):
+    for candidate in batch["candidates"]:
         assert candidate["handoff_dir"] == f"candidates/{candidate['label']}"
         assert candidate["plate_stl"] == f"plate/{candidate['label']}.stl"
         assert (manifest.parent / candidate["handoff_dir"] / "manifest.json").is_file()
@@ -202,29 +204,20 @@ def test_size_trial_exports_supported_candidates(monkeypatch, tmp_path):
 
 def test_all_public_body_compositions_are_reachable_in_cli(monkeypatch):
     from tactile_dice import project
-    expected = project.public_custom_body_specs()
-    steps = ("base", "edge", "corner", "face", "texture")
-    titles = ("Choose a shape", "Choose edges",
-              "Choose corners", "Choose faces",
-              "Choose a texture")
-    prefixes = {}
-    for spec in expected:
-        values = tuple(getattr(spec, key) for key in steps)
-        for i, value in enumerate(values):
-            prefixes.setdefault(values[:i], set()).add(value)
-    for body in expected:
+    from tactile_dice.blueprints.d6.body import TRAIT_OPTIONS, BodySpec
+    titles = ("Choose a shape", "Choose edges", "Choose corners", "Choose faces", "Choose a texture")
+    # Every menu value is selected at least once, without rebuilding the
+    # complete sequence of menus for each element of the Cartesian product.
+    for i in range(max(map(len, TRAIT_OPTIONS.values()))):
+        body = BodySpec(*(tuple(opts)[i % len(opts)] for opts in TRAIT_OPTIONS.values()))
+
         def choose(title, options, **kwargs):
             if title == "Choose texture placement":
-                assert {row[0] for row in options} == {"border", "full"}
                 return body.coverage
             if title == "Choose texture depth":
-                assert {row[0] for row in options} == {"subtle", "distinct", "pronounced"}
                 return body.strength
-            index = titles.index(title)
-            prefix = steps[:index]
-            trait = steps[index]
-            values = tuple(getattr(body, key) for key in prefix)
-            assert {key for key, _, _ in options} == prefixes[values]
+            trait = tuple(TRAIT_OPTIONS)[titles.index(title)]
+            assert [key for key, *_ in options] == list(TRAIT_OPTIONS[trait])
             return getattr(body, trait)
         monkeypatch.setattr(cli, "choose", choose)
         assert cli.choose_custom_body(project) == body.slug

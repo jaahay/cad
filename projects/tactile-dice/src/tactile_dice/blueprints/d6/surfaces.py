@@ -3,9 +3,10 @@
 import cadquery as cq
 
 from .geometry import FACES, face_plane
-from .parameters import HALF
+from .parameters import CLEARANCE, HALF
 from .texture import DEPTH, cup_on_surface
 from . import patterns
+from .fields import PANEL_DEPTH
 
 
 def cut_faces(body, cutter):
@@ -26,10 +27,6 @@ def _groove(width, corner, thickness):
     return outer.val().cut(core.val())
 
 
-# Flat count fields use these same offsets for the motif tangent planes.
-PANEL_DEPTH = {"cushioned": 0.62, "beveled": 0.55}
-
-
 def decorate_face(body, face, scale=1.0):
     if face == "frame":
         tool = _groove(17.2, 2.6, 1.1)
@@ -43,6 +40,59 @@ def decorate_face(body, face, scale=1.0):
     else:
         raise ValueError(face)
     return cut_faces(body, tool)
+
+
+def shoulder_panel(body, kind, surface, interrupted):
+    """Outline a retained central pad on the actual skin.
+
+    With a texture border, place the frame at the four corners of the face.
+    The middle of each side stays available for a row of complete motifs.
+    """
+    def ring(outer, inner, radius):
+        angular = kind == "beveled"
+        band = _panel(2*outer, 3, radius, angular=angular).val()
+        corner = radius - (outer-inner)
+        if kind in ("cushioned", "beveled"):
+            # A rounded lip or straight chamfer leads down from the retained
+            # pad. Keep the upper outline outside the marking field and let
+            # the parallel skin below trim the floor to the local crown.
+            lip = .55
+            pad = _panel(2*(inner+lip), 4, corner+lip, angular=angular)
+            pad = pad.translate((0, 0, -.96)).edges(">Z")
+            pad = pad.chamfer(lip) if angular else pad.fillet(lip)
+            cap = _panel(2*inner, .2, corner, angular=angular)
+            core = pad.val().fuse(cap.val())
+        else:
+            core = _panel(2*inner, 4, corner, angular=angular).val()
+        band = band.cut(core)
+        if interrupted:
+            band = band.cut(cq.Workplane().box(10, 20, 10).val(),
+                            cq.Workplane().box(20, 10, 10).val())
+        return band
+
+    def recess(blank, footprint, depth):
+        # Spherical and cylindrical faces share the same depth limiter as textures.
+        if surface:
+            limit = surface.solid(depth)
+            # Keep neighbouring projections separate until trimmed to the skin.
+            tools = [footprint.moved(face_plane(face, 0, 0, HALF).location).cut(limit)
+                     for face in FACES]
+            return blank.cut(*tools)
+        return cut_faces(blank, footprint.intersect(
+            cq.Workplane().box(20, 20, 2).val().translate((0, 0, 1-depth))))
+
+    if kind == "nested":
+        outer = recess(body, ring(8.5, 6.8, 2.3), .24)
+        return recess(outer, ring(7.6, 6.8, 1.4), .48)
+    if kind == "contour":
+        tracks = cq.Compound.makeCompound([ring(8.58, 7.98, 2.5), ring(7.38, 6.78, 1.3)])
+        return recess(body, tracks, .39)
+    inner, radius, depth = {
+        "frame": (7.38, 2.35, .42),
+        "cushioned": (6.94, 3.35, .60),
+        "beveled": (7.15, 2.55, .52),
+    }[kind]
+    return recess(body, ring(8.45, inner, radius), depth)
 
 
 def slot(x, y, length, width, depth, angle=0):
@@ -107,41 +157,15 @@ def _strip(texture, scale=1.0, *, ripple_height=0.27):
     raise ValueError(texture)
 
 
-def _border_cells(texture, scale, strength):
-    depth = DEPTH[strength] / scale
-    # One row within the compact 1.65 mm construction terrace.
-    cells = []
-    count = int(6 * scale / 1.45)
-    for i in range(-count, count + 1):
-        x = i * 1.45 / scale
-        wp = cq.Workplane("XY", origin=(x, 0, -depth))
-        if texture == "wood-grain":
-            cells.append(slot(x, .08 * (-1)**i, 1.04 / scale, .45 / scale, depth, 9 * (-1)**i))
-            continue
-        if texture == "linen":
-            wp = wp.slot2D(.91 / scale, .46 / scale, 90 * (i % 2))
-        elif texture == "pebbled-leather":
-            wp = wp.ellipse(.49 / scale, .31 / scale, i * 23)
-        elif texture == "stippled":
-            wp = wp.circle(.27 / scale)
-        elif texture in ("honeycomb", "knurled"):
-            wp = wp.polygon(6 if texture == "honeycomb" else 4, .93 / scale)
-        else:
-            raise ValueError(texture)
-        cells.append(wp.extrude(depth + .5).val())
-    return cells
-
-
-def _curved_border(body, surface, texture, row, depth):
+def _curved_border(body, surface, texture, row, depth, center, *, short):
     # Keep the strip outside the count field. Reuse each planar footprint,
     # changing only the floor so each groove follows its local surface.
     # The outermost 16 mm Mochi pip ends at 6.89 in the construction
     # frame. Even a 1.54-wide flute leaves over 0.4 physical mm clear.
-    center = 8.4
     if texture == "hammered":
         cups = []
         for face in FACES:
-            for x in (-5.4, -3.6, -1.8, 0, 1.8, 3.6, 5.4):
+            for x in ((-3.6, -1.8, 0, 1.8, 3.6) if short else (-5.4, -3.6, -1.8, 0, 1.8, 3.6, 5.4)):
                 for u, v in ((x, center), (x, -center), (center, x), (-center, x)):
                     cups.append(cup_on_surface(surface, face, u, v, .62, depth))
         return body.cut(*cups)
@@ -159,7 +183,7 @@ def _curved_border(body, surface, texture, row, depth):
     return body
 
 
-def apply_texture(body, texture, inset, scale=1.0, strength="distinct", *, surface=None):
+def apply_texture(body, texture, inset, scale=1.0, strength="distinct", *, surface=None, short=False, inset_band=False, extent=0.):
     # Repeat the same band on all four sides, clear of both the 6.75 mm
     # inner panel boundary and the outer land that supports a face-down die.
     center = 7.75
@@ -180,9 +204,25 @@ def apply_texture(body, texture, inset, scale=1.0, strength="distinct", *, surfa
             row = [tool.translate((0, 0, (original-target)/scale)) for tool in row]
     else:
         row = (list(patterns.border(texture, scale, DEPTH[strength]))
-               if texture in patterns.OPTIONS else _border_cells(texture, scale, strength))
+               if texture in patterns.OPTIONS else patterns.small_border(texture, scale, DEPTH[strength]/scale))
+    if short:
+        center, inset = 7.72, 0
+        if texture in ("satin", "ripples"):
+            window = cq.Workplane().box(8.6, 4, 5).val()
+            row = [tool.intersect(window) for tool in row]
+        else:
+            row = [tool for tool in row if max(abs(tool.BoundingBox().xmin),
+                                               abs(tool.BoundingBox().xmax)) < 4.4]
     if surface:
-        return _curved_border(body, surface, texture, row, DEPTH[strength] / scale)
+        center = 7.72 if short or inset_band else 8.4
+    # One shared offset for all six faces keeps the bands aligned. Measure
+    # the inward reach after trimming and before projecting onto the skin.
+    reach = .62 if surface and texture == "hammered" else -min(
+        tool.BoundingBox().ymin for tool in row)
+    center = max(center, extent + CLEARANCE / scale + reach)
+    if surface:
+        return _curved_border(body, surface, texture, row, DEPTH[strength] / scale,
+                              center, short=short)
     strip = cq.Compound.makeCompound(row).translate((0, center, -inset))
     cutter = cq.Compound.makeCompound([
         strip.rotate((0, 0, 0), (0, 0, 1), angle) for angle in range(0, 360, 90)

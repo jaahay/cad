@@ -1,10 +1,10 @@
 [[card]]
 name = "Grandma's Quilt"
 collection = "The Sewing Basket"
-status = "concept"
+status = "buildable"
 characteristics = { base = "pillow", edge = "stitching", corner = "buttons", face = "cushioned", texture = "quilted", numbers = "hearts", intensity = "standard" }
 intent = "Pull patchwork toward each button with tension folds. Let rounded seams separate puffy panels and keep the hearts clear."
-obstacle = "Pillow currently excludes cushioned panels. Explore local shaping on the crown."
+evidence = "16 mm CAD preview produced one valid solid with separate stitching, buttons, panel, quilt texture and heart markings."
 
 [[card]]
 name = "The Little Tailor"
@@ -111,8 +111,9 @@ intent = "Trace contours circulating around the pips like little mountain lakes.
 [[card]]
 name = "Moonlit Sea"
 collection = "Miniature Worlds"
-status = "concept"
-characteristics = { base = "pebble", edge = "plain", corner = "dimples", texture = "waves", numbers = "moons" }
+status = "buildable"
+characteristics = { base = "pebble", edge = "plain", corner = "dimples", texture = "waves", numbers = "crescents" }
+evidence = "16 mm CAD preview produced one valid solid with separate dimples, waves and crescent markings."
 intent = "Find a still crescent among overlapping crests. Check dimples for false counts."
 
 [[card]]

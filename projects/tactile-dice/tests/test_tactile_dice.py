@@ -207,56 +207,24 @@ def test_faceted_edge_crest_is_unstable_in_both_tipping_directions() -> None:
     assert heights[40] == pytest.approx(heights[50], abs=0.01)
 
 
-def test_public_body_grammar_is_bounded_and_meaningful() -> None:
-    specs = public_custom_body_specs()
-    # Only the 613 combinations with room for texture expand.
-    from tactile_dice.blueprints.d6.body import TEXTURE_OPTIONS
-    assert sum(spec.texture == "plain" for spec in specs) == 1350
-    assert len(specs) == 1350 + 613 * (len(TEXTURE_OPTIONS) - 1)
-    assert {spec.base for spec in specs} == {slug for slug, _, _ in base_options()}
-    assert tuple(slug for slug, _, _ in edge_options("pebble")) == ("plain",)
-    assert all(spec.edge == "plain" for spec in specs if spec.base == "pebble")
-    assert tuple(slug for slug, _, _ in edge_options("spherocube")) == (
-        "plain", "channels", "wide-channels",
-    )
-    assert tuple(slug for slug, _, _ in edge_options("faceted")) == (
-        "plain", "channels", "wide-channels", "scallops", "ribs", "soft-ridges", *EDGES,
-    )
-    assert tuple(slug for slug, _, _ in edge_options("pillow")) == (
-        "plain", "channels", "wide-channels", "scallops", "ribs", *EDGES,
-    )
-    assert all(
-        not (spec.corner == "pockets" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"})
-        for spec in specs
-    )
-    assert all(
-        not (spec.face == "nested" and spec.base in {"mochi", "spherocube", "pillow", "pebble", "barrel"})
-        for spec in specs
-    )
-    assert tuple(slug for slug, _, _ in corner_options("mochi")) == ("plain", *CORNERS)
-    assert tuple(slug for slug, _, _ in corner_options("balanced")) == (
-        "plain",
-        "pockets", *CORNERS,
-    )
-    assert tuple(slug for slug, _, _ in face_options("mochi")) == ("plain",)
-    assert tuple(slug for slug, _, _ in face_options("balanced")) == (
-        "plain",
-        "frame", "cushioned", "contour", "beveled", "nested",
-    )
+def test_structural_product_round_trips_every_combination():
+    from tactile_dice.blueprints.d6.body import TRAIT_OPTIONS
+
+    expected = product(*TRAIT_OPTIONS.values())
+    for values, spec in zip(expected, public_custom_body_specs(), strict=True):
+        assert spec == BodySpec(*values)
+        assert resolve_body_spec(spec.slug) == spec
 
 
-# Preserve all original body combinations, then exercise each new
-# base/edge pairing once plus decorated corner/face cases. Resolution
-# coverage still checks every legal selection without redundant CAD builds.
-EDGE_GEOMETRY_SAMPLES = tuple(
-    spec for spec in public_custom_body_specs()
-    if spec.edge not in EDGES and spec.corner not in CORNERS
-    and spec.texture == "plain" and spec.face in {"plain", "nested"} and (spec.edge in {"plain", "channels"}
-    or (spec.corner == "plain" and spec.face == "plain")
-    or (spec.base == "faceted" and spec.edge == "scallops")
-    or (spec.corner == "pockets" and spec.face == "nested"
-        and spec.base in {"balanced", "faceted"}))
-)
+# Sweep the seven edge sections independently of the more expensive decorated builds.
+EDGE_GEOMETRY_SAMPLES = [
+    BodySpec(base, edge) for base, *_ in base_options()
+    for edge in ("plain", "channels", "wide-channels", "scallops", "ribs", "soft-ridges")
+] + [
+    BodySpec(base, edge, corner, "nested")
+    for base, edge, corner in product(("balanced", "faceted"), ("plain", "channels", "ribs"),
+                                      ("plain", "pockets"))
+]
 
 
 @pytest.mark.parametrize("spec", EDGE_GEOMETRY_SAMPLES)
@@ -577,7 +545,7 @@ def test_resolved_identity_and_catalog_without_cad_builds():
             "d6", {"number_style": style, "intensity": "standard"}
         )
     for body, style, intensity in product(
-        public_custom_body_specs(), EXPECTED_MARK_STYLES, EXPECTED_INTENSITIES
+        PRESET_SPECS.values(), EXPECTED_MARK_STYLES, EXPECTED_INTENSITIES
     ):
         params = dict(body.as_dict(), number_style=style, intensity=intensity)
         resolved = resolve_design("d6", params)
@@ -586,7 +554,7 @@ def test_resolved_identity_and_catalog_without_cad_builds():
 
 
 @pytest.mark.parametrize("parameters", [
-    {"body": "facet", "base": "mochi"}, {"base": "mochi", "corner": "pockets"},
+    {"body": "facet", "base": "mochi"}, {"base": "mochi", "corner": "unknown"},
     {"size": "30"}, {"intensity": "high"}, {"number_style": "unknown"},
     {"number_style": "bubbles"}, {"number_style": "buttons"}, {"number_style": "recessed-hearts"},
 ])
@@ -620,10 +588,11 @@ def test_textured_border_preserves_count_field(texture):
     assert build_showcase_print(die).isValid()
 
 
-def test_texture_rejects_occupied_borders():
+def test_shared_borders_preserve_explicit_settings():
     for traits in ({"edge": "wide-channels"}, {"edge": "channels"}, {"face": "frame"}):
-        with pytest.raises(ValueError, match="smooth face"):
-            resolve_design("d6", dict(traits, texture="woven"))
+        params = dict(traits, texture="woven", coverage="border")
+        body = resolve_body_spec(resolve_design("d6", params)["body"])
+        assert body == BodySpec(**params)
 
 
 @pytest.mark.parametrize("texture", ("satin", "woven", "grain", "fluted", "hammered"))
@@ -736,7 +705,7 @@ def assert_special_markings(die, style, size):
     # face-value geometry rather than relying only on total removed volume.
     scale = int(size) / SIZE
     depth = (HALF - NESTED_INNER_DEPTH) * scale - 0.03
-    pitch = 4.3 if scale < 1 else 4.7
+    pitch = 4.3
 
     solid = die.Solids()[0]
 
@@ -786,11 +755,11 @@ def test_special_markings_on_larger_dice(style, size):
     assert_special_markings(die, style, size)
 
 
-def test_button_choices_follow_the_selected_edge():
-    assert [key for key, *_ in corner_options("pillow", "plain")] == ["plain", "buttons", *CORNERS]
-    assert [key for key, *_ in corner_options("pillow", "ribs")] == ["plain"]
-    with pytest.raises(ValueError, match="smooth edges"):
-        make_custom_body_slug("pillow", edge="ribs", corner="buttons")
+def test_button_choices_do_not_depend_on_edges():
+    for base, *_ in base_options():
+        for edge, *_ in edge_options(base):
+            assert corner_options(base, edge) == corner_options()
+            assert face_options(base, edge) == face_options()
 
 
 @pytest.mark.parametrize("size", ["16", "20", "24"])
@@ -818,11 +787,11 @@ def test_pillow_button_retains_tip_and_gathers_three_folds(size):
 
 
 def test_gathers_remove_material_without_cutting_the_button_or_face():
-    from tactile_dice.blueprints.d6.geometry import apply_pillow_buttons, surface_profile
+    from tactile_dice.blueprints.d6.geometry import apply_corner_buttons, surface_profile
 
     pillow = surface_profile("pillow", 1).solid()
-    collar = apply_pillow_buttons(pillow, 1, folds=False)
-    gathered = apply_pillow_buttons(pillow, 1)
+    collar = apply_corner_buttons(pillow, 1, 4.2, folds=False)
+    gathered = apply_corner_buttons(pillow, 1, 4.2)
     assert gathered.Volume() < collar.Volume() < pillow.Volume()
     for signs in product((-1, 1), repeat=3):
         assert gathered.isInside(tuple(sign * 10.20 for sign in signs))

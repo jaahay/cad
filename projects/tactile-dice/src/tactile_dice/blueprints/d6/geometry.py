@@ -13,6 +13,7 @@ from .parameters import (
     NESTED_INNER_PANEL,
     NESTED_OUTER_DEPTH,
     NESTED_OUTER_PANEL,
+    POCKET_POSITION, POCKET_RADIUS,
     SIZE,
 )
 
@@ -275,9 +276,11 @@ def _edge_scoops(body: cq.Shape, position: float, radius: float, depth: float) -
     return body.cut(*cutters)
 
 
-def apply_edge_scallops(body: cq.Shape) -> cq.Shape:
+def apply_edge_scallops(body: cq.Shape, end: float) -> cq.Shape:
     """Pair of scoops on each physical edge, clear of the central support."""
-    return _edge_scoops(body, position=5.2, radius=2.4, depth=0.75)
+    radius, depth = 2.4, .75
+    reach = sqrt(depth * (2*radius - depth))
+    return _edge_scoops(body, position=min(5.2, end - reach), radius=radius, depth=depth)
 
 
 def apply_edge_ribs(body: cq.Shape, *, outer=6.8) -> cq.Shape:
@@ -300,7 +303,7 @@ def apply_corner_pockets(body: cq.Shape) -> cq.Shape:
     the last rib and the start of the corner round at 9 mm.
     The remaining straight edge bridges each recess on a flat table.
     """
-    return _edge_scoops(body, position=8.18, radius=0.84, depth=0.55)
+    return _edge_scoops(body, position=POCKET_POSITION, radius=POCKET_RADIUS, depth=.55)
 
 
 def face_panel_cutter(face: str, size: float, depth: float) -> cq.Shape:
@@ -381,16 +384,15 @@ def motif_cutter(
     )
 
 
-def apply_pillow_buttons(body, scale, *, folds=True):
+def apply_corner_buttons(body, scale, radius, *, folds=True):
     """Cut a collar and three fading creases on each spherical corner patch."""
     from itertools import product
     from math import cos, sin
 
-    radius = CROWN_PROFILES["pillow"][0]
     land = HALF - radius
     # Follow the fillet at a fixed angle. Keep the original crest and
     # cut a little deeper in construction units on the smallest die.
-    collar_angle = .38
+    collar_angle = min(.42, 1.596 / radius)
     depth = .26 / scale
     rings, creases = [], []
     for signs in product((-1, 1), repeat=3):
@@ -406,7 +408,7 @@ def apply_pillow_buttons(body, scale, *, folds=True):
             # rounds away. Bury the start in the collar to avoid a flat end.
             toward = cq.Vector(*(s * (-2 if i == axis else 1)
                                  for i, s in enumerate(signs))).normalized()
-            angle = .49
+            angle = collar_angle + .462 / radius
             normal = diagonal.multiply(cos(angle)) + toward.multiply(sin(angle))
             tangent = toward.multiply(cos(angle)) - diagonal.multiply(sin(angle))
             start = center + normal.multiply(radius + .49 - depth) - tangent.multiply(.50)
