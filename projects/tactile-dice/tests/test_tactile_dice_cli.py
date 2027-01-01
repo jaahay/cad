@@ -281,3 +281,27 @@ def test_failed_rebuild_keeps_complete_batch(monkeypatch, tmp_path):
         batch()
     assert (saved / "batch.json").read_text() == "original"
     assert list(saved.parent.iterdir()) == [saved]
+
+
+def test_book_export_uses_named_paths_and_matching_manifest(monkeypatch, tmp_path):
+    from unittest.mock import Mock
+    from tactile_dice import project
+
+    parts = Mock()
+    supported = Mock()
+    monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(cli, "export_parts", parts)
+    monkeypatch.setattr(cli, "export_showcase_stl", supported)
+    die = object()
+    path = cli.create_handoff(project, "mochi-soft", "pips", size="20",
+                              name="The Tailor’s Cushion", announce=False,
+                              prepared=(die, {"quality_notes": []}))
+    assert path.name == "the-tailors-cushion-20mm"
+    parts.assert_called_once_with({path.name: die}, path)
+    filename = path.name + "-print.stl"
+    supported.assert_called_once_with(die, path, size=20, filename=filename)
+    data = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+    assert data["design"]["name"] == "The Tailor’s Cushion"
+    assert data["files"] == {"stl": f"stl/{path.name}.stl", "step": f"step/{path.name}.step",
+                             "print_stl": f"print/{filename}"}
+    assert data["manufacturing"]["recommended_print_file"] == f"print/{filename}"

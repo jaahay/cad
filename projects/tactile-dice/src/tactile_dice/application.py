@@ -32,13 +32,13 @@ def manufacturing_api():
     return import_module("tactile_dice.manufacturing")
 
 
-def export_showcase_stl(die, destination: Path, *, size: float) -> Path:
+def export_showcase_stl(die, destination: Path, *, size: float, filename: str) -> Path:
     """Export the derived edge-down manufacturing model as one normalized STL."""
     api = manufacturing_api()
     model = api.build_showcase_print(die, size=size)
     print_dir = destination / "print"
     print_dir.mkdir(parents=True, exist_ok=True)
-    path = print_dir / "showcase.stl"
+    path = print_dir / filename
     exporters.export(
         model,
         str(path),
@@ -223,13 +223,14 @@ def option_by_slug(
     raise ValueError(slug)
 
 
-def design_ref(module, body: str, number_style: str, intensity: str, size: str):
+def design_ref(module, body: str, number_style: str, intensity: str, size: str, *, name=None):
     api = handoff_api()
     body_label = module.body_label(body)
     number_label = option_by_slug(tuple(module.mark_options()), number_style)[1]
     intensity_label = option_by_slug(tuple(module.intensity_options()), intensity)[1]
     return api.DesignRef(
         spec=module.DesignSpec(body, number_style, intensity, size),
+        name=name,
         shape_label=body_label,
         number_label=number_label,
         intensity_label=intensity_label,
@@ -289,10 +290,12 @@ def create_handoff(
     output: Path | None = None,
     announce: bool = True,
     prepared=None,
+    name: str | None = None,
 ) -> Path:
     api = handoff_api()
-    design = design_ref(module, body, number_style, intensity, size)
-    destination = output or (repo_root() / "build" / PROJECT_SLUG / "handoffs" / design.slug)
+    design = design_ref(module, body, number_style, intensity, size, name=name)
+    folder = design.part_name if name else design.slug
+    destination = output or (repo_root() / "build" / PROJECT_SLUG / "handoffs" / folder)
 
     if prepared is None:
         parts = module.build_design_spec(design.spec)
@@ -301,8 +304,9 @@ def create_handoff(
     else:
         die, screen = prepared
         parts = {"die": die}
-    export_parts(parts, destination)
-    showcase_path = export_showcase_stl(parts["die"], destination, size=int(size))
+    export_parts({design.part_name: parts["die"]}, destination)
+    showcase_path = export_showcase_stl(parts["die"], destination, size=int(size),
+                                        filename=design.print_name)
     api.write_handoff_manifest(destination, design, screen)
 
     if announce:
@@ -317,10 +321,10 @@ def create_handoff(
         print(f"  {showcase_path.relative_to(repo_root())}")
         print()
         print("Canonical STL:")
-        print(f"  {(destination / 'stl' / 'die.stl').relative_to(repo_root())}")
+        print(f"  {(destination / 'stl' / (design.part_name + '.stl')).relative_to(repo_root())}")
         print()
         print("Editable CAD:")
-        print(f"  {(destination / 'step' / 'die.step').relative_to(repo_root())}")
+        print(f"  {(destination / 'step' / (design.part_name + '.step')).relative_to(repo_root())}")
         print()
         print("Handoff manifest:")
         print(f"  {(destination / 'manifest.json').relative_to(repo_root())}")

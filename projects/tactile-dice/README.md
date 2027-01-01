@@ -77,7 +77,7 @@ samples for tactile clarity, especially detailed designs. Restart after source c
 
 ### Make print files
 
-From Designer or a selected book design, press **E** to export. Use `print/showcase.stl` in the slicer and `step/die.step` for CAD editing.
+From Designer or a selected book design, press **E** to export. Book exports use the title and size, for example `handoffs/seafarer-16mm/print/seafarer-16mm-print.stl` for the slicer and `step/seafarer-16mm.step` for CAD editing. Personal designs use the configuration folder and filenames shown below.
 
 - **Shape** — Classic, Mochi, Extra round, Beveled, Pillow, Pebble, or Barrel.
 - **Edges** — Smooth edges, Channels, Wide Channels, Scallops, Ribs, Soft Ridges, or one of the eleven patterned edges below.

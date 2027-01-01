@@ -67,6 +67,7 @@ def test_book_reuses_one_model_for_view_export_and_portrait(tmp_path, monkeypatc
     assert export.call_args.args == (project, spec.body, spec.number_style, spec.intensity)
     assert export.call_args.kwargs["prepared"][0] is cube
     assert export.call_args.kwargs["size"] == spec.size
+    assert export.call_args.kwargs["name"] == first["name"]
     assert shown == [tmp_path / (first["name"].replace(" ", "-") + ".pdf")]
     assert shown[0].read_bytes().startswith(b"%PDF")
 
