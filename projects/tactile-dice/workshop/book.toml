@@ -51,3 +51,11 @@ designs = [
  {name="Enchanted Forest", base="mochi", edge="bamboo", corner="rosettes", texture="leaf-veins", numbers="leaves", caption="Look for branching veins between the leaves. Can you find a flower at each tip?"},
  {name="Mountain Explorer", base="balanced", edge="reeding", corner="gemstones", texture="topographic", numbers="pips", caption="Imagine the dots are lakes. Follow a line on the map around the water."},
 ]
+
+[[page]]
+title = "The window seat"
+designs = [
+ {name="Rain on the Pane", base="barrel", face="contour", numbers="droplets", caption="Trace the two lines of the window frame. How many raindrops are on the glass?"},
+ {name="The Tailor’s Cushion", size="20", base="pillow", edge="piping", corner="buttons", face="cushioned", numbers="leaves", texture="linen", coverage="full", strength="subtle", caption="Follow the cord to a button. Can you feel the little leaves among the threads?"},
+ {name="Catnap", base="mochi", edge="braid", numbers="cat-faces", caption="A kitten curled up beside a braid of yarn. Turn the die to find its friends."},
+]

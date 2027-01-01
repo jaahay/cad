@@ -113,4 +113,6 @@ def test_texture_sheet_shows_the_whole_face():
     groups = drawing("texture", "quilted")
     assert [label for label, _, _ in groups] == ["Body", "Texture"]
     image = render(groups, pixels=96, direction=(0, 0, 1))
-    assert any(r - b > 50 for r, g, b in image.crop((30, 30, 66, 66)).getdata())
+    center = image.crop((30, 30, 66, 66))
+    pixels = (center.getpixel((x, y)) for y in range(center.height) for x in range(center.width))
+    assert any(r - b > 50 for r, g, b in pixels)
