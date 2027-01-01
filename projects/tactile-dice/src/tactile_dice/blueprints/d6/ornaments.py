@@ -5,7 +5,6 @@ from math import sqrt
 import cadquery as cq
 
 from .parameters import HALF
-from .geometry import CROWN_PROFILES
 
 
 EDGES = {
@@ -45,7 +44,7 @@ def edge_tools(kind, scale):
     depth = .34 / scale
     if kind in {"channels", "wide-channels", "soft-ridges"}:
         if kind == "soft-ridges":
-            for y in (-.68, .68):
+            for y in (-.72, .72):
                 yield slot(5.1, y, 3.8, .72, 0, depth+.08)
         else:
             wide = kind == "wide-channels"
@@ -104,7 +103,7 @@ def half_edge(kind, scale, space):
     return cq.Compound.makeCompound([space.fit(tool) for tool in edge_tools(kind, scale)])
 
 
-def _barrel_drop(plane, x, y, sag):
+def _cylinder_drop(plane, x, y, sag, radius):
     """Depth from a local tangent to the nearest of Barrel's three cylinders.
 
     Project along the cutter normal, solving the circle equation in each
@@ -112,7 +111,6 @@ def _barrel_drop(plane, x, y, sag):
     """
     point = plane.toWorldCoords((x, y, 0)).toTuple()
     normal = plane.zDir.toTuple()
-    radius = CROWN_PROFILES["barrel"][1]
     depth = sag
     for i in range(3):
         j = (i+1) % 3
@@ -126,14 +124,14 @@ def _barrel_drop(plane, x, y, sag):
     return depth - sag
 
 
-def _barrel_tools(tools, plane, radius):
+def _cylinder_tools(tools, plane, radius, cylinder):
     for tool in tools:
         x, y, _ = tool.Center().toTuple()
         sag = radius - sqrt(radius*radius - y*y)
-        yield tool.translate((0, 0, -_barrel_drop(plane, x, y, sag)))
+        yield tool.translate((0, 0, -_cylinder_drop(plane, x, y, sag, cylinder)))
 
 
-def cut_edges(body, kind, scale, radius, space, *, cylindrical=False):
+def cut_edges(body, kind, scale, radius, space, *, cylinder=None):
     # Stop before the rounded tip begins to roll away from the edge.
     half = half_edge(kind, scale, space)
     pair = cq.Compound.makeCompound([half, half.rotate((0, 0, 0), (0, 0, 1), 180)])
@@ -147,8 +145,8 @@ def cut_edges(body, kind, scale, radius, space, *, cylindrical=False):
             along = tuple(int(i == axis) for i in range(3))
             plane = cq.Plane(center, along, normal)
             stamp = pair
-            if cylindrical:
-                stamp = cq.Compound.makeCompound(list(_barrel_tools(pair.Solids(), plane, radius)))
+            if cylinder:
+                stamp = cq.Compound.makeCompound(list(_cylinder_tools(pair.Solids(), plane, radius, cylinder)))
             cuts.append(stamp.moved(plane.location))
     return body.cut(*cuts)
 
@@ -208,7 +206,7 @@ def corner_tools(kind, scale, radius):
             yield turn(tool, angle)
 
 
-def cut_corners(body, kind, scale, radius, *, cylindrical=False):
+def cut_corners(body, kind, scale, radius, *, cylinder=None):
     # X points down an adjoining edge. Threefold motifs share the other
     # two edge directions by rotation about the corner diagonal.
     tools = list(corner_tools(kind, scale, radius))
@@ -221,12 +219,12 @@ def cut_corners(body, kind, scale, radius, *, cylindrical=False):
         normal = cq.Vector(*signs).normalized()
         along = (-2*signs[0], signs[1], signs[2])
         plane = cq.Plane(normal.multiply(distance), along, normal)
-        if cylindrical and kind in ("blossoms", "shells"):
+        if cylinder and kind in ("blossoms", "shells"):
             adjusted = []
             for tool in tools:
                 x, y, _ = tool.Center().toTuple()
                 sag = radius - sqrt(radius*radius - x*x - y*y)
-                adjusted.append(tool.translate((0, 0, -_barrel_drop(plane, x, y, sag))))
+                adjusted.append(tool.translate((0, 0, -_cylinder_drop(plane, x, y, sag, cylinder))))
             stamp = cq.Compound.makeCompound(adjusted)
         cuts.append(stamp.moved(plane.location))
     return body.cut(*cuts)

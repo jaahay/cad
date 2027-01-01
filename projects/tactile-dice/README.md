@@ -33,7 +33,7 @@ Run **Tasks → Run Task → CAD: Open Designer**, select Tactile Dice and Desig
   style number directly, use **N** or **P** to browse, or type `/whale` to search.
   A search filters the list without changing the available numbers.
 - Change any characteristic directly; **Surprise me** inside its menu randomizes that
-  characteristic. Top-level **Surprise me** generates a fresh compatible design.
+  characteristic. Top-level **Surprise me** generates a fresh design.
 - **New design** guides you through a Classic die one setting at a time.
   Press **Enter** to keep the current setting or **B** for the previous step.
   **G** lists the steps and current settings. Jump by number (**G2**) or name
@@ -152,17 +152,17 @@ No primer/full-body sanding pipeline is assumed. Future CAD should prefer clean 
 Choose a starting design or build your own die, then pick one setting to change.
 
 - **Shape** — compare shapes.
-- **Edges** — compare compatible grooves, scoops and ridges.
-- **Corners** — compare all compatible corner treatments.
-- **Faces** — compare compatible panels and frames.
-- **Texture** — compare 39 textures with the smooth control on a compatible body.
+- **Edges** — compare grooves, scoops and ridges.
+- **Corners** — compare all corner treatments.
+- **Faces** — compare panels and frames.
+- **Texture** — compare 39 textures with the smooth control on the same body.
 - **Texture placement** and **Texture depth** — compare positions or depths on an already textured baseline.
 - **Numbers** — compare all number styles (a large batch; use individual handoffs for a smaller trial).
 - **Size** — compare all three sizes with the same treatments and markings.
 - **Number depth** — compare Shallow, Medium, and Deep.
 - **Surprise me** — pick one of the available traits to explore.
 
-Die **A** is your starting design. Each other die changes just the setting you chose. The menu and **Surprise me** only offer options that fit without changing anything else. Scripted requests for unavailable options stop before generating files.
+Die **A** is your starting design. Each other die changes just the setting you chose. Choose a texture before comparing pattern placements or depths.
 
 A failed candidate leaves any previously completed batch in place. A successful rebuild replaces the batch for that design and comparison.
 
@@ -482,6 +482,6 @@ uv run cad design tactile-dice --base pillow --corner buttons --size 16
 ```
 
 Set a reference and switch to Smooth corners to compare. Try Wood grain across the face
-or Fluted as a border to see where the gathers end. To compare all compatible tips, use
+or Fluted as a border to see where the gathers end. To compare all tips, use
 `uv run cad batch tactile-dice --base pillow --corner buttons --numbers pips --size 16 --vary corner`.
 Check that the ring feels separate from the six pips and the folds survive slicing.

@@ -276,9 +276,11 @@ def _edge_scoops(body: cq.Shape, position: float, radius: float, depth: float) -
     return body.cut(*cutters)
 
 
-def apply_edge_scallops(body: cq.Shape) -> cq.Shape:
+def apply_edge_scallops(body: cq.Shape, end: float) -> cq.Shape:
     """Pair of scoops on each physical edge, clear of the central support."""
-    return _edge_scoops(body, position=5.2, radius=2.4, depth=0.75)
+    radius, depth = 2.4, .75
+    reach = sqrt(depth * (2*radius - depth))
+    return _edge_scoops(body, position=min(5.2, end - reach), radius=radius, depth=depth)
 
 
 def apply_edge_ribs(body: cq.Shape, *, outer=6.8) -> cq.Shape:

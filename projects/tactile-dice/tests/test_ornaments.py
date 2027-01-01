@@ -55,14 +55,14 @@ def test_edge_corner_recipes_round_trip_without_building_geometry():
         assert project.resolve_design("d6", spec) == spec
 
 
-@pytest.mark.parametrize("edge", EDGES)
+@pytest.mark.parametrize("edge", [*EDGES, "soft-ridges", "ribs"])
 def test_compact_patterns_leave_rail_and_separate_grooves(edge):
     from itertools import combinations
     from tactile_dice.blueprints.d6.ornaments import half_edge
     from tactile_dice.blueprints.d6.fields import edge_space
 
     scale = 16 / 24
-    for corner in ("plain", "rosettes"):
+    for corner in ("plain", "rosettes", "pockets"):
         tools = half_edge(edge, scale, edge_space(corner, scale, 3)).Solids()
         for tool in tools:
             # Saddle uses a large sphere. Its cap is the part below the tangent.
@@ -127,6 +127,16 @@ def test_pockets_leave_a_printable_bridge_to_the_last_rib():
     # Probe the surface across both recesses and the intervening land.
     for x, inside in ((6.92, False), (6.96, True), (7.36, True), (7.41, False)):
         assert die.isInside((x, y, y)) == inside
+
+
+def test_small_scallops_reserve_the_corner_bridge():
+    from math import sqrt
+
+    slug = project.make_custom_body_slug("balanced", "scallops", "pockets")
+    die = project.build_body(slug, "16")
+    y = (9 + 3/sqrt(2) - .001) * 2/3
+    for x, inside in ((6.72, False), (6.76, True), (7.36, True), (7.41, False)):
+        assert die.isInside((x*2/3, y, y)) == inside
 
 
 def test_finished_solid_rejects_enclosed_cavities():

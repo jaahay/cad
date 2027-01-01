@@ -103,7 +103,6 @@ _BASE_BUILDERS = {
 _EDGE_BUILDERS = {
     "channels": apply_edge_channels,
     "wide-channels": partial(apply_edge_channels, offsets=(8.1,), width=1.8, depth=0.75),
-    "scallops": apply_edge_scallops,
     # The outer groove starts at 9.1 mm, beyond Classic's 9 mm flat
     # face limit. Preserve the 8.75–9 mm land outside the nested panel.
     "soft-ridges": partial(apply_edge_channels, offsets=(7.7, 9.5), width=0.8, depth=0.55),
@@ -234,6 +233,7 @@ def build_foundation(spec: BodySpec, profile, *, record=None) -> cq.Shape:
     if spec.base == "faceted":
         radius = FACET_BEVEL + FACET_ROUNDING
     space = edge_space(spec.corner, profile.scale, radius)
+    cylinder = surface.radius if surface and surface.cylindrical else None
     if edge_band(spec, surface):
         # Beveled has a bowed bevel. Match its diagonal height, not the
         # radius of the spherical corner cap.
@@ -241,7 +241,9 @@ def build_foundation(spec: BodySpec, profile, *, record=None) -> cq.Shape:
         if spec.base == "faceted":
             edge_radius = (FACET_BEVEL / 2**.5 - FACET_RISE) / (2**.5 - 1)
         body = ornaments.cut_edges(body, spec.edge, profile.scale, edge_radius, space,
-                                   cylindrical=bool(surface and surface.cylindrical))
+                                   cylinder=cylinder)
+    elif spec.edge == "scallops":
+        body = apply_edge_scallops(body, space.end)
     elif spec.edge == "ribs":
         body = apply_edge_ribs(body, outer=min(6.8, space.end - .55))
     elif (compact and spec.edge in {"channels", "wide-channels"} and surface
@@ -258,7 +260,7 @@ def build_foundation(spec: BodySpec, profile, *, record=None) -> cq.Shape:
         record("Edges", body)
     if spec.corner in ornaments.CORNERS or (spec.corner == "pockets" and surface):
         body = ornaments.cut_corners(body, spec.corner, profile.scale, radius,
-                                     cylindrical=bool(surface and surface.cylindrical))
+                                     cylinder=cylinder)
     elif spec.corner == "pockets":
         body = apply_corner_pockets(body)
     elif spec.corner == "buttons":
