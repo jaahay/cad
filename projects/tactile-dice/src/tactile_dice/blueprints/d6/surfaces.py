@@ -3,7 +3,7 @@
 import cadquery as cq
 
 from .geometry import FACES, face_plane
-from .parameters import HALF
+from .parameters import CLEARANCE, HALF
 from .texture import DEPTH, cup_on_surface
 from . import patterns
 from .fields import PANEL_DEPTH
@@ -51,7 +51,19 @@ def shoulder_panel(body, kind, surface, interrupted):
     def ring(outer, inner, radius):
         angular = kind == "beveled"
         band = _panel(2*outer, 3, radius, angular=angular).val()
-        core = _panel(2*inner, 4, radius - (outer-inner), angular=angular).val()
+        corner = radius - (outer-inner)
+        if kind in ("cushioned", "beveled"):
+            # A rounded lip or straight chamfer leads down from the retained
+            # pad. Keep the upper outline outside the marking field and let
+            # the parallel skin below trim the floor to the local crown.
+            lip = .55
+            pad = _panel(2*(inner+lip), 4, corner+lip, angular=angular)
+            pad = pad.translate((0, 0, -.96)).edges(">Z")
+            pad = pad.chamfer(lip) if angular else pad.fillet(lip)
+            cap = _panel(2*inner, .2, corner, angular=angular)
+            core = pad.val().fuse(cap.val())
+        else:
+            core = _panel(2*inner, 4, corner, angular=angular).val()
         band = band.cut(core)
         if interrupted:
             band = band.cut(cq.Workplane().box(10, 20, 10).val(),
@@ -145,12 +157,11 @@ def _strip(texture, scale=1.0, *, ripple_height=0.27):
     raise ValueError(texture)
 
 
-def _curved_border(body, surface, texture, row, depth, *, short, inset_band):
+def _curved_border(body, surface, texture, row, depth, center, *, short):
     # Keep the strip outside the count field. Reuse each planar footprint,
     # changing only the floor so each groove follows its local surface.
     # The outermost 16 mm Mochi pip ends at 6.89 in the construction
     # frame. Even a 1.54-wide flute leaves over 0.4 physical mm clear.
-    center = 7.72 if short or inset_band else 8.4
     if texture == "hammered":
         cups = []
         for face in FACES:
@@ -172,7 +183,7 @@ def _curved_border(body, surface, texture, row, depth, *, short, inset_band):
     return body
 
 
-def apply_texture(body, texture, inset, scale=1.0, strength="distinct", *, surface=None, short=False, inset_band=False):
+def apply_texture(body, texture, inset, scale=1.0, strength="distinct", *, surface=None, short=False, inset_band=False, extent=0.):
     # Repeat the same band on all four sides, clear of both the 6.75 mm
     # inner panel boundary and the outer land that supports a face-down die.
     center = 7.75
@@ -203,8 +214,15 @@ def apply_texture(body, texture, inset, scale=1.0, strength="distinct", *, surfa
             row = [tool for tool in row if max(abs(tool.BoundingBox().xmin),
                                                abs(tool.BoundingBox().xmax)) < 4.4]
     if surface:
+        center = 7.72 if short or inset_band else 8.4
+    # One shared offset for all six faces keeps the bands aligned. Measure
+    # the inward reach after trimming and before projecting onto the skin.
+    reach = .62 if surface and texture == "hammered" else -min(
+        tool.BoundingBox().ymin for tool in row)
+    center = max(center, extent + CLEARANCE / scale + reach)
+    if surface:
         return _curved_border(body, surface, texture, row, DEPTH[strength] / scale,
-                              short=short, inset_band=inset_band)
+                              center, short=short)
     strip = cq.Compound.makeCompound(row).translate((0, center, -inset))
     cutter = cq.Compound.makeCompound([
         strip.rotate((0, 0, 0), (0, 0, 1), angle) for angle in range(0, 360, 90)

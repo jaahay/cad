@@ -15,7 +15,7 @@ import cadquery as cq
 from .size_trial import PROFILES
 from . import ornaments, patterns
 from .surfaces import apply_texture, decorate_face, shoulder_panel
-from .fields import count_surface_plane, framed_border, edge_band
+from .fields import count_surface_plane, framed_border, edge_band, edge_space
 from .geometry import (
     BALANCED_RADIUS, FACET_BEVEL, FACET_RISE, FACET_ROUNDING,
     surface_profile,
@@ -104,7 +104,6 @@ _EDGE_BUILDERS = {
     "channels": apply_edge_channels,
     "wide-channels": partial(apply_edge_channels, offsets=(8.1,), width=1.8, depth=0.75),
     "scallops": apply_edge_scallops,
-    "ribs": apply_edge_ribs,
     # The outer groove starts at 9.1 mm, beyond Classic's 9 mm flat
     # face limit. Preserve the 8.75–9 mm land outside the nested panel.
     "soft-ridges": partial(apply_edge_channels, offsets=(7.7, 9.5), width=0.8, depth=0.55),
@@ -222,7 +221,7 @@ def resolve_body_spec(body_name: str) -> BodySpec:
     return parse_custom_body_slug(body_name)
 
 
-def build_body_spec(spec: BodySpec, profile=PROFILES["24"], *, record=None) -> cq.Shape:
+def build_foundation(spec: BodySpec, profile, *, record=None) -> cq.Shape:
     validate_body_spec(spec)
     # Work in the common 24 mm construction frame until all cuts are complete.
     surface = surface_profile(spec.base, profile.scale)
@@ -234,20 +233,19 @@ def build_body_spec(spec: BodySpec, profile=PROFILES["24"], *, record=None) -> c
     radius = surface.fillet if surface else BALANCED_RADIUS
     if spec.base == "faceted":
         radius = FACET_BEVEL + FACET_ROUNDING
-    if edge_band(spec):
+    space = edge_space(spec.corner, profile.scale, radius)
+    if edge_band(spec, surface):
         # Beveled has a bowed bevel. Match its diagonal height, not the
         # radius of the spherical corner cap.
         edge_radius = radius
         if spec.base == "faceted":
             edge_radius = (FACET_BEVEL / 2**.5 - FACET_RISE) / (2**.5 - 1)
-        body = ornaments.cut_edges(body, spec.edge, profile.scale, edge_radius, spec.corner,
-                                   cylindrical=spec.base == "barrel")
-    elif compact and spec.edge == "ribs" and spec.corner == "pockets":
-        # Pocket starts at 7.39. Keep the outer nick below 6.79.
-        body = apply_edge_ribs(body, outer=6.15)
-    elif compact and spec.edge in {"channels", "wide-channels"} and spec.base in {
-        "barrel", "pillow", "spherocube"
-    }:
+        body = ornaments.cut_edges(body, spec.edge, profile.scale, edge_radius, space,
+                                   cylindrical=bool(surface and surface.cylindrical))
+    elif spec.edge == "ribs":
+        body = apply_edge_ribs(body, outer=min(6.8, space.end - .55))
+    elif (compact and spec.edge in {"channels", "wide-channels"} and surface
+          and (surface.radius or surface.fillet > 5)):
         # Ring floors are referenced to the nominal face. Allow for crown
         # sag at the crossing and the earlier roll-off of Extra round.
         wide = spec.edge == "wide-channels"
@@ -260,7 +258,7 @@ def build_body_spec(spec: BodySpec, profile=PROFILES["24"], *, record=None) -> c
         record("Edges", body)
     if spec.corner in ornaments.CORNERS or (spec.corner == "pockets" and surface):
         body = ornaments.cut_corners(body, spec.corner, profile.scale, radius,
-                                     cylindrical=spec.base == "barrel")
+                                     cylindrical=bool(surface and surface.cylindrical))
     elif spec.corner == "pockets":
         body = apply_corner_pockets(body)
     elif spec.corner == "buttons":
@@ -277,18 +275,30 @@ def build_body_spec(spec: BodySpec, profile=PROFILES["24"], *, record=None) -> c
 
     if record and spec.face != "plain":
         record("Faces", body)
-    if spec.texture != "plain" and spec.coverage == "border":
-        inset = NESTED_OUTER_DEPTH if spec.face == "nested" else 0.0
-        body = apply_texture(body, spec.texture, inset, profile.scale, spec.strength,
-                             surface=surface, short=interrupted,
-                             inset_band=spec.edge != "plain" and radius > 5)
+    return body
 
+
+def build_body_spec(spec: BodySpec, profile=PROFILES["24"], *, record=None) -> cq.Shape:
+    """Unmarked sample. Finished dice measure the markings before adding a border."""
+    body = build_foundation(spec, profile, record=record)
+    if spec.coverage == "border":
+        body = cut_border(body, spec, profile.scale, surface_profile(spec.base, profile.scale), 0.)
         if record:
             record("Texture", body)
+    return checked_solid(body, spec)
 
-    if not body.isValid() or len(body.Solids()) != 1:
-        raise ValueError(f"Body specification did not produce one valid solid: {spec}")
+
+def checked_solid(body, spec):
+    if not body.isValid() or len(body.Solids()) != 1 or len(body.Shells()) != 1:
+        raise ValueError(f"Expected one valid die without internal cavities: {spec}")
     return body
+
+
+def cut_border(body, spec, scale, surface, extent):
+    inset = NESTED_OUTER_DEPTH if spec.face == "nested" else 0.
+    return apply_texture(body, spec.texture, inset, scale, spec.strength,
+                         surface=surface, short=framed_border(spec), extent=extent,
+                         inset_band=bool(surface and spec.edge != "plain" and surface.fillet > 5))
 
 
 def body_spec_label(spec: BodySpec) -> str:

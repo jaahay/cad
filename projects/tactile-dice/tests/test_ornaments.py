@@ -59,10 +59,11 @@ def test_edge_corner_recipes_round_trip_without_building_geometry():
 def test_compact_patterns_leave_rail_and_separate_grooves(edge):
     from itertools import combinations
     from tactile_dice.blueprints.d6.ornaments import half_edge
+    from tactile_dice.blueprints.d6.fields import edge_space
 
     scale = 16 / 24
     for corner in ("plain", "rosettes"):
-        tools = half_edge(edge, scale, corner).Solids()
+        tools = half_edge(edge, scale, edge_space(corner, scale, 3)).Solids()
         for tool in tools:
             # Saddle uses a large sphere. Its cap is the part below the tangent.
             box = tool.BoundingBox()
@@ -87,6 +88,14 @@ def test_shared_space_on_finished_die(base, edge, corner, face, texture, coverag
     assert die.isValid() and len(die.Solids()) == len(die.Shells()) == 1
     parts = {name: group for name, group, _ in groups}
     assert set(parts) == {"Body", "Corners", "Edges", "Faces", "Texture", "Markings"}
+    # An entire face can lose its treatment while the group still exists.
+    for group in ("Texture", "Markings", "Faces"):
+        sides = set()
+        for patch in parts[group].Faces():
+            point = patch.Center().toTuple()
+            axis = max(range(3), key=lambda i: abs(point[i]))
+            sides.add((axis, point[axis] > 0))
+        assert len(sides) == 6, group
     if style == "pips":
         assert len(parts["Markings"].Faces()) == 21
     if corner == "blossoms":
@@ -107,3 +116,24 @@ def test_framed_marks_do_not_reach_the_contour():
                 radius = max(opening/2, limit)
                 assert (6.75 - pitch - radius) * profile.scale >= .399
                 assert (pitch - 2*radius) * profile.scale >= .399
+
+
+def test_pockets_leave_a_printable_bridge_to_the_last_rib():
+    from math import sqrt
+
+    slug = project.make_custom_body_slug("balanced", "ribs", "pockets")
+    die = project.build_body(slug, "24")
+    y = 9 + 3/sqrt(2) - .001
+    # Probe the surface across both recesses and the intervening land.
+    for x, inside in ((6.92, False), (6.96, True), (7.36, True), (7.41, False)):
+        assert die.isInside((x, y, y)) == inside
+
+
+def test_finished_solid_rejects_enclosed_cavities():
+    import cadquery as cq
+    from tactile_dice.blueprints.d6.body import BodySpec, checked_solid
+
+    hollow = cq.Workplane().box(16, 16, 16).val().cut(cq.Solid.makeSphere(2, angleDegrees1=-90))
+    assert hollow.isValid() and len(hollow.Solids()) == 1
+    with pytest.raises(ValueError, match="internal cavities"):
+        checked_solid(hollow, BodySpec())

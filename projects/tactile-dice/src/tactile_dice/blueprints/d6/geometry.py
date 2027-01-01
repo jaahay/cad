@@ -13,6 +13,7 @@ from .parameters import (
     NESTED_INNER_PANEL,
     NESTED_OUTER_DEPTH,
     NESTED_OUTER_PANEL,
+    POCKET_POSITION, POCKET_RADIUS,
     SIZE,
 )
 
@@ -300,7 +301,7 @@ def apply_corner_pockets(body: cq.Shape) -> cq.Shape:
     the last rib and the start of the corner round at 9 mm.
     The remaining straight edge bridges each recess on a flat table.
     """
-    return _edge_scoops(body, position=8.18, radius=0.84, depth=0.55)
+    return _edge_scoops(body, position=POCKET_POSITION, radius=POCKET_RADIUS, depth=.55)
 
 
 def face_panel_cutter(face: str, size: float, depth: float) -> cq.Shape:

@@ -98,13 +98,10 @@ def edge_tools(kind, scale):
         raise ValueError(kind)
 
 
-def half_edge(kind, scale, corner, *, compact=False):
+def half_edge(kind, scale, space):
     # The edge axis is local X. Keep the same central contact on all 12 edges.
     # Keep a smooth bridge between the last cut and the longest gathers.
-    tools = list(edge_tools(kind, scale))
-    if compact or corner not in ("plain", "pockets"):
-        tools = [tool.scale(.84).translate((.63, 0, 0)) for tool in tools]
-    return cq.Compound.makeCompound(tools)
+    return cq.Compound.makeCompound([space.fit(tool) for tool in edge_tools(kind, scale)])
 
 
 def _barrel_drop(plane, x, y, sag):
@@ -136,9 +133,9 @@ def _barrel_tools(tools, plane, radius):
         yield tool.translate((0, 0, -_barrel_drop(plane, x, y, sag)))
 
 
-def cut_edges(body, kind, scale, radius, corner, *, cylindrical=False):
+def cut_edges(body, kind, scale, radius, space, *, cylindrical=False):
     # Stop before the rounded tip begins to roll away from the edge.
-    half = half_edge(kind, scale, corner, compact=radius > 5)
+    half = half_edge(kind, scale, space)
     pair = cq.Compound.makeCompound([half, half.rotate((0, 0, 0), (0, 0, 1), 180)])
     cuts = []
     for axis in range(3):

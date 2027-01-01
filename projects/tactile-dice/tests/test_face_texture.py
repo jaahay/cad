@@ -220,3 +220,39 @@ def test_pebble_light_grain_border_preserves_detail_and_counts():
     parts = {name: group for name, group, _ in groups}
     assert face_counts(parts["Markings"]) == FACE_VALUES
     assert set(face_counts(parts["Texture"])) == set(FACE_VALUES)
+
+
+@pytest.mark.parametrize("name", ["books", "lightning", "paper-planes"])
+def test_fluted_border_clears_the_actual_motif_outline(name, monkeypatch):
+    from tactile_dice.blueprints.d6 import die, fields, surfaces
+
+    mark = die.motif_cutter("+Z", face_plane("+Z", 4.7, 4.7, 12),
+                            die.MOTIF_STYLES[name], .9)
+    extent = fields.marking_extent({"+Z": [mark]}, 0.)
+    monkeypatch.setattr(surfaces, "cut_faces", lambda body, cutter: cutter)
+    cuts = surfaces.apply_texture(None, "fluted", 0, extent=extent)
+    # Compare actual projected spline extrema with the four strips.
+    box = mark.BoundingBox()
+    for tool in cuts.Solids():
+        b = tool.BoundingBox()
+        assert max(b.xmin - box.xmax, box.xmin - b.xmax,
+                   b.ymin - box.ymax, box.ymin - b.ymax) >= .3999
+
+
+def test_compact_weave_keeps_both_threads_and_contours_keep_their_center():
+    from tactile_dice.blueprints.d6.texture import _compact_tools
+
+    plane = face_plane("+Z", 0, 0, 12)
+    def compact(kind):
+        return _compact_tools(kind, 4., .22, 1., plane, [], None, None, "+Z")
+
+    for kind in ("woven", "linen"):
+        slots = compact(kind).Solids()
+        assert len(slots) >= 8 and len(slots) % 2 == 0
+        for left, right in zip(slots[::2], slots[1::2], strict=True):
+            assert .399 <= left.distance(right) <= .55
+    arcs = [e for e in compact("topographic").Edges() if e.geomType() == "CIRCLE"]
+    assert arcs
+    for arc in arcs:
+        center = arc.arcCenter()
+        assert abs(center.x) + abs(center.y) < 1e-6

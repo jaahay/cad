@@ -16,6 +16,7 @@ from .blueprints.d6.body import (
     BodySpec,
     body_spec_label,
     build_body_spec,
+    build_foundation,
     custom_body_slug,
     parse_custom_body_slug,
     public_body_specs,
@@ -214,7 +215,7 @@ def _build(blueprint, parameters, record=None):
     body_spec = resolve_body_spec(spec.body)
     validate_project()
     profile = PROFILES[spec.size]
-    return {"die": finish_die(build_body_spec(body_spec, profile, record=record), body_spec,
+    return {"die": finish_die(build_foundation(body_spec, profile, record=record), body_spec,
                               spec.number_style, spec.intensity, profile, record=record)}
 
 

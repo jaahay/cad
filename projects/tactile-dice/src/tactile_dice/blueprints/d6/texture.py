@@ -7,7 +7,7 @@ from OCP.BRepAdaptor import BRepAdaptor_Surface
 from . import patterns
 from .fields import PANEL_FIELD, count_surface_plane
 from .geometry import face_plane, face_point, surface_profile
-from .parameters import HALF, FACE_VALUES
+from .parameters import CLEARANCE, HALF, FACE_VALUES
 
 DEPTH = {"subtle": 0.14, "distinct": 0.22, "pronounced": 0.30}
 MARGIN = 0.42
@@ -242,17 +242,35 @@ def _compact_tools(kind, extent, depth, scale, plane, markings, surface, core, f
     actual solids instead. Keep widths and depth in physical millimetres.
     """
     stroke = 3*scale if surface else depth
-    if kind in patterns.OPTIONS:
+    floor = cq.Workplane("XY", origin=(0, 0, -stroke))
+    if kind in ("woven", "linen"):
+        # Keep both sides of a ribbon. Adjacent sides turn warp into weft.
+        offset, width = (.48, .44) if kind == "woven" else (.41, .40)
+        repeat = (floor.pushPoints([(-offset, 0), (offset, 0)])
+                  .slot2D(.78, width, 90).extrude(stroke+.25, combine=False))
+        repeat = cq.Compound.makeCompound(repeat.vals())
+    elif kind == "topographic":
+        # A short section of the outer contour of the group. The arc centre
+        # stays at the group origin even when only one side is available.
+        angle = .72 / extent
+        outer, inner = extent, extent - .44
+        def end(r, side):
+            return side*r*sin(angle), r*cos(angle)
+        repeat = (floor.moveTo(*end(outer, -1)).threePointArc((0, outer), end(outer, 1))
+                  .lineTo(*end(inner, 1)).threePointArc((0, inner), end(inner, -1))
+                  .close().extrude(stroke+.25).val())
+    elif kind == "ripples":
+        repeat = (floor.moveTo(-.75, -.29).threePointArc((0, -.12), (.75, -.29))
+                  .lineTo(.75, .17).threePointArc((0, .34), (-.75, .17))
+                  .close().extrude(stroke+.25).val())
+    elif kind in patterns.OPTIONS:
         row = list(patterns.border(kind, 1., stroke))
         repeat = row[len(row)//2]
-    elif kind in ("woven", "grain", "satin", "fluted", "ripples"):
+    elif kind in ("grain", "satin", "fluted"):
         length, width, angle = {
-            "woven": (1.22, .44, 24), "grain": (.86, .44, 35),
-            "satin": (1.66, .44, 0), "fluted": (1.68, .76, 0),
-            "ripples": (1.36, .48, 15),
+            "grain": (.86, .44, 35), "satin": (1.66, .44, 0), "fluted": (1.68, .76, 0),
         }[kind]
-        repeat = cq.Workplane("XY", origin=(0, 0, -stroke)).slot2D(
-            length, width, angle).extrude(stroke+.25).val()
+        repeat = floor.slot2D(length, width, angle).extrude(stroke+.25).val()
     elif kind == "hammered":
         r = .38
         sphere = (r*r + depth*depth) / (2*depth)
@@ -263,14 +281,15 @@ def _compact_tools(kind, extent, depth, scale, plane, markings, surface, core, f
         row = patterns.small_border(kind, 1., stroke)
         repeat = row[len(row)//2]
     box = repeat.BoundingBox()
-    radius = extent - max(abs(box.ymin), abs(box.ymax))
+    contour = kind == "topographic"
+    radius = 0 if contour else extent - max(abs(box.ymin), abs(box.ymax))
     step = box.xlen + MARGIN
     if surface and kind != "hammered" and core is None:
         core = surface.solid(depth / scale)
     accepted = []
     for turn in range(4):
-        for i in (0, -1, 1, -2, 2):
-            if abs(i)*step + max(abs(box.xmin), abs(box.xmax)) + MARGIN > radius:
+        for i in ((0,) if contour else (0, -1, 1, -2, 2)):
+            if not contour and abs(i)*step + max(abs(box.xmin), abs(box.xmax)) + MARGIN > radius:
                 continue
             if surface and kind == "hammered":
                 x, y = i*step, radius
@@ -280,7 +299,7 @@ def _compact_tools(kind, extent, depth, scale, plane, markings, surface, core, f
             else:
                 tool = repeat.translate((i*step, radius, 0)).rotate(
                     (0, 0, 0), (0, 0, 1), 90*turn).scale(1/scale).moved(plane.location)
-            if all(tool.distance(mark)*scale >= .40 for mark in markings):
+            if all(tool.distance(mark)*scale >= CLEARANCE for mark in markings):
                 accepted.append(tool)
     if accepted:
         result = cq.Compound.makeCompound(accepted)
