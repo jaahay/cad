@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from .blueprints.d6.design import DesignSpec
+from .blueprints.d6.impressions import IMPRESSION_OPTIONS
 from .manufacturing import showcase_manifest
 
 
@@ -21,6 +22,11 @@ class DesignRef:
     number_label: str
     intensity_label: str
     name: str | None = None
+
+
+    @property
+    def impression_label(self):
+        return IMPRESSION_OPTIONS[self.spec.impression][0]
 
     @property
     def part_name(self) -> str:
@@ -47,6 +53,7 @@ class DesignRef:
             "shape_label": self.shape_label,
             "number_label": self.number_label,
             "intensity_label": self.intensity_label,
+            "impression_label": self.impression_label,
         }
 
 

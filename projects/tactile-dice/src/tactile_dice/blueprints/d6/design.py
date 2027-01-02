@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .size_trial import DEFAULT_SIZE, PROFILES
+from .impressions import IMPRESSION_OPTIONS, canonical_impression
 
 
 INTENSITY_DEPTHS = {
@@ -16,20 +17,24 @@ INTENSITY_DEPTHS = {
 
 @dataclass(frozen=True)
 class DesignSpec:
-    """A body composition or preset, number style, and number depth."""
+    """Body composition, number style, impression shape, number depth and size."""
 
     body: str
     number_style: str
     intensity: str = "standard"
     size: str = DEFAULT_SIZE
+    impression: str = "natural"
 
     def __post_init__(self):
+        if self.impression not in IMPRESSION_OPTIONS:
+            raise ValueError(f"Unknown impression shape: {self.impression}")
+        object.__setattr__(self, "impression", canonical_impression(self.number_style, self.impression))
         if self.size not in PROFILES:
             raise ValueError(f"Unsupported die size {self.size!r}. Choose 16, 20 or 24 mm.")
 
     @property
     def slug(self) -> str:
-        return f"{self.body}--{self.number_style}--{self.intensity}--{self.size}mm"
+        return f"{self.body}--{self.number_style}--{self.impression}--{self.intensity}--{self.size}mm"
 
     def as_dict(self) -> dict[str, str]:
         return {
@@ -37,6 +42,7 @@ class DesignSpec:
             "size": self.size,
             "number_style": self.number_style,
             "intensity": self.intensity,
+            "impression": self.impression,
         }
 
 

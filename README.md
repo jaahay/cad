@@ -56,7 +56,7 @@ uv run cad export --all
 uv run cad validate
 ```
 
-The single blueprint is selected automatically. You can specify it with `--blueprint d6` or `--blueprint rotary-vault` after the corresponding project name. Dice design, export and preview share named options such as `--numbers paws` and `--size 20`. Explicit starting traits bypass the saved design menu.
+The single blueprint is selected automatically. You can specify it with `--blueprint d6` or `--blueprint rotary-vault` after the corresponding project name. Dice design, export and preview share named options such as `--numbers paws`, `--impression detailed` and `--size 20`. Explicit starting traits bypass the saved design menu.
 
 `export --all` builds one default design per blueprint. `validate` checks existing STL files for watertightness, consistent winding and one connected component per file. It defaults to `build/` and accepts a file or directory, for example `uv run cad validate build/tactile-dice`.
 

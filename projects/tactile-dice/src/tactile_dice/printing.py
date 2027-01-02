@@ -94,8 +94,10 @@ def portraits(path, selected, current=None):
             for j, line in enumerate(lines):
                 label(pdf, x, y-21-16*j, line, 13, "Times-Italic")
             y -= 16 * max(0, len(lines)-2)
-            for key, value in describe(project, spec).items():
-                y -= 15
+            settings = describe(project, spec)
+            spacing = min(15., (y-43-20)/len(settings))
+            for key, value in settings.items():
+                y -= spacing
                 label(pdf, x, y-43, TRAIT_LABELS[key], 9)
                 label(pdf, x+94, y-43, value, 10, "Helvetica-Bold")
         pdf.showPage()

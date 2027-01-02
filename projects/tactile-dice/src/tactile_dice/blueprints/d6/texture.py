@@ -307,7 +307,7 @@ def _compact_tools(kind, extent, depth, scale, plane, markings, surface, core, f
     return None
 
 
-def full_face_tools(spec, scale, face, markings, *, core=None):
+def full_face_tools(spec, scale, face, markings, *, core=None, anchors=None):
     """Keep contact land, corner features and the nested step wall intact.
 
     Query the very same solid tools used for counts, including merged glyphs.
@@ -337,7 +337,8 @@ def full_face_tools(spec, scale, face, markings, *, core=None):
     if surface and spec.texture == "hammered":
         tools = []
     elif spec.texture == "topographic":
-        centers = [plane.toLocalCoords(tool.Center()) for tool in markings]
+        centers = [plane.toLocalCoords(point) for point in (anchors if anchors is not None else
+                       [tool.Center() for tool in markings])]
         origins = [(p.x*scale, p.y*scale) for p in centers] or [(0., 0.)]
         # Try closer rings first. If the space between neighbouring marks
         # is too narrow, trace the group while still clearing every cutter.

@@ -1,6 +1,7 @@
 """Shared d6 semantics and recessed count finishing."""
 
 from collections.abc import Callable
+from functools import lru_cache
 
 import cadquery as cq
 
@@ -11,6 +12,7 @@ from .design import intensity_depth
 from .size_trial import PROFILES
 from .geometry import surface_profile, face_plane, motif_cutter, pip_cutter, pip_radius
 from .motifs import MOTIF_STYLES
+from .impressions import canonical_impression, profile_tool
 from .face_marks import FACE_MARK_OPTIONS, cutters
 from .parameters import CLEARANCE, FACE_VALUES, OPPOSITE_FACES, PIP_OFFSET, PIP_OPENING_DIAMETER, PIPS
 
@@ -40,29 +42,50 @@ def validate_mark_style(mark_style: str) -> None:
         )
 
 
+@lru_cache(maxsize=128)
+def _local_pip(opening, depth, scale, impression):
+    flat = cq.Workplane("XY", origin=(0, 0, -depth)).circle(opening).extrude(depth+1).val()
+    return profile_tool(flat, cq.Plane((0, 0, 0)), depth, scale, impression)
+
+
+def pip_mark(surface, depth, radius, scale, impression):
+    if impression in ("natural", "rounded"):
+        return pip_cutter(surface, depth, radius=radius)
+    opening = (depth * (2*radius-depth))**.5
+    return _local_pip(opening, depth, scale, impression).moved(surface.location)
+
+
 def _cut_counts(
     body: cq.Shape, mark_style: str, depth: float,
     surface_at: Callable[[str, float, float], cq.Plane],
-    *, spec: BodySpec, pitch: float, radius: float, limit: float | None, scale: float, cut=None, record=None,
+    *, spec: BodySpec, pitch: float, radius: float, limit: float | None, scale: float, impression: str, cut=None, record=None,
 ) -> cq.Shape:
     validate_definition()
     validate_mark_style(mark_style)
     cut = cut or (lambda body, tool: body.cut(tool))
     layouts = {}
+    anchors = {}
     for face, value in FACE_VALUES.items():
         tools = cutters(mark_style, value, face, surface_at, pitch, depth, scale,
-                        framed_texture=spec.face != "plain" and spec.texture != "plain")
+                        framed_texture=spec.face != "plain" and spec.texture != "plain",
+                        impression=impression)
         if tools is not None:
             layouts[face] = list(tools)
+            locations = [(0, 0)] if mark_style == "mahjong-characters" or value == 1 else PIPS[value]
+            stalk_pitch = min(pitch, 4.5) if mark_style == "mahjong-bamboo" else pitch
+            anchors[face] = [surface_at(face, x*stalk_pitch, y*stalk_pitch).origin for x, y in locations]
             continue
         layouts[face] = []
+        anchors[face] = []
         for x, y in PIPS[value]:
             u, v = x * pitch, y * pitch
             surface = surface_at(face, u, v)
+            anchors[face].append(surface.origin)
             if mark_style in {"pips", "ace"}:
-                cutter = pip_cutter(surface, depth, radius=radius)
+                cutter = pip_mark(surface, depth, radius, scale, impression)
             else:
-                cutter = motif_cutter(face, surface, MOTIF_STYLES[mark_style], depth, limit=limit)
+                cutter = motif_cutter(face, surface, MOTIF_STYLES[mark_style], depth, limit=limit,
+                                      impression=impression, scale=scale)
             layouts[face].append(cutter)
     if spec.coverage == "border":
         opening_radius = (depth * (2 * radius - depth)) ** .5
@@ -76,7 +99,8 @@ def _cut_counts(
         core = (surface.solid(DEPTH[spec.strength] / scale)
                 if surface and spec.texture != "hammered" else None)
         for face, markings in layouts.items():
-            body = body.cut(full_face_tools(spec, scale, face, markings, core=core))
+            body = body.cut(full_face_tools(spec, scale, face, markings, core=core,
+                                            anchors=anchors[face] if impression != canonical_impression(mark_style, "natural") else None))
         if record:
             record("Texture", body)
     for markings in layouts.values():
@@ -112,7 +136,7 @@ def finish_die(
     mark_style: str = "pips",
     intensity: str = "standard",
     profile=PROFILES["24"],
-    *, cut=None, record=None,
+    *, impression="natural", cut=None, record=None,
 ) -> cq.Shape:
     scale = profile.scale
     depth = intensity_depth(intensity) * (profile.standard_depth / intensity_depth("standard")) / scale
@@ -120,7 +144,7 @@ def finish_die(
     die = _cut_counts(
         body, mark_style, depth,
         lambda face, u, v: count_surface_plane(spec, face, u, v),
-        spec=spec, pitch=pitch, radius=pip_radius(depth, opening), limit=limit, scale=scale, cut=cut, record=record,
+        spec=spec, pitch=pitch, radius=pip_radius(depth, opening), limit=limit, scale=scale, impression=impression, cut=cut, record=record,
     )
     if record:
         record("Markings", die)

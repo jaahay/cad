@@ -57,6 +57,7 @@ def print_options(module) -> None:
         ("Texture depth", tuple((k, *v) for k, v in module.STRENGTH_OPTIONS.items())),
         ("Numbers", module.mark_options()),
         ("Sizes", tuple((key, *value) for key, value in module.SIZE_OPTIONS.items())),
+        ("Impression shape", tuple((k, *v) for k, v in module.IMPRESSION_OPTIONS.items())),
         ("Number depth", module.intensity_options()),
     )
     width = max(len(label) for _, rows in sections for _, label, _ in rows)
@@ -74,7 +75,7 @@ def print_options(module) -> None:
     print("For scripted use (omitted settings use their defaults):")
     print("  uv run cad export tactile-dice --size 20 --handoff")
     print("  uv run cad design tactile-dice --base balanced --texture woven")
-    print("  uv run cad export tactile-dice --body mochi-soft --numbers paws --intensity bold")
+    print("  uv run cad export tactile-dice --body mochi-soft --numbers paws --impression detailed --intensity bold")
     print("  uv run cad export tactile-dice --base balanced --edge channels --face nested --numbers paws")
     print("  uv run cad export tactile-dice --base faceted --corner pockets --numbers pips --handoff")
     print("  uv run cad export tactile-dice --body mochi-soft --numbers paws --intensity bold --handoff")
@@ -211,13 +212,14 @@ def option_by_slug(
     raise ValueError(slug)
 
 
-def design_ref(module, body: str, number_style: str, intensity: str, size: str, *, name=None):
+def design_ref(module, body: str, number_style: str, intensity: str, size: str, *, name=None, impression="natural"):
     api = handoff_api()
     body_label = module.body_label(body)
     number_label = option_by_slug(tuple(module.mark_options()), number_style)[1]
     intensity_label = option_by_slug(tuple(module.intensity_options()), intensity)[1]
+    spec = module.DesignSpec(body, number_style, intensity, size, impression)
     return api.DesignRef(
-        spec=module.DesignSpec(body, number_style, intensity, size),
+        spec=spec,
         name=name,
         shape_label=body_label,
         number_label=number_label,
@@ -241,19 +243,20 @@ def export_design(
     intensity: str = "standard",
     *,
     size: str,
+    impression: str = "natural",
     announce: bool = True,
 ) -> Path:
     output = export_resolved_design(
         module, PROJECT_SLUG, "d6",
-        module.DesignSpec(body, number_style, intensity, size).as_dict(),
+        module.DesignSpec(body, number_style, intensity, size, impression).as_dict(),
     )
     report_path = output / "quality.json"
     if announce:
-        design = design_ref(module, body, number_style, intensity, size)
+        design = design_ref(module, body, number_style, intensity, size, impression=impression)
         print()
         print(
             f"Created: {design.shape_label} + {design.number_label} + "
-            f"{design.intensity_label} · {size} mm"
+            f"{design.impression_label} + {design.intensity_label} · {size} mm"
         )
         print()
         print("STL:")
@@ -290,13 +293,14 @@ def create_handoff(
     intensity: str = "standard",
     *,
     size: str,
+    impression: str = "natural",
     output: Path | None = None,
     announce: bool = True,
     prepared=None,
     name: str | None = None,
 ) -> Path:
     api = handoff_api()
-    design = design_ref(module, body, number_style, intensity, size, name=name)
+    design = design_ref(module, body, number_style, intensity, size, name=name, impression=impression)
     folder = design.part_name if name else design.slug
     destination = output or (repo_root() / "build" / PROJECT_SLUG / "handoffs" / folder)
 
@@ -307,7 +311,7 @@ def create_handoff(
         print()
         print(
             f"Created print handoff: {design.shape_label} + "
-            f"{design.number_label} + {design.intensity_label} · {size} mm"
+            f"{design.number_label} + {design.impression_label} + {design.intensity_label} · {size} mm"
         )
         print(f"  {destination.relative_to(repo_root())}")
         print()
@@ -344,6 +348,7 @@ def parameters(module):
         "coverage": ("--coverage", tuple(module.COVERAGE_OPTIONS), "Texture placement"),
         "strength": ("--strength", tuple(module.STRENGTH_OPTIONS), "Texture depth"),
         "number_style": ("--numbers", tuple(module.MARK_OPTIONS), "Numbers"),
+        "impression": ("--impression", tuple(module.IMPRESSION_OPTIONS), "Impression shape"),
         "intensity": ("--intensity", tuple(module.INTENSITY_OPTIONS), "Number depth"),
         "size": ("--size", tuple(module.SIZE_OPTIONS), "Nominal die size in mm (default 16)"),
     }
@@ -353,7 +358,7 @@ def export(module, blueprint, values, *, handoff=False):
     spec = module.DesignSpec(**module.resolve_design(blueprint, values))
     body = values.get("body", spec.body)
     create = create_handoff if handoff else export_design
-    return create(module, body, spec.number_style, spec.intensity, size=spec.size)
+    return create(module, body, spec.number_style, spec.intensity, size=spec.size, impression=spec.impression)
 
 
 def design(module, blueprint, values):

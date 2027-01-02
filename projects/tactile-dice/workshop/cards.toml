@@ -17,8 +17,9 @@ intent = "Follow a running stitch up to three folds gathered at each corner."
 [[card]]
 name = "Winter Sweater"
 collection = "The Sewing Basket"
-status = "concept"
-characteristics = { base = "pillow", edge = "braid", corner = "cushions", texture = "knit", numbers = "snowflakes" }
+status = "buildable"
+characteristics = { base = "pillow", size = "20", edge = "braid", corner = "cushions", texture = "knit", numbers = "snowflakes", impression = "detailed" }
+evidence = "20 mm CAD preview and rail each produced one valid solid; knitted repeats remain separate from the braided edge."
 intent = "Let columns of V stitches disappear beneath a braided cuff."
 
 [[card]]
@@ -80,8 +81,9 @@ intent = "Contrast smooth bamboo joints with quiet horizontal strata."
 [[card]]
 name = "Little Dragon"
 collection = "Natural Curiosities"
-status = "concept"
-characteristics = { base = "balanced", edge = "scales", corner = "gemstones", texture = "scales", numbers = "claws" }
+status = "buildable"
+characteristics = { base = "balanced", size = "20", edge = "scales", corner = "gemstones", texture = "scales", numbers = "claws", impression = "detailed" }
+evidence = "20 mm CAD preview and rail each produced one valid solid; scale repeats do not form overlapping plates."
 intent = "Stroke a row of protective plates in both directions. Keep the claws distinct from plate tips."
 
 [[card]]
@@ -123,3 +125,11 @@ status = "buildable"
 characteristics = { base = "pillow", size = "16", edge = "plain", corner = "buttons", texture = "plain", numbers = "pips", intensity = "standard" }
 intent = "Find the smooth button at the tip, then follow each of the three gathers with a fingertip. Compare with a natural Pillow corner."
 evidence = "Finished 16 mm CAD solid and connected breakaway rail. Physical feel and cleanup await a sample."
+
+[[card]]
+name = "Seashell Cottage"
+collection = "Carved little wonders"
+status = "buildable"
+characteristics = { base = "balanced", size = "20", texture = "waves", coverage = "border", numbers = "shells", impression = "detailed" }
+evidence = "20 mm CAD preview and rail each produced one valid solid."
+intent = "Feel the ribbed fan of the shell separately from the waves around the edges."

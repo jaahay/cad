@@ -75,3 +75,11 @@ designs = [
  {name="The Cartographer", base="faceted", edge="rope", corner="gemstones", texture="topographic", numbers="compass-arrows", caption="Follow the arrows across the hills. Which jewel will you reach first?"},
  {name="Moonlit Sea", base="pebble", corner="dimples", texture="waves", numbers="crescents", caption="Rock the waves from side to side. How many moons are riding the tide?"},
 ]
+
+[[page]]
+title = "Carved little wonders"
+designs = [
+ {name="Winter Sweater", size="20", base="pillow", edge="braid", corner="cushions", texture="knit", numbers="snowflakes", impression="detailed", caption="Follow a knitted loop to a braided edge, then find the crystalline arms."},
+ {name="Little Dragon", size="20", base="balanced", edge="scales", corner="gemstones", texture="scales", numbers="claws", impression="detailed", caption="Find each curved claw among the protective scales."},
+ {name="Seashell Cottage", size="20", base="balanced", texture="waves", coverage="border", numbers="shells", impression="detailed", caption="Trace the fan of each shell inside a border of waves."},
+]

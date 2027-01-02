@@ -91,7 +91,7 @@ def test_project_contract_and_standard_d6_definition() -> None:
         "Dots", "Paws", "Hearts", "Flowers", "Stars",
     ]
     assert EXPECTED_MARK_STYLES[:5] == ("pips", "paws", "hearts", "flowers", "stars")
-    assert len(EXPECTED_MARK_STYLES) == 53
+    assert len(EXPECTED_MARK_STYLES) == 55
     assert not {"bubbles", "buttons"} & set(EXPECTED_MARK_STYLES)
     assert not any(style.startswith("recessed-") for style in EXPECTED_MARK_STYLES)
     assert len({family for family, _, _, _ in MOTIF_FAMILIES}) == len(MOTIF_FAMILIES)
@@ -549,13 +549,14 @@ def test_resolved_identity_and_catalog_without_cad_builds():
     ):
         params = dict(body.as_dict(), number_style=style, intensity=intensity)
         resolved = resolve_design("d6", params)
-        assert resolved == dict(body=body.slug, number_style=style, intensity=intensity, size="16")
+        assert resolved == dict(body=body.slug, number_style=style, intensity=intensity, size="16",
+                                impression="rounded" if style == "pips" else "natural" if style == "ace" else "flat")
         assert resolve_design("d6", resolved) == resolved
 
 
 @pytest.mark.parametrize("parameters", [
     {"body": "facet", "base": "mochi"}, {"base": "mochi", "corner": "unknown"},
-    {"size": "30"}, {"intensity": "high"}, {"number_style": "unknown"},
+    {"size": "30"}, {"impression": "unknown"}, {"intensity": "high"}, {"number_style": "unknown"},
     {"number_style": "bubbles"}, {"number_style": "buttons"}, {"number_style": "recessed-hearts"},
 ])
 def test_invalid_design_selection(parameters):
