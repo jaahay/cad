@@ -45,24 +45,52 @@ def test_paper_shading_keeps_front_motif_and_hides_rear_one():
     assert r < g and r < b
 
 
-def test_one_design_builds_only_the_selected_portrait(tmp_path, monkeypatch):
+def test_book_reuses_one_model_for_view_export_and_portrait(tmp_path, monkeypatch):
+    from unittest.mock import Mock
     import cadquery as cq
+    from tactile_dice import book, explorer
 
-    actions = iter(["one", "back", "one", "0"])
-    built, shown = [], []
-
-    def preview(spec):
-        built.append(spec)
-        cube = cq.Workplane("XY").box(16, 16, 16).val()
-        return cube, [("Body", cube, "#E8E1D3")]
-
-    monkeypatch.setattr(project, "build_preview_spec", preview)
+    actions = iter(["0", "view", "export", "portrait", "back", "back"])
+    cube = cq.Workplane("XY").box(16, 16, 16).val()
+    build = Mock(return_value=(cube, [("Body", cube, "#E8E1D3")]))
+    view = Mock(side_effect=explorer.ViewerError("offline"))
+    shown, export = [], Mock()
+    monkeypatch.setattr(project, "build_preview_spec", build)
+    monkeypatch.setattr(explorer, "show_scene", view)
     monkeypatch.setattr(printing, "show_pdf", shown.append)
-    printing.workshop(tmp_path, lambda *args, **kwargs: next(actions), "back")
+    monkeypatch.setattr(explorer, "History", lambda *args: pytest.fail("opened history"))
+    assert book.browse(project, lambda *a, **k: next(actions), export, "back", tmp_path) == "back"
     first = printing.pages()[0]["designs"][0]
-    assert built == [printing.recipe(first)]
+    spec = printing.recipe(first)
+    build.assert_called_once_with(spec)
+    assert view.call_args.args[0] == [cube]
+    assert export.call_args.args == (project, spec.body, spec.number_style, spec.intensity)
+    assert export.call_args.kwargs["prepared"][0] is cube
+    assert export.call_args.kwargs["size"] == spec.size
+    assert export.call_args.kwargs["name"] == first["name"]
     assert shown == [tmp_path / (first["name"].replace(" ", "-") + ".pdf")]
     assert shown[0].read_bytes().startswith(b"%PDF")
+
+
+def test_personal_edits_leave_the_book_unchanged(tmp_path, monkeypatch):
+    import cadquery as cq
+    from unittest.mock import Mock
+    from tactile_dice import book, explorer
+
+    monkeypatch.setattr(explorer.Path, "home", lambda: tmp_path)
+    path = tmp_path / ".tactile-dice" / "history.json"
+    cube = cq.Workplane("XY").box(16, 16, 16).val()
+    build = Mock(return_value=(cube, [("Body", cube, "#E8E1D3")]))
+    monkeypatch.setattr(project, "build_preview_spec", build)
+    monkeypatch.setattr(explorer, "show_scene", Mock())
+    actions = iter(["0", "view", "edit", "numbers", "1", "back", "export", None])
+    export = Mock()
+    assert book.browse(project, lambda *a, **k: next(actions), export, "back", tmp_path) == "quit"
+    original, edited = explorer.History(project, path).designs
+    assert original == printing.recipe(printing.pages()[0]["designs"][0])
+    assert edited.number_style == "paws"
+    assert export.call_args.args[2] == original.number_style == "pips"
+    assert build.call_count == 2
 
 
 def test_print_details_and_wrapping(monkeypatch):

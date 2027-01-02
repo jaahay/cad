@@ -1,7 +1,7 @@
-"""Deterministic screening of support-free dice and observed roll counts."""
+"""Deterministic screening of support-free dice."""
 
 from itertools import product
-from math import cos, pi, sin, sqrt
+from math import cos, pi, sin
 
 import numpy as np
 
@@ -144,7 +144,7 @@ def design_notes(spec):
         if spec.size == "16" and (body.strength == "subtle" or
                                   body.texture in {"satin", "linen", "grain", "stippled"}):
             notes.append("Fine texture may soften at 16 mm. Check the sliced layers "
-                         "near the 1–2 edge before printing a batch.")
+                         "near the 1–2 edge before printing multiple dice.")
     if spec.size != "16":
         return notes
     if spec.number_style == "mahjong-bamboo":
@@ -165,31 +165,3 @@ def assess_die(die, unmarked, size_mm):
         "mark_removed_fraction": (body_volume - report["finished_volume_mm3"]) / body_volume,
     })
     return report
-
-
-def summarize_rolls(counts, *, cocked=0, off_tray=0):
-    """Report per-face Wilson 95% intervals conditional on readable rolls."""
-    if len(counts) != 6 or any(type(c) is not int or c < 0 for c in (*counts, cocked, off_tray)):
-        raise ValueError("Provide six non-negative integer face counts and non-negative exclusions")
-    total = sum(counts)
-    if total + cocked + off_tray == 0:
-        raise ValueError("Record at least one roll attempt")
-    z = 1.959963984540054
-    rows = []
-    for face, count in enumerate(counts, 1):
-        if not total:
-            rows.append({"face": face, "count": count, "fraction": None, "wilson_95": None})
-            continue
-        p = count / total
-        denom = 1 + z*z / total
-        center = (p + z*z / (2*total)) / denom
-        radius = z * sqrt(p*(1-p)/total + z*z/(4*total*total)) / denom
-        rows.append({"face": face, "count": count, "fraction": p,
-                     "wilson_95": [max(0., center-radius), min(1., center+radius)]})
-    return {"readable_rolls": total, "cocked": cocked, "off_tray": off_tray,
-            "attempts": total + cocked + off_tray, "faces": rows,
-            "limitations": (
-                "The approximate 95% ranges show uncertainty in each face's estimated chance, "
-                "assuming comparable independent rolls. Small samples cannot prove fairness."
-                if total else "No readable rolls. Face percentages and ranges cannot be calculated."
-            )}

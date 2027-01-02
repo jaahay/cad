@@ -55,7 +55,8 @@ def test_same_parameter_flags_for_preview_and_export(monkeypatch):
 @pytest.mark.parametrize("argv", [
     ["export", "weekly-pill-organizer", "--size", "20"],
     ["export", "weekly-pill-organizer", "--handoff"],
-    ["batch", "weekly-pill-organizer", "--vary", "size"],
+    ["batch", "tactile-dice"],
+    ["rolls", "tactile-dice"],
     ["design", "weekly-pill-organizer"],
     ["export", "--all", "tactile-dice"],
     ["preview", "tactile-dice", "--param", "size=20"],
@@ -100,11 +101,11 @@ def test_unrelated_project_is_never_imported(monkeypatch, tmp_path):
     assert cli.main(["export", "weekly-pill-organizer"]) == 0
 
 
-def test_back_then_roll_summary(monkeypatch, capsys):
-    answers = iter(["2", "b", "1", "4", "1 1 1 1 1 1 0 1"])
+def test_back_then_inspiration_book(monkeypatch, capsys):
+    answers = iter(["2", "b", "1", "2", "q"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
     assert cli.main([]) == 0
-    assert "Readable rolls: 6 of 7" in capsys.readouterr().out
+    assert "The Button Cushion" in capsys.readouterr().out
 
 
 def test_failed_history_startup_returns_failure(monkeypatch, tmp_path):
@@ -128,14 +129,14 @@ def test_documented_commands_resolve_without_building_geometry(monkeypatch):
         for guide in guides
         for match in re.finditer(r"(?:^|`)uv run cad\b([^`\n]*)", guide.read_text(encoding="utf-8"), re.M)
     }
-    assert any("--vary texture" in example for example in examples)
-    # Keep real parsing, design resolution and batch planning. Stop at I/O.
+    assert any("--texture" in example for example in examples)
+    # Keep real parsing, design resolution and parameter checks. Stop at I/O.
     for owner, functions in (
         (cli, ("interactive",)),
         (cli.mesh, ("validate_path",)),
         (preview, ("preview", "watch")),
         (export, ("export_blueprint", "export_project")),
-        (application, ("create_handoff", "export_design", "create_prototype_batch", "run_explorer")),
+        (application, ("create_handoff", "export_design", "run_explorer")),
     ):
         for name in functions:
             monkeypatch.setattr(owner, name, Mock(return_value=0))

@@ -1,5 +1,4 @@
 import json
-import random
 from dataclasses import replace
 
 import pytest
@@ -10,16 +9,11 @@ from tactile_dice.blueprints.d6.body import (
 from tactile_dice.blueprints.d6.design import DesignSpec, INTENSITY_DEPTHS
 from tactile_dice.blueprints.d6.die import MARK_STYLES
 from tactile_dice.blueprints.d6.variations import (
-    BODY_TRAITS, FINISH_OPTIONS, TRAITS, available_traits, resolve_trait, variation_specs,
+    BODY_TRAITS, FINISH_OPTIONS, TRAITS, available_traits, variation_specs,
 )
 from tactile_dice.handoff import (
-    BATCH_FORMAT,
     HANDOFF_FORMAT,
-    BatchCandidate,
     DesignRef,
-    candidate_label,
-    copy_plate_stl,
-    write_batch_summary,
     write_handoff_manifest,
 )
 
@@ -30,15 +24,6 @@ BASELINE = DesignRef(
     number_label="Hearts",
     intensity_label="Medium",
 )
-
-
-def test_candidate_labels_scale_beyond_one_letter() -> None:
-    assert candidate_label(0) == "A"
-    assert candidate_label(25) == "Z"
-    assert candidate_label(26) == "AA"
-    assert candidate_label(27) == "AB"
-    with pytest.raises(ValueError):
-        candidate_label(-1)
 
 
 def visible_traits(spec: DesignSpec) -> dict[str, str]:
@@ -127,16 +112,6 @@ def test_availability_preserves_other_traits_and_uses_all_safe_alternatives():
     assert len(variation_specs(decorated, "intensity")) == 3
 
 
-def test_surprise_trait_can_be_reproduced_and_only_selects_available_traits() -> None:
-    for body in (BASELINE.spec.body, "custom--balanced--channels--pockets--nested"):
-        baseline = DesignSpec(body, "hearts")
-        first = resolve_trait(baseline, "surprise", random.Random(27))
-        second = resolve_trait(baseline, "surprise", random.Random(27))
-        assert first == second
-        observed = {resolve_trait(baseline, "surprise", random.Random(seed)) for seed in range(100)}
-        assert observed == set(available_traits(baseline))
-
-
 def test_single_handoff_manifest_records_intensity_and_is_neutral(tmp_path) -> None:
     manifest_path = write_handoff_manifest(tmp_path, BASELINE, {"quality_notes": ["Check rests."]})
     payload = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -170,56 +145,19 @@ def test_single_handoff_manifest_records_intensity_and_is_neutral(tmp_path) -> N
     assert ".3mf" not in manifest_path.read_text(encoding="utf-8")
 
 
-def test_batch_summary_and_plate_copy_preserve_candidate_identity(tmp_path) -> None:
-    handoff_dir = tmp_path / "candidates" / "A"
-    source = handoff_dir / "stl" / "die.stl"
-    source.parent.mkdir(parents=True)
-    source.write_bytes(b"fake-stl")
-
-    plate_stl = copy_plate_stl(source, tmp_path / "plate", "A")
-    candidate = BatchCandidate(
-        label="A",
-        design=BASELINE,
-        handoff_dir="candidates/A",
-        plate_stl=f"plate/{plate_stl.name}",
-        quality_notes=("Check rests.",),
-    )
-
-    batch_path, readme_path = write_batch_summary(
-        tmp_path,
-        BASELINE,
-        "surprise",
-        "intensity",
-        (candidate,),
-    )
-    payload = json.loads(batch_path.read_text(encoding="utf-8"))
-
-    assert payload["format"] == BATCH_FORMAT
-    assert payload["requested_trait"] == "surprise"
-    assert payload["varied_trait"] == "intensity"
-    assert payload["candidates"][0]["label"] == "A"
-    assert payload["candidates"][0]["design"]["intensity"] == "standard"
-    assert plate_stl.read_bytes() == b"fake-stl"
-    readme = readme_path.read_text(encoding="utf-8")
-    assert "Number depth" in readme
-    assert "Surprise me" in readme
-    assert "A: Check rests." in readme
-    assert ".3mf" not in readme
-
-
-def test_texture_batch_preserves_decorated_baseline():
+def test_texture_variations_preserve_decorated_baseline():
     baseline = DesignSpec("custom--faceted--scallops--pockets--nested", "paws", "bold")
     variants = variation_specs(baseline, "texture")
     assert [resolve_body_spec(v.body).texture for v in variants] == list(TEXTURE_OPTIONS)
     assert_one_trait_variation(baseline, "texture", available_traits(baseline))
 
 
-def test_size_batch_preserves_other_traits_and_scales_support(tmp_path):
+def test_size_variations_preserve_other_traits_and_scales_support(tmp_path):
     baseline = replace(BASELINE.spec, size="20")
-    batch = variation_specs(baseline, "size")
-    assert [v.size for v in batch] == ["20", "24", "16"]
-    assert all(replace(v, size="20") == baseline for v in batch)
-    write_handoff_manifest(tmp_path, replace(BASELINE, spec=batch[-1]), {"quality_notes": []})
+    variations = variation_specs(baseline, "size")
+    assert [v.size for v in variations] == ["20", "24", "16"]
+    assert all(replace(v, size="20") == baseline for v in variations)
+    write_handoff_manifest(tmp_path, replace(BASELINE, spec=variations[-1]), {"quality_notes": []})
     payload = json.loads((tmp_path / "manifest.json").read_text())
     assert payload["manufacturing"]["nominal_body_size_mm"] == 16
     assert payload["manufacturing"]["showcase"]["support"]["rail_mm"][0] == 4
