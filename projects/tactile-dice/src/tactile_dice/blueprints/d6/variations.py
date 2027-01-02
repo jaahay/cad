@@ -56,7 +56,8 @@ def _variants(baseline: DesignSpec, trait: str) -> tuple[DesignSpec, ...]:
         return tuple(replace(baseline, size=s) for s in PROFILES if s != baseline.size)
     if trait == "numbers":
         return tuple(
-            replace(baseline, number_style=style)
+            replace(baseline, number_style=style,
+                    impression="rounded" if baseline.impression == "natural" else baseline.impression)
             for style in MARK_STYLES if style != baseline.number_style
         )
     if trait == "impression":

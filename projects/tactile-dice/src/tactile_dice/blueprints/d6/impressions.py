@@ -8,7 +8,7 @@ from math import cos, sin, pi
 import cadquery as cq
 
 IMPRESSION_OPTIONS = {
-    "natural": ("Mixed", "Classic bowl dots and a flat A (Ace only)."),
+    "natural": ("Mixed", "Rounded dots and a flat A. Other styles use Rounded."),
     "rounded": ("Rounded", "A smooth hollow, like a tiny bowl."),
     "flat": ("Flat", "Straight walls and an even floor."),
     "beveled": ("Beveled", "Sloping sides leading to a floor."),
@@ -82,15 +82,31 @@ def _detail(motif, radius, depth, scale, mirror):
                                     angleDegrees1=-90)
                 for x, y in centers]
     elif motif == "claw":
-        pairs = [((-.28, -.55), (.1, .05)), ((.1, .05), (.38, .65))]
+        # A single curved channel tapers from the heel toward the hook.
+        # Keep the tip blunt enough to survive at the compact size.
+        tip = width/2
+        path = cq.Workplane("XY", origin=(0, 0, low)).moveTo(-.60, -1.)
+        groove = (path.threePointArc((-.54, .35), (.77-tip, 1.25))
+                  .threePointArc((.77, 1.25+tip*.50), (.77+tip*.42, 1.25-tip))
+                  .threePointArc((.14, .28), (.22, -1.))
+                  .threePointArc((-.19, -1.31), (-.60, -1.)).close().extrude(high-low).val())
+        return [groove if mirror == 1 else groove.mirror("XZ")]
     elif motif == "snowflake":
-        pairs = [((0, 0), (.8*cos(i*pi/3), .8*sin(i*pi/3))) for i in range(6)]
-        if radius*scale >= 1.55:
-            for i in range(6):
-                a = i*pi/3
+        # Leave a fork on each arm when the span can hold seven nozzle widths.
+        pairs = []
+        for i in range(6):
+            a = i*pi/3
+            pairs.append(((0, 0), (.84*cos(a), .84*sin(a))))
+            if 2*radius >= 7*width:
                 for sign in (-1, 1):
-                    pairs.append(((.48*cos(a), .48*sin(a)),
-                                  (.78*cos(a+sign*.38), .78*sin(a+sign*.38))))
+                    pairs.append(((.43*cos(a), .43*sin(a)),
+                                  (.69*cos(a+sign*.34), .69*sin(a+sign*.34))))
+    elif motif in {"reed", "droplet", "rocket", "crystal", "guitar", "hourglass"}:
+        pairs = [((0, -.56), (0, .56))]
+    elif motif == "feather":
+        pairs = [((-.38, -.65), (0, .05)), ((0, .05), (.58, .74))]
+    elif motif == "crescent":
+        pairs = [((.10, -.70), (-.65, 0)), ((-.65, 0), (.10, .70))]
     else:
         pairs = [((-.52, -.24), (.52, -.24)), ((-.52, .24), (.52, .24))]
         if radius*scale < 1.4:

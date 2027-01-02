@@ -432,7 +432,7 @@ def test_texture_numbers_stay_fixed_when_revisiting_another_page(monkeypatch, tm
     cube = cq.Workplane("XY").box(16, 16, 16).val()
     monkeypatch.setattr(project, "build_preview_spec",
                         lambda spec: (cube, (("Body", cube, "#E8E1D3"),)))
-    replies = iter(["g texture", "40", "3", "8", "15", "q"])
+    replies = iter(["g texture", "40", "3", "9", "15", "q"])
     monkeypatch.setattr("builtins.input", lambda _: next(replies))
     show = Mock()
     path = tmp_path / "history.json"

@@ -360,7 +360,8 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial, mode
             order = {name: i for i, name in enumerate(module.TEXTURE_OPTIONS)}
             edits.sort(key=lambda item: order[resolve_body_spec(item.body).texture])
         elif key == "numbers":
-            edits = [replace(spec, number_style=style) for style in module.MARK_OPTIONS]
+            order = {name: i for i, name in enumerate(module.MARK_OPTIONS)}
+            edits.sort(key=lambda item: order[item.number_style])
         elif key == "size":
             edits.sort(key=lambda item: int(item.size))
         rows = []

@@ -95,3 +95,33 @@ def test_sculpted_preview_is_the_finished_boundary():
     die, groups = project.build_preview_spec(spec)
     assert {name for name, _, _ in groups} >= {"Markings", "Marking floors"}
     assert sum(shape.Area() for _, shape, _ in groups) == pytest.approx(die.Area(), rel=1e-5)
+
+
+def test_style_changes_preserve_explicit_profiles_and_carry_mixed_dots_forward():
+    ace = DesignSpec("facet", "ace")
+    for profile in impression_choices("ace"):
+        source = replace(ace, impression=profile)
+        targets = variation_specs(source, "numbers")[1:]
+        expected = "rounded" if profile == "natural" else profile
+        assert all(item.impression == expected for item in targets)
+
+
+@pytest.mark.parametrize("motif", ["claw", "snowflake", "feather", "crescent"])
+@pytest.mark.parametrize("scale", [2/3, 5/6, 1.])
+def test_connected_floor_channels(motif, scale):
+    plane = face_plane("+Z", 0, 0, 12)
+    mark = motif_cutter("+Z", plane, motif, .96, scale=scale, impression="detailed")
+    # A connected opening can hide gaps in the deeper channel.
+    slice_tool = cq.Workplane("XY").box(5, 5, .05).translate((0, 0, 11.15)).val()
+    floor = mark.intersect(slice_tool)
+    assert len(floor.Solids()) == 1
+    if motif == "snowflake":
+        from math import cos, sin, pi
+        for i in range(6):
+            a = i*pi/3
+            for y in (-.36, .36):
+                point = (1.08*cos(a)-y*sin(a), 1.08*sin(a)+y*cos(a), 11.15)
+                assert bool(mark.isInside(point, 1e-6)) == (scale >= 5/6)
+    elif motif == "claw":
+        for x, y in ((-.2, -.9), (-.2, 0), (.65, 1.15)):
+            assert mark.isInside((x, y, 11.15), 1e-6)
