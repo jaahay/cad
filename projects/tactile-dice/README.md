@@ -13,7 +13,7 @@ uv run cad
 Choose Tactile Dice from the project menu. The command is identical on Windows,
 macOS and Linux.
 
-Choose **Designer** to create or revisit a personal die, or **Inspiration Book** to explore curated designs.
+Choose **Designer** to create or revisit a personal die, or **Inspiration Book** to explore curated designs. Choose **Print a collection** to combine saved and curated designs.
 Use B to return to project selection or Q to quit.
 
 ### Designer
@@ -40,7 +40,6 @@ Run **Tasks → Run Task → CAD: Open Designer**, select Tactile Dice and Desig
   (**G shape**), including from Design your die.
   Steps 9 and 10 control texture placement and depth when a texture is selected.
   Revisiting a step keeps your other choices. **Finish now** saves the design as shown.
-
 
   From Design your die, **B** revisits the last completed step until you change
   designs or edit a setting directly.
@@ -112,7 +111,7 @@ For a first sample, try `uv run cad design tactile-dice --base pillow --texture 
 1. Print the smooth and textured versions with the same material, layer height and supplied 1–2 edge orientation. Inspect the slicer preview for missing grooves near the rail. Check the shoulder after removing it.
 2. Without looking, distinguish the one, five and six by touch. Record mistaken counts separately from difficulty feeling the background. Compare the five and six under side lighting as well.
 3. Set each face down in turn. Record rocking, persistent edge or corner rests and damage at the rail. The CAD tilt screen does not establish roll fairness.
-4. If the pattern overwhelms the marks, compare texture depths with `uv run cad batch tactile-dice --base pillow --numbers leaves --texture wood-grain --size 16 --vary strength`. If detail disappears, try 20 mm. Record the size, texture, depth setting, material, nozzle and layer height with the observations.
+4. If a pattern overwhelms the marks, reduce its depth in Designer. Try 20 mm if the finer details disappear.
 
 - **Numbers** — Dots, Paws, and other recessed motifs from the list below.
 - **Size** — 16, 20 or 24 mm.
@@ -147,47 +146,11 @@ Painting is optional and should stay similarly low-friction. For the next produc
 
 No primer/full-body sanding pipeline is assumed. Future CAD should prefer clean support removal, printable surfaces, and features that can accept selective paint without depending on hand finishing.
 
-### Scripted prototype comparisons
+### Print a collection
 
-For experiments outside the menus, run `uv run cad batch tactile-dice --vary size`. Change the argument to compare a different setting.
+Select **Tactile Dice → Print a collection**. Choose **History** or **Inspiration Book**. Enter numbers such as `1,3,7` to check several designs. Enter a number again to uncheck it. **Enter** keeps your picks and **B** cancels changes in that list. Switch sources to add more. The same recipe appears checked in both lists and prints once. You can remove individual dice from the review screen.
 
-- **Shape** — compare shapes.
-- **Edges** — compare grooves, scoops and ridges.
-- **Corners** — compare all corner treatments.
-- **Faces** — compare panels and frames.
-- **Texture** — compare 39 textures with the smooth control on the same body.
-- **Texture placement** and **Texture depth** — compare positions or depths on an already textured baseline.
-- **Numbers** — compare all number styles (a large batch; use individual handoffs for a smaller trial).
-- **Size** — compare all three sizes with the same treatments and markings.
-- **Number depth** — compare Shallow, Medium, and Deep.
-- **Surprise me** — pick one of the available traits to explore.
-
-Die **A** is your starting design. Each other die changes just the setting you chose. Choose a texture before comparing pattern placements or depths.
-
-A failed candidate leaves any previously completed batch in place. A successful rebuild replaces the batch for that design and comparison.
-
-A batch looks like:
-
-```text
-build/tactile-dice/prototype-batches/mochi-soft--paws--standard--16mm--vary-intensity/
-  batch.json
-  README.md
-  candidates/
-    A/
-      manifest.json
-      step/die.step
-      stl/die.stl
-    B/
-    C/
-  plate/
-    A.stl
-    B.stl
-    C.stl
-```
-
-The letter on each file matches its candidate folder and the full settings in `batch.json`. The `plate/` directory is intentionally flat: select all of its STLs and open or drag them into Bambu Studio together. Batch plate files use the same edge-down showcase geometry so the next comparison run exercises the support/orientation strategy consistently.
-
-There is **no `.3mf` generation** and no Bambu-specific project encoding. The CAD workspace owns geometry and neutral manufacturing handoff; the slicer owns slicing and plate state.
+Press **E** to create a new timestamped folder under `build/tactile-dice/collections/`. Import all the STLs in its **print** folder as separate objects. Use the slicer’s auto-arrange at 100% scale, keeping the rails on the bed. Split large sets across plates as needed. The **step** and **stl** folders contain the unsupported designs. **collection.json** records each source, recipe, file and CAD check. Failed exports leave your selection ready to edit or retry. Existing collections and personal history stay intact.
 
 ## What the files mean
 
@@ -262,7 +225,6 @@ The original edge treatments remain available:
 
 Edge details follow the shoulder and leave the middle clear for the rail. Physical handling and
 
-
 printing remain the decisive tests. Raw radii, groove depths, pocket dimensions, and panel depths are deliberately not user-facing controls.
 
 Numbers:
@@ -297,8 +259,7 @@ The motif options are prototype hypotheses, not validated physical designs. For 
 small comparison, export only a few individual handoffs on the same body and
 intensity (for example classic pips, stars, beans, and shells).
 Use the same print settings and compare count recognition, feel, finish and support
-removal before committing to a preferred motif or intensity. The complete
-number-style batch is available when a larger comparison is useful.
+removal before committing to a preferred motif or intensity.
 
 At 16 and 20 mm, Medium recesses are 0.65 and 0.80 mm deep respectively. The following dimensions describe the 24 mm design.
 
@@ -318,7 +279,7 @@ Every design keeps the same d6 rules:
 
 ## Advanced / scripted use
 
-Scripted exports and batches default to 16 mm Mochi with Dots at Medium depth. Choose a starting design with `--body` or compose a custom body with individual traits. Custom bodies start with Classic and plain treatments. Equivalent preset and custom selections share a raw export directory. Handoffs and batches retain descriptive preset names.
+Scripted exports default to 16 mm Mochi with Dots at Medium depth. Choose a starting design with `--body` or compose a custom body with individual traits. Custom bodies start with Classic and plain treatments. Equivalent preset and custom selections share a raw export directory. Handoffs retain descriptive preset names.
 
 Use [developer preview](../../README.md#watching-blueprint-changes) to follow source changes. For interactive editing, `uv run cad design tactile-dice` offers a choice of new or saved designs unless you specify starting traits.
 
@@ -334,22 +295,11 @@ uv run cad export tactile-dice --base balanced --edge channels --face nested --n
 uv run cad export tactile-dice --base faceted --corner pockets --numbers pips --intensity bold
 uv run cad design tactile-dice --base balanced --texture wood-grain --numbers leaves --size 20
 uv run cad design tactile-dice --base faceted --texture honeycomb --coverage border --strength subtle
-uv run cad batch tactile-dice --base balanced --vary texture
-uv run cad batch tactile-dice --texture linen --vary strength
 
 # Create one neutral print handoff
 uv run cad export tactile-dice --body mochi-soft --numbers paws --intensity bold --handoff
 
-# Create baseline-first one-trait comparison batches
-uv run cad batch tactile-dice --body mochi-soft --numbers paws --vary base
-uv run cad batch tactile-dice --base balanced --edge channels --numbers paws --vary corner
-uv run cad batch tactile-dice --body mochi-soft --numbers paws --vary numbers
-uv run cad batch tactile-dice --vary size
-uv run cad batch tactile-dice --body mochi-soft --numbers paws --vary intensity
-uv run cad batch tactile-dice --body mochi-soft --numbers paws --vary surprise
-
 ```
-
 
 Raw combinations are written under:
 
@@ -363,32 +313,30 @@ build/tactile-dice/d6/<design-id>/
 
 ## Size trial
 
-Run `uv run cad batch tactile-dice --body mochi-soft --numbers pips --size 24 --vary size` from the repository root.
-This baseline-first batch compares A (24 mm control), B (20 mm) and C (16 mm).
+Save the same Mochi design with Dots at 16, 20 and 24 mm in Designer. Choose the three sizes from History in **Print a collection**.
+
 All use Mochi with recessed pips. The smaller bodies have their own corner radii,
 pip spacing, cutter radii and depths. The bed foot and rail length follow the
 body size while the breakaway contact width and penetration stay fixed.
 
-Import the three separate STLs from the reported batch's `plate/` directory.
+Import the three separate STLs from the collection’s `print/` folder.
 Arrange them separately at 100% scale and keep the edge-down orientation.
 Use the same filament and slicer settings. Record estimated time and filament
-per die in the slicer. The volume in each candidate's manifest describes the solid design,
+per die in the slicer. The volume in each CAD check describes the solid design,
 not actual filament consumption.
 
 After removing the rails, measure opposite flat faces. Compare pip readability
 on the six, fingertip comfort, rail scars and how each die rolls on the same
-surface. The explicit 24 mm baseline keeps this comparison order regardless of the designer default.
+surface.
 
-## Mass balance and rolling assessment
+## Geometry and stability checks
 
-Designer and dice exports check whether
-its center of mass is near the middle, and whether it appears likely to tip
+Designer and dice exports check whether the die’s center of mass is near the middle, and whether it appears likely to tip
 off its edges and corners and settle on a face. If it finds a concern, it
 suggests what to check when you roll the printed die. You can still use any
 valid design. A quiet CAD check does not prove fair rolling.
 
-Print handoffs include the full report in `manifest.json`. Prototype batches
-list any notes by candidate in their summary, and raw exports save
+Print handoffs include the full report in `manifest.json`. Raw exports save
 `quality.json`. These checks run on the finished solid without print supports
 and assume uniform density. Printing and finishing can affect the result.
 
@@ -410,38 +358,6 @@ positions, friction and smaller tilts may be missed.
 
 The report records the face values on the underside. For face landings, the
 CLI notes use the number facing up (a face-down 1 means a face-up 6).
-
-### Physical comparison
-
-Select the control and contrasting candidates using the CAD report. Print under
-the same settings, material, orientation and finishing, preferably with dense
-infill for comparisons. Remove the rails consistently. Alternate blocks of 60
-attempts per candidate, three blocks each, using the same flat tray and cup or
-tower. Record each attempt once. If it leaves the tray, count it as off-tray; otherwise,
-if it stops without a clear top face, count it as cocked. Record the top face
-for all other rolls. Do not silently reroll excluded attempts. Keep separate tallies for each
-physical specimen.
-
-| Candidate | 1 | 2 | 3 | 4 | 5 | 6 | Cocked | Off tray |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Control | | | | | | | | |
-| Variant | | | | | | | | |
-
-For a scripted roll analysis, supply six counts in face order and optionally specify unclear and off-tray rolls.
-
-```powershell
-uv run cad rolls tactile-dice 30 30 30 30 30 30 --cocked 0 --off-tray 0
-```
-
-The result shows counts and percentages of readable rolls, with approximate
-95% ranges for each face. A fair die would show each face about 16.7% of the
-time over many rolls. Even 30 of 180 gives a range of about 12–23%, so this
-trial can identify large differences and trouble settling flat, but cannot
-prove fairness. Repeat with separately printed specimens if a discrepancy
-appears. If no rolls have a clear top face, the percentages are unavailable
-and the unsuccessful attempts are still reported. Actual infill, air gaps,
-rail scars, paint and friction can affect rolling. Physical results remain
-pending in #31 as part of the comparison program in #29.
 
 ### Initial geometric screen
 
@@ -482,6 +398,6 @@ uv run cad design tactile-dice --base pillow --corner buttons --size 16
 ```
 
 Set a reference and switch to Smooth corners to compare. Try Wood grain across the face
-or Fluted as a border to see where the gathers end. To compare all tips, use
-`uv run cad batch tactile-dice --base pillow --corner buttons --numbers pips --size 16 --vary corner`.
+or Fluted as a border to see where the gathers end.
+
 Check that the ring feels separate from the six pips and the folds survive slicing.

@@ -108,10 +108,9 @@ class ProjectParser(argparse.ArgumentParser):
         if self.command != "list":
             if app:
                 app.configure(self.command, self)
-            if self.command in ("export", "preview") or app.uses_design(self.command):
-                self.add_argument("--blueprint", choices=tuple(module.blueprints()))
-                for key, (flag, choices, help_text) in parameter_options(module).items():
-                    self.add_argument(flag, dest=key, choices=choices, help=help_text)
+            self.add_argument("--blueprint", choices=tuple(module.blueprints()))
+            for key, (flag, choices, help_text) in parameter_options(module).items():
+                self.add_argument(flag, dest=key, choices=choices, help=help_text)
         return super().parse_known_args(args, namespace)
 
 
@@ -173,8 +172,6 @@ def main(argv=None):
         spec = projects[slug]
         module = load_project_module(spec)
         app = extension(module)
-        if args.command in spec.commands and not app.uses_design(args.command):
-            return app.execute(args, module, None, {})
         values = {name: getattr(args, name) for name in parameter_options(module)
                   if getattr(args, name, None) is not None}
         if blueprint is None:

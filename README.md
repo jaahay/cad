@@ -15,7 +15,7 @@ Choose a project and then an activity. You can make print files without opening 
 
 ## Projects
 
-- [Tactile Dice](projects/tactile-dice/) — configure a six-sided die, compare designs, prepare print files and summarize roll tests.
+- [Tactile Dice](projects/tactile-dice/) — configure a six-sided die, compare designs, print a collection from History and the Inspiration Book.
 - [Weekly Pill Organizer](projects/weekly-pill-organizer/) — preview or export the four parts of the Rotary Vault prototype.
 
 ## Interactive designer
@@ -36,7 +36,7 @@ To try a curated design, open **Tactile Dice → Inspiration Book**. Search with
 | Preview in 3D or `cad preview` | Canonical geometry in the viewer with no manufacturing supports or file export. |
 | `cad export PROJECT` | STEP and STL parts plus `design.json` under `build/<project>/<blueprint>/`. Parameterized designs have a design ID subdirectory. Dice also include `quality.json`. |
 | Dice **Export print files** or `--handoff` | Editable STEP, plain STL, `manifest.json` and a supported `print/showcase.stl` under `build/tactile-dice/handoffs/`. |
-| Scripted `cad batch tactile-dice` | A batch summary, individual handoffs and plate STLs under `build/tactile-dice/prototype-batches/`. |
+| Dice **Print a collection** | Mix History and Inspiration Book designs. Import the supported STLs from the collection’s `print/` folder as separate objects. |
 | Organizer **Make print files** | The same four-part export as `uv run cad export weekly-pill-organizer`. |
 
 For dice, see the [printing and finishing instructions](projects/tactile-dice/README.md#make-print-files) before slicing. Viewer colors and comparison positions stay out of the exported geometry.
@@ -51,15 +51,13 @@ uv run cad list tactile-dice
 uv run cad design tactile-dice --size 20
 uv run cad export tactile-dice --size 20
 uv run cad export tactile-dice --size 20 --handoff
-uv run cad batch tactile-dice --vary size
-uv run cad rolls tactile-dice 30 30 30 30 30 30 --cocked 2 --off-tray 1
 uv run cad preview weekly-pill-organizer
 uv run cad export weekly-pill-organizer
 uv run cad export --all
 uv run cad validate
 ```
 
-The single blueprint is selected automatically. You can specify it with `--blueprint d6` or `--blueprint rotary-vault` after the corresponding project name. Dice design, export, batch and preview share named options such as `--numbers paws` and `--size 20`. Explicit starting traits bypass the saved design menu.
+The single blueprint is selected automatically. You can specify it with `--blueprint d6` or `--blueprint rotary-vault` after the corresponding project name. Dice design, export and preview share named options such as `--numbers paws` and `--size 20`. Explicit starting traits bypass the saved design menu.
 
 `export --all` builds one default design per blueprint. `validate` checks existing STL files for watertightness, consistent winding and one connected component per file. It defaults to `build/` and accepts a file or directory, for example `uv run cad validate build/tactile-dice`.
 

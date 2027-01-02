@@ -5,7 +5,7 @@ from . import explorer, printing
 from .blueprints.d6.variations import TRAIT_LABELS
 
 
-def browse(module, choose, handoff, back, folder):
+def catalogue(module):
     # Only the text and immutable specs are needed for browsing and search.
     entries = [(page["title"], item, printing.recipe(item))
                for page in printing.pages() for item in page["designs"]]
@@ -19,6 +19,11 @@ def browse(module, choose, handoff, back, folder):
         detail = f'{title:<{title_width}} · {labels["base"]:<{shape_width}} · {labels["numbers"]}'
         rows.append((str(i), item["name"], detail))
         terms[str(i)] = " ".join((item["caption"], *labels.values()))
+    return entries, rows, terms
+
+
+def browse(module, choose, handoff, back, folder):
+    entries, rows, terms = catalogue(module)
     rows.extend([("surprise", "Surprise me", "Pick a design from the book"),
                  ("paper", "Print on paper", "Pages, complete book and selection sheets")])
     models = explorer.model_cache(module)

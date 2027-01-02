@@ -1,4 +1,4 @@
-"""Compatible one-trait edits shared by exploration and print batches."""
+"""Compatible one-trait edits shared by the Designer menus."""
 
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ def _variants(baseline: DesignSpec, trait: str) -> tuple[DesignSpec, ...]:
             replace(baseline, intensity=intensity)
             for intensity in INTENSITY_DEPTHS if intensity != baseline.intensity
         )
-    raise ValueError(f"unknown prototype-batch trait: {trait}")
+    raise ValueError(f"unknown design trait: {trait}")
 
 
 def available_traits(baseline: DesignSpec) -> tuple[str, ...]:
@@ -72,25 +72,6 @@ def available_traits(baseline: DesignSpec) -> tuple[str, ...]:
     if body.texture != "plain":
         choices += tuple(FINISH_OPTIONS)
     return (*choices, "numbers", "intensity", "size")
-
-
-def resolve_trait(
-    baseline: DesignSpec,
-    requested_trait: str,
-    rng: random.Random | random.SystemRandom | None = None,
-) -> str:
-    """Resolve an available trait, including the playful surprise option."""
-    if requested_trait == "surprise":
-        chooser = rng or random.SystemRandom()
-        return chooser.choice(available_traits(baseline))
-    if requested_trait not in TRAITS:
-        raise ValueError(f"unknown prototype-batch trait: {requested_trait}")
-    if not _variants(baseline, requested_trait):
-        raise ValueError(
-            f"No compatible alternatives for {TRAIT_LABELS[requested_trait]} "
-            "with this baseline; choose another trait or baseline."
-        )
-    return requested_trait
 
 
 def variation_specs(

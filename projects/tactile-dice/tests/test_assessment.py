@@ -3,7 +3,7 @@ from math import sqrt
 import cadquery as cq
 import pytest
 
-from tactile_dice.assessment import assess_die, summarize_rolls
+from tactile_dice.assessment import assess_die
 from tactile_dice.project import build_body, build_design
 
 
@@ -45,24 +45,6 @@ def test_offset_screen_is_advisory():
     assert result["offset_review_suggested"]
 
 
-def test_roll_intervals_and_exclusions():
-    report = summarize_rolls([30]*6, cocked=3, off_tray=2)
-    assert report["attempts"] == 185
-    assert report["readable_rolls"] == 180
-    assert report["faces"][0]["fraction"] == pytest.approx(1/6)
-    assert report["faces"][0]["wilson_95"] == pytest.approx([0.11931, 0.22795], abs=1e-5)
-    extreme = summarize_rolls([1, 0, 0, 0, 0, 0])
-    assert extreme["faces"][0]["wilson_95"][1] == pytest.approx(1)
-    assert extreme["faces"][1]["wilson_95"][0] == pytest.approx(0)
-
-
-@pytest.mark.parametrize("counts, exclusions", [([0]*6, {}), ([1]*5, {}), ([-1]*6, {}),
-                                                ([1]*6, {"cocked": -1})])
-def test_invalid_rolls(counts, exclusions):
-    with pytest.raises(ValueError):
-        summarize_rolls(counts, **exclusions)
-
-
 def test_screen_flags_concerns_without_unmarked_reference():
     from tactile_dice.assessment import screen_die
 
@@ -76,13 +58,6 @@ def test_screen_flags_concerns_without_unmarked_reference():
     round_report = screen_die(sphere, 16)
     assert any("uncertain" in note for note in round_report["quality_notes"])
     assert round_report["rest_method"]["height_band_mm"] == pytest.approx(0.02)
-
-
-def test_rolls_with_no_clear_top_face_are_recorded():
-    report = summarize_rolls([0] * 6, cocked=8, off_tray=2)
-    assert report["attempts"] == 10
-    assert report["readable_rolls"] == 0
-    assert all(row["fraction"] is None and row["wilson_95"] is None for row in report["faces"])
 
 
 def test_stability_note_uses_readable_top_face():

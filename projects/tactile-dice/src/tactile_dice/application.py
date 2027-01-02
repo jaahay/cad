@@ -5,8 +5,6 @@ from __future__ import annotations
 import json
 from importlib import import_module
 from pathlib import Path
-import shutil
-from tempfile import TemporaryDirectory
 
 from cadquery import exporters
 
@@ -21,10 +19,6 @@ BACK = "__back__"
 def handoff_api():
     """Load project-specific handoff helpers after project discovery sets sys.path."""
     return import_module("tactile_dice.handoff")
-
-
-def variations():
-    return import_module("tactile_dice.blueprints.d6.variations")
 
 
 def manufacturing_api():
@@ -77,19 +71,13 @@ def print_options(module) -> None:
         for slug, label, description in rows:
             print(f"  {label:<{width}}  {description:<{detail}}  [id: {slug}]")
         print()
-    print("Batch settings:", ", ".join(batch_traits()))
     print("For scripted use (omitted settings use their defaults):")
     print("  uv run cad export tactile-dice --size 20 --handoff")
-    print("  uv run cad batch tactile-dice --vary size")
     print("  uv run cad design tactile-dice --base balanced --texture woven")
     print("  uv run cad export tactile-dice --body mochi-soft --numbers paws --intensity bold")
     print("  uv run cad export tactile-dice --base balanced --edge channels --face nested --numbers paws")
     print("  uv run cad export tactile-dice --base faceted --corner pockets --numbers pips --handoff")
     print("  uv run cad export tactile-dice --body mochi-soft --numbers paws --intensity bold --handoff")
-    print("  uv run cad batch tactile-dice --base balanced --edge channels --numbers paws --vary corner")
-    print("  uv run cad batch tactile-dice --body mochi-soft --numbers paws --vary intensity")
-    print("  uv run cad batch tactile-dice --body mochi-soft --numbers paws --vary surprise")
-    print("  uv run cad rolls tactile-dice 30 30 30 30 30 30 --cocked 0 --off-tray 0")
 
 
 def choose(
@@ -104,6 +92,7 @@ def choose(
     steps: tuple[tuple[str, str, str], ...] = (),
     on_view=None,
     search_terms=None,
+    checked=None,
 ) -> str | None:
     # Small menus retain their ordinary numbered presentation. Large catalogues
     # offer search and paging with stable original choice numbers.
@@ -119,6 +108,8 @@ def choose(
     redraw = True
 
     commands = f"B to {back_label}, Q to quit" if allow_back else "Q to quit"
+    if checked is not None:
+        commands = f"Enter to keep selection, {commands}"
     if on_view:
         commands = f"V for view, {commands}"
     if steps:
@@ -146,10 +137,11 @@ def choose(
                 shortcut = shortcut_keys.get(key)
                 if shortcut and shortcut in shortcuts:
                     label = f"[{shortcut.upper()}] {label}"
-                formatted.append((index, label, description))
+                formatted.append((index, key, label, description))
             digits = len(str(len(options)))
-            for index, label, description in formatted:
-                print(f"  {index:>{digits}}) {label:<{width}}  {description}".rstrip())
+            for index, key, label, description in formatted:
+                mark = ("[x] " if key in checked else "[ ] ") if checked is not None else ""
+                print(f"  {index:>{digits}}) {mark}{label:<{width}}  {description}".rstrip())
             if not matching:
                 print("  No matching choices. Use / to clear the search.")
             redraw = False
@@ -158,7 +150,12 @@ def choose(
             f"Choose any number 1-{len(options)} (/search, N/P for pages, {commands}): "
             if paged else f"Choose 1-{len(options)} or a displayed shortcut ({commands}): "
         )
+        if checked is not None:
+            nav = "/search, N/P for pages, " if paged else ""
+            prompt = f"Toggle numbers 1-{len(options)} (e.g. 1,3) · {len(checked)} checked ({nav}{commands}): "
         raw = input(prompt).strip().lower()
+        if checked is not None and not raw:
+            return "done"
         if not raw and default is not None:
             return default
         if on_view and raw == "v":
@@ -201,6 +198,22 @@ def choose(
                 redraw = True
             else:
                 print("No further page in that direction.")
+            continue
+        if checked is not None:
+            values = raw.replace(",", " ").split()
+            if not values or not all(v.isdecimal() and len(v) <= len(str(len(options)))
+                                     and 1 <= int(v) <= len(options) for v in values):
+                print("Enter one or more design numbers.")
+                continue
+            for index in dict.fromkeys(map(int, values)):
+                key, label, _ = options[index - 1]
+                if key in checked:
+                    checked.remove(key)
+                    print(f"Removed {label}")
+                else:
+                    checked.add(key)
+                    print(f"Selected {label}")
+            redraw = True
             continue
         if raw in shortcuts:
             return shortcuts[raw]
@@ -280,6 +293,21 @@ def export_design(
     return output
 
 
+def write_models(module, design, destination, prepared=None):
+    size = design.spec.size
+    if prepared is None:
+        parts = module.build_design_spec(design.spec)
+        screen = quality_screen(parts["die"], size)
+        screen["quality_notes"].extend(import_module("tactile_dice.assessment").design_notes(design.spec))
+    else:
+        die, screen = prepared
+        parts = {"die": die}
+    export_parts({design.part_name: parts["die"]}, destination)
+    showcase_path = export_showcase_stl(parts["die"], destination, size=int(size),
+                                        filename=design.print_name)
+    return showcase_path, screen
+
+
 def create_handoff(
     module,
     body: str,
@@ -297,16 +325,7 @@ def create_handoff(
     folder = design.part_name if name else design.slug
     destination = output or (repo_root() / "build" / PROJECT_SLUG / "handoffs" / folder)
 
-    if prepared is None:
-        parts = module.build_design_spec(design.spec)
-        screen = quality_screen(parts["die"], size)
-        screen["quality_notes"].extend(import_module("tactile_dice.assessment").design_notes(design.spec))
-    else:
-        die, screen = prepared
-        parts = {"die": die}
-    export_parts({design.part_name: parts["die"]}, destination)
-    showcase_path = export_showcase_stl(parts["die"], destination, size=int(size),
-                                        filename=design.print_name)
+    showcase_path, screen = write_models(module, design, destination, prepared)
     api.write_handoff_manifest(destination, design, screen)
 
     if announce:
@@ -333,134 +352,9 @@ def create_handoff(
     return destination
 
 
-def create_prototype_batch(
-    module,
-    body: str,
-    number_style: str,
-    intensity: str,
-    requested_trait: str,
-    *,
-    size: str,
-    resolved_trait: str | None = None,
-    announce: bool = True,
-) -> Path:
-    api = handoff_api()
-    baseline = design_ref(module, body, number_style, intensity, size)
-    varied_trait = resolved_trait or variations().resolve_trait(baseline.spec, requested_trait)
-    specs = variations().variation_specs(baseline.spec, varied_trait)
-    output = (repo_root() / "build" / PROJECT_SLUG / "prototype-batches"
-              / f"{baseline.slug}--vary-{varied_trait}")
-
-    # A late candidate can fail its geometry checks. Publish only completed
-    # batches, keeping the previous one intact during generation.
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=output.parent, prefix=".batch-") as temp:
-        staged = Path(temp) / "new"
-        staged.mkdir()
-        candidates = _write_candidates(module, api, staged, specs, baseline,
-                                       requested_trait, varied_trait)
-        # Keep the backup outside temporary cleanup if restoration itself fails.
-        backup = Path(temp + "-previous")
-        if output.exists():
-            output.rename(backup)
-        try:
-            staged.rename(output)
-        except BaseException:
-            if backup.exists():
-                backup.rename(output)
-            raise
-        if backup.exists():
-            shutil.rmtree(backup)
-
-    if announce:
-        print()
-        print(
-            f"Created prototype batch: {len(candidates)} candidates, "
-            f"varying {variations().TRAIT_LABELS[varied_trait].lower()}."
-        )
-        if requested_trait == "surprise":
-            print(f"Surprise chose: {variations().TRAIT_LABELS[varied_trait]}")
-        print(f"  {output.relative_to(repo_root())}")
-        print()
-        print("Drop all STL files from this folder into Bambu Studio:")
-        print(f"  {(output / 'plate').relative_to(repo_root())}")
-        print()
-        for candidate in candidates:
-            print(
-                f"  {candidate.label}) "
-                f"{candidate.design.shape_label} + "
-                f"{candidate.design.number_label} + "
-                f"{candidate.design.intensity_label} · {candidate.design.spec.size} mm"
-            )
-            print_quality_notes({"quality_notes": candidate.quality_notes})
-
-    return output
-
-
-def _write_candidates(module, api, output, specs, baseline, requested_trait, varied_trait):
-    candidates = []
-    for index, candidate_spec in enumerate(specs):
-        label = api.candidate_label(index)
-        design = design_ref(
-            module,
-            candidate_spec.body,
-            candidate_spec.number_style,
-            candidate_spec.intensity, candidate_spec.size,
-        )
-        candidate_dir = output / "candidates" / label
-
-        create_handoff(
-            module,
-            candidate_spec.body,
-            candidate_spec.number_style,
-            candidate_spec.intensity,
-            size=candidate_spec.size,
-            output=candidate_dir,
-            announce=False,
-        )
-        screening = json.loads((candidate_dir / "manifest.json").read_text(encoding="utf-8"))
-        plate_stl = api.copy_plate_stl(
-            candidate_dir / "print" / "showcase.stl",
-            output / "plate",
-            label,
-        )
-        candidates.append(
-            api.BatchCandidate(
-                label=label,
-                design=design,
-                handoff_dir=f"candidates/{label}",
-                plate_stl=f"plate/{plate_stl.name}",
-                quality_notes=tuple(screening["quality_screen"]["quality_notes"]),
-            )
-        )
-
-    api.write_batch_summary(
-        output,
-        baseline,
-        requested_trait,
-        varied_trait,
-        tuple(candidates),
-    )
-    return candidates
-
-
 def run_explorer(module, initial=None):
     from .explorer import explore
     return explore(module, choose, create_handoff, back=BACK, initial=initial) or 0
-
-
-def print_roll_summary(report):
-    print(f"Readable rolls: {report['readable_rolls']} of {report['attempts']}")
-    print(f"Unclear top face: {report['cocked']} · Off tray: {report['off_tray']}")
-    print()
-    print(f"{'Face':<6}{'Rolls':>8}{'Share':>12}{'Approx. 95% range':>24}")
-    for row in report["faces"]:
-        share = "-" if row["fraction"] is None else f"{row['fraction']:.1%}"
-        interval = row["wilson_95"]
-        bounds = "-" if interval is None else f"{interval[0]:.1%}–{interval[1]:.1%}"
-        print(f"{row['face']:<6}{row['count']:>8}{share:>12}{bounds:>24}")
-    print()
-    print(report["limitations"])
 
 
 def parameters(module):
@@ -492,31 +386,9 @@ def design(module, blueprint, values):
     return run_explorer(module, initial=initial)
 
 
-def batch(module, blueprint, values, trait):
-    spec = module.DesignSpec(**module.resolve_design(blueprint, values))
-    varied = variations().resolve_trait(spec, trait)
-    create_prototype_batch(module, values.get("body", spec.body), spec.number_style,
-                           spec.intensity, trait, size=spec.size, resolved_trait=varied)
-
-
-def batch_traits():
-    traits = variations()
-    return (*traits.BODY_TRAITS, *traits.FINISH_OPTIONS, "numbers", "size", "intensity", "surprise")
-
-
-def add_roll_arguments(parser):
-    parser.add_argument("counts", type=int, nargs=6, metavar="COUNT")
-    parser.add_argument("--cocked", type=int, default=0)
-    parser.add_argument("--off-tray", type=int, default=0)
-
-
-def rolls(args):
-    api = import_module("tactile_dice.assessment")
-    print_roll_summary(api.summarize_rolls(args.counts, cocked=args.cocked, off_tray=args.off_tray))
-
-
 def activities(commands):
-    return [("design", "Designer"), ("book", "Inspiration Book")]
+    return [("design", "Designer"), ("book", "Inspiration Book"),
+            ("collection", "Print a collection")]
 
 
 def interact(action, module, blueprint):
@@ -526,30 +398,21 @@ def interact(action, module, blueprint):
         from .book import browse
         folder = repo_root() / "build" / PROJECT_SLUG / "workshop"
         return browse(module, choose, create_handoff, BACK, folder)
+    if action == "collection":
+        from .collection import collect
+        return collect(module, choose, BACK, repo_root() / "build" / PROJECT_SLUG / "collections")
     raise ValueError(f"Unknown activity: {action}")
 
 
-def uses_design(command):
-    return command != "rolls"
-
-
 def configure(command, parser):
-    if command == "rolls":
-        add_roll_arguments(parser)
-    elif command == "batch":
-        parser.add_argument("--vary", required=True, choices=batch_traits(), help="Change one setting")
-    elif command == "export":
+    if command == "export":
         parser.add_argument("--handoff", action="store_true", help="Create a print-ready handoff")
 
 
 def execute(args, module, blueprint, values):
-    if args.command == "rolls":
-        rolls(args)
-    elif args.command == "design":
+    if args.command == "design":
         result = design(module, blueprint, values)
         return 0 if result == "back" else result
-    elif args.command == "batch":
-        batch(module, blueprint, values, args.vary)
     elif args.command == "export":
         export(module, blueprint, values, handoff=args.handoff)
     else:
