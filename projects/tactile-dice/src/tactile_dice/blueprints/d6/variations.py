@@ -8,11 +8,12 @@ import random
 from .body import siblings, COVERAGE_OPTIONS, STRENGTH_OPTIONS, TRAIT_OPTIONS, BodySpec, resolve_body_spec
 from .design import DesignSpec, INTENSITY_DEPTHS, PROFILES
 from .die import MARK_STYLES
+from .impressions import impression_choices
 
 
 BODY_TRAITS = tuple(TRAIT_OPTIONS)
 FINISH_OPTIONS = {"coverage": COVERAGE_OPTIONS, "strength": STRENGTH_OPTIONS}
-TRAITS = (*BODY_TRAITS, *FINISH_OPTIONS, "numbers", "intensity", "size")
+TRAITS = (*BODY_TRAITS, *FINISH_OPTIONS, "numbers", "impression", "intensity", "size")
 TRAIT_LABELS = {
     "base": "Shape",
     "edge": "Edges",
@@ -23,6 +24,7 @@ TRAIT_LABELS = {
     "strength": "Texture depth",
     "size": "Size",
     "numbers": "Numbers",
+    "impression": "Impression shape",
     "intensity": "Number depth",
 }
 
@@ -57,6 +59,9 @@ def _variants(baseline: DesignSpec, trait: str) -> tuple[DesignSpec, ...]:
             replace(baseline, number_style=style)
             for style in MARK_STYLES if style != baseline.number_style
         )
+    if trait == "impression":
+        return tuple(replace(baseline, impression=key) for key in impression_choices(baseline.number_style)
+                     if key != baseline.impression)
     if trait == "intensity":
         return tuple(
             replace(baseline, intensity=intensity)
@@ -71,7 +76,7 @@ def available_traits(baseline: DesignSpec) -> tuple[str, ...]:
     choices = BODY_TRAITS
     if body.texture != "plain":
         choices += tuple(FINISH_OPTIONS)
-    return (*choices, "numbers", "intensity", "size")
+    return (*choices, "numbers", "impression", "intensity", "size")
 
 
 def variation_specs(
@@ -93,9 +98,11 @@ def surprise(spec: DesignSpec, rng=None, *, trait=None) -> DesignSpec:
         return chooser.choice(_variants(spec, trait))
     while True:
         body = BodySpec(*(chooser.choice(tuple(options)) for options in TRAIT_OPTIONS.values()))
+        style = chooser.choice(MARK_STYLES)
         candidate = DesignSpec(body.slug,
-                               chooser.choice(MARK_STYLES),
+                               style,
                                chooser.choice(tuple(INTENSITY_DEPTHS)),
-                               chooser.choice(tuple(PROFILES)))
+                               chooser.choice(tuple(PROFILES)),
+                               chooser.choice(impression_choices(style)))
         if candidate != spec:
             return candidate

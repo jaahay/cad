@@ -26,6 +26,7 @@ from .blueprints.d6.design import DesignSpec, INTENSITY_DEPTHS, validate_intensi
 from .blueprints.d6.die import MARK_STYLES, finish_die, validate_definition
 from .blueprints.d6.motifs import MOTIF_OPTIONS
 from .blueprints.d6.face_marks import FACE_MARK_OPTIONS
+from .blueprints.d6.impressions import IMPRESSION_OPTIONS
 from .blueprints.d6.size_trial import DEFAULT_SIZE, PROFILES
 
 SIZE_OPTIONS = {
@@ -168,7 +169,7 @@ def resolve_design(blueprint: str, parameters: dict[str, str]) -> dict[str, str]
     traits = {"base", "edge", "corner", "face", "texture", "coverage", "strength"}
     if {"coverage", "strength"}.intersection(parameters) and parameters.get("texture", "plain") == "plain":
         raise ValueError("Choose a texture before changing texture placement or depth")
-    unknown = parameters.keys() - traits - {"body", "number_style", "intensity", "size"}
+    unknown = parameters.keys() - traits - {"body", "number_style", "intensity", "size", "impression"}
     if unknown:
         raise ValueError(f"Unknown d6 parameters: {', '.join(sorted(unknown))}")
     if traits.intersection(parameters):
@@ -190,7 +191,8 @@ def resolve_design(blueprint: str, parameters: dict[str, str]) -> dict[str, str]
         raise ValueError(f"Unknown tactile-dice mark style: {style}")
     intensity = parameters.get("intensity", "standard")
     validate_intensity(intensity)
-    return DesignSpec(resolve_body_spec(body).slug, style, intensity, parameters.get("size", DEFAULT_SIZE)).as_dict()
+    return DesignSpec(resolve_body_spec(body).slug, style, intensity, parameters.get("size", DEFAULT_SIZE),
+                      parameters.get("impression", "natural")).as_dict()
 
 
 def build_design_spec(spec: DesignSpec) -> dict[str, cq.Shape]:
@@ -202,8 +204,9 @@ def build_design(
     mark_style: str,
     intensity: str = "standard",
     size: str = DEFAULT_SIZE,
+    impression: str = "natural",
 ) -> dict[str, cq.Shape]:
-    return build_design_spec(DesignSpec(body_name, mark_style, intensity, size))
+    return build_design_spec(DesignSpec(body_name, mark_style, intensity, size, impression))
 
 
 def build(blueprint: str, **parameters: str) -> dict[str, cq.Shape]:
@@ -216,7 +219,7 @@ def _build(blueprint, parameters, record=None):
     validate_project()
     profile = PROFILES[spec.size]
     return {"die": finish_die(build_foundation(body_spec, profile, record=record), body_spec,
-                              spec.number_style, spec.intensity, profile, record=record)}
+                              spec.number_style, spec.intensity, profile, impression=spec.impression, record=record)}
 
 
 
@@ -225,7 +228,8 @@ def build_preview_spec(spec):
 
     tracker = Illustration()
     die = _build("d6", spec.as_dict(), record=tracker.record)["die"]
-    return die, tracker.groups(PROFILES[spec.size].scale)
+    return die, tracker.groups(PROFILES[spec.size].scale, sculpted=spec.impression not in ("natural", "flat", "rounded")
+                               or (spec.impression == "rounded" and spec.number_style != "pips"))
 
 
 def quality_report(blueprint: str, parameters: dict[str, str], parts: dict[str, cq.Shape]) -> dict:

@@ -31,6 +31,7 @@ def visible_traits(spec: DesignSpec) -> dict[str, str]:
         **resolve_body_spec(spec.body).as_dict(),
         "numbers": spec.number_style,
         "intensity": spec.intensity,
+        "impression": spec.impression,
         "size": spec.size,
     }
 
@@ -101,7 +102,7 @@ def test_intensity_variations_preserve_body_and_marks(intensity):
 
 def test_availability_preserves_other_traits_and_uses_all_safe_alternatives():
     mochi = BASELINE.spec
-    assert available_traits(mochi) == ("base", "edge", "corner", "face", "texture", "numbers", "intensity", "size")
+    assert available_traits(mochi) == ("base", "edge", "corner", "face", "texture", "numbers", "impression", "intensity", "size")
     assert len(variation_specs(mochi, "base")) == 7
     assert len(variation_specs(mochi, "edge")) == 17
 
@@ -121,6 +122,8 @@ def test_single_handoff_manifest_records_intensity_and_is_neutral(tmp_path) -> N
     assert payload["design"]["body"] == "mochi-soft"
     assert payload["design"]["number_style"] == "hearts"
     assert payload["design"]["intensity"] == "standard"
+    assert payload["design"]["impression"] == "flat"
+    assert payload["design"]["impression_label"] == "Flat"
     assert payload["files"] == {
         "stl": "stl/die.stl",
         "step": "step/die.step",

@@ -23,6 +23,7 @@ QUESTIONS = {
     "corner": "What would you like on the corners?",
     "face": "Would you like a frame around the numbers?",
     "numbers": "What would you like to count on each face?",
+    "impression": "What should the inside of the marks feel like?",
     "intensity": "How deep should the numbers be?",
     "texture": "Would you like a pattern you can feel?",
     "coverage": "Where should the pattern go?",
@@ -46,6 +47,7 @@ def selection_options(module, spec):
             ("corner", module.CORNER_OPTIONS, body.corner),
             ("face", module.FACE_OPTIONS, body.face),
             ("numbers", module.MARK_OPTIONS, spec.number_style),
+            ("impression", module.IMPRESSION_OPTIONS, spec.impression),
             ("intensity", module.INTENSITY_OPTIONS, spec.intensity),
             ("texture", module.TEXTURE_OPTIONS, body.texture),
             ("coverage", module.COVERAGE_OPTIONS, body.coverage),
@@ -92,7 +94,9 @@ def history_lock(path):
 
 
 def decode_design(module, item, *, favorite=False):
-    keys = {"body", "number_style", "intensity", "size"}
+    keys = {"body", "number_style", "intensity", "size", "impression"}
+    if isinstance(item, dict) and "impression" not in item:
+        item = {**item, "impression": "natural"}
     if favorite and isinstance(item, dict) and "size" not in item:
         item = {**item, "size": "24"}
     if (not isinstance(item, dict) or set(item) != keys
@@ -630,7 +634,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial, mode
                    for key, label in labels.items()]
         options.extend([
             ("new", "New design", "Build step by step"),
-            ("preset", "Choose a starting design", "Keep size, numbers and number depth"),
+            ("preset", "Choose a starting design", "Keep size and number settings"),
             ("surprise", "Surprise me", "Generate a new design"),
             ("history", "History", "Browse all discovered designs"),
         ])
@@ -671,7 +675,7 @@ def _explore(module, choose, handoff, *, back, path, show, status, initial, mode
             if action == "export":
                 die, _, screen = shape(current)
                 handoff(module, current.body, current.number_style, current.intensity,
-                        size=current.size, prepared=(die, screen))
+                        size=current.size, impression=current.impression, prepared=(die, screen))
                 continue
             if building:
                 if action == "new":

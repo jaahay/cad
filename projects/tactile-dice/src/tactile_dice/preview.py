@@ -12,21 +12,24 @@ PALETTE = {
     "Faces": ("#7196BC", "#2566AC", "#B3C6D6"),
     "Texture": ("#C49A4C", "#B77B08", "#D8C6A4"),
     "Markings": ("#397B80", "#00616A", "#397B80"),
+    "Marking floors": ("#72A5A4", "#369494", "#72A5A4"),
 }
 FOCUS = {"edge": "Edges", "corner": "Corners", "face": "Faces",
          "texture": "Texture", "coverage": "Texture", "strength": "Texture",
-         "numbers": "Markings", "intensity": "Markings"}
+         "numbers": "Markings", "impression": "Markings", "intensity": "Markings"}
 
 
 def colors(groups, view, active=None):
     focus = FOCUS.get(active)
-    if not any(name == focus for name, _, _ in groups):
+    def family(name):
+        return "Markings" if name == "Marking floors" else name
+    if not any(family(name) == focus for name, _, _ in groups):
         focus = None
     for name, shape, original in groups:
-        if view == "single" or (view == "natural" and name != "Markings"):
+        if view == "single" or (view == "natural" and family(name) != "Markings"):
             color = PALETTE["Body"][0]
         elif view == "illustrated" and focus:
-            color = PALETTE[name][1 if name == focus else 2]
+            color = PALETTE[name][1 if family(name) == focus else 2]
         else:
             color = original
         yield name, shape, color
@@ -50,10 +53,19 @@ class Illustration:
         for face in body.Faces():
             self.source.setdefault(surface(face), name)
 
-    def groups(self, scale):
+    def groups(self, scale, *, sculpted=False):
         buckets = {name: [] for name in PALETTE}
         for face in self.body.Faces():
-            buckets[self.source[surface(face)]].append(face)
+            name = self.source[surface(face)]
+            if sculpted and name == "Markings":
+                # Floors and inward-facing slopes are lighter than steep
+                # walls. Keep support-surface ownership and geometry exact.
+                center = face.Center().toTuple()
+                axis = max(range(3), key=lambda i: abs(center[i]))
+                normal = face.normalAt().toTuple()
+                if abs(normal[axis]) >= .72:
+                    name = "Marking floors"
+            buckets[name].append(face)
         groups = []
         for name, faces in buckets.items():
             if faces:

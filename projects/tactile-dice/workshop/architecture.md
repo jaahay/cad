@@ -48,3 +48,13 @@ Catalogue checks establish selection and identity. For geometry changes, inspect
 | Carved wooden block | Sample concentric growth rings around one axis fixed in the solid. Intersect the same rings with two end faces and four side faces. | Corresponding grain lines meet across a rounded edge. Compare with existing face-local Wood grain. Check mass distribution and face rests because the two ends differ from the sides. |
 
 Face-local loops, edge paths, corner folds and grain in solid coordinates need different placement rules. Share clearance and depth calculations. A single flattened map would introduce avoidable seams at corners. For wood, clip only rings reaching the surface layer so interior voids cannot form.
+
+## Count interiors
+
+A design records number style (outline), impression shape (interior), and number depth separately. An omitted profile resolves to the original geometry, and equivalent defaults share a canonical identity (Rounded dots, Flat motifs/glyphs, Mixed Ace). Only Mixed is specific to Ace. Profile selection, personal history, drafts, comparison, print handoffs and TOML recipes all use the same resolved specification.
+
+`impressions.py` shapes removal tools within the existing count opening. It combines a shallow full footprint with deeper bowls, sloping wells, terraces, annuli or motif-local detail. Narrow stroke glyphs and rings have their own depth-field construction rather than sharing a radial field centered on an entire character. In all cases the upper opening connects the deeper cut to the original skin. Cutter depth is bounded by the selected maximum; no raised geometry projects above the original body. Where details do not fit at small sizes, simplify branches and pads and use the existing count envelope. The rim and island studies are combined; fine outer surrounds remain face decoration.
+
+Local pip and motif tools are cached with bounded keys, then placed on each count tangent. The number of cutters is proportional to the number of actual marks, not the product of all catalogue choices. Texture clearance still measures the tools actually used. New sculpted treatments anchor topographic contours at the nominal count centers. Illustration groups partition the actual finished surfaces, with a lighter ink for floors; print files ignore these colors. Print sheets show the same dot cutters in enlarged face patches.
+
+Physical samples are still needed for count recognition, floor relief at 16 mm, slicer layer coverage, paint filling, support removal and rolling. CAD validity and dimensional checks cannot establish tactile differentiation or fairness.

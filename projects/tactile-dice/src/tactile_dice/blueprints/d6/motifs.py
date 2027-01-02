@@ -53,6 +53,8 @@ MOTIF_FAMILIES = (
     ("hourglasses", "hourglass", "Hourglasses", "Pinched waist."),
     ("shields", "shield", "Shields", "Broad top and pointed base."),
     ("crystals", "crystal", "Crystals", "Angular outline."),
+    ("snowflakes", "snowflake", "Snowflakes", "Six branching crystalline arms."),
+    ("claws", "claw", "Claws", "A curved, tapered furrow."),
 )
 
 MOTIF_STYLES = {family: motif for family, motif, _, _ in MOTIF_FAMILIES}
@@ -70,6 +72,11 @@ def _symmetric_profile(half):
 # Curated silhouettes with continuous outlines, no interior holes or
 # disconnected details, and broad connections between their features.
 _CURATED_OUTLINES = {
+    "claw": (
+        (-1.22, -1.14), (-1.48, -.64), (-1.40, .12), (-1.00, .95),
+        (-.33, 1.55), (.52, 1.79), (1.20, 1.48), (.64, 1.18),
+        (.16, .67), (-.02, .05), (-.27, -.72), (-.65, -1.25),
+    ),
     "paw": _symmetric_profile((
         (0, 1.03), (0.20, 1.54), (0.43, 1.82), (0.68, 1.68),
         (0.79, 1.16), (0.92, 0.85), (1.14, 1.25), (1.43, 1.36),
@@ -267,6 +274,12 @@ def motif_outline(motif: str) -> tuple[tuple[float, float], ...]:
     """Return one ordered, periodic outline with no repeated closing point."""
     if motif in _CURATED_OUTLINES:
         return _CURATED_OUTLINES[motif]
+
+    if motif == "snowflake":
+        # Angular crystal arms have broad tips and a connected hub. Unlike
+        # a periodic spline, a polygon preserves those intended corners.
+        return tuple((r*math.cos(math.radians(i*60+a)), r*math.sin(math.radians(i*60+a)))
+                     for i in range(6) for a, r in ((-30, .95), (-10, 1.75), (10, 1.75)))
 
     points = []
 

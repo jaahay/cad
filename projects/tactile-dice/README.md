@@ -38,7 +38,7 @@ Run **Tasks → Run Task → CAD: Open Designer**, select Tactile Dice and Desig
   Press **Enter** to keep the current setting or **B** for the previous step.
   **G** lists the steps and current settings. Jump by number (**G2**) or name
   (**G shape**), including from Design your die.
-  Steps 9 and 10 control texture placement and depth when a texture is selected.
+  Steps 10 and 11 control texture placement and depth when a texture is selected.
   Revisiting a step keeps your other choices. **Finish now** saves the design as shown.
 
   From Design your die, **B** revisits the last completed step until you change
@@ -96,7 +96,7 @@ From Designer or a selected book design, press **E** to export. Book exports use
 
 Try **Topographic** with Dots to trace rings around the numbers. **Knit** leaves whole V stitches wherever they fit. **Quilted** outlines little diamonds, while **Scales** uses rows of curved grooves. These are recessed patterns. The narrow **Around the edges** version uses smaller, simpler shapes. Use **Print The Little Dice Workshop → Pick and choose → Texture** for a face-on comparison.
 
-New designs start untextured. In Designer, pick size and shape first, then numbers and number depth. Choose a texture to reveal texture placement and depth. Textures start at Whole face and Medium. Both placements work with every shape, edge, corner and face. Frames share space with shorter decorative bands.
+New designs start untextured. In Designer, pick size and shape first, then numbers, impression shape and number depth. Choose a texture to reveal texture placement and depth. Textures start at Whole face and Medium. Both placements work with every shape, edge, corner and face. Frames share space with shorter decorative bands.
 
 The designer leaves a smooth outer land and omits pattern elements near markings. On a small, crowded face this can leave just a few elements. Try a larger size for more detail. These are engraved interpretations of materials. Full-face Wood grain bends around an off-center whorl. Woven leaves broad ribbons between paired grooves, while Linen uses finer thread pairs. Pebbled leather leaves rounded islands at the original surface. Knurled crosses diagonal channels to form raised diamonds. Narrow borders use simplified motifs.
 
@@ -115,16 +115,36 @@ For a first sample, try `uv run cad design tactile-dice --base pillow --texture 
 
 - **Numbers** — Dots, Paws, and other recessed motifs from the list below.
 - **Size** — 16, 20 or 24 mm.
+- **Impression shape** — the three-dimensional interior of the marking, independently of its outline.
 - **Number depth** — Shallow, Medium, or Deep.
 
 Choose each detail independently. For example, adding Pockets to Mochi keeps the shape. The designer places the pockets on the rounded corners and shortens nearby grooves to leave room.
 
-You can use any numbers and number depth with your chosen shape. The default depth is Medium.
+The default depth is Medium. Impression shape works with count motifs, Mahjong and Ace:
+
+| Interior | Feel |
+| --- | --- |
+| Rounded | Smooth bowl dots; other outlines retain their silhouette around a rounded floor. |
+| Flat | Straight walls and an even floor. |
+| Beveled | Sloped transition to a smaller flat floor. |
+| Stepped | A broad shelf around a deeper part. |
+| Island | A low retained center surrounded by a recess. |
+| Detailed | Small interior grooves or rounded hollows that follow the motif. |
+
+The original dots use Rounded; other original markings use Flat, except Ace, whose optional Mixed setting retains the original rounded dots and flat letter. Existing saved and unfinished designs that do not specify an interior open with those original treatments. The Designer keeps the chosen profile as you change number style where meaningful. Try **Leaves, Paws, Hearts, Shells, Flowers, Snowflakes or Claws → Detailed** to see the sculpted interpretations.
+
+Narrow glyphs and rings use a profile along their stroke rather than attempting to nest an entire outline inside a narrow stroke; Island on a glyph leaves a lower bridge, and on a ring extends its central land. Compact detail favors wider grooves, fewer branches and fewer individual pads. The selected depth is the maximum recess target, not the depth of every point on a sculpted floor. A separate rimmed crater and multiple fine concentric terraces would crowd the count at small sizes; the Island and Stepped studies represent those ideas within a single opening. Radiating decoration outside the count belongs with future face ornamentation, not the impression.
+
+Sculpted interiors are subtractive and don't extend above the die's original envelope. Their feel, paint filling and printability are not established by CAD validity. Paint the recess lightly if you want to retain its relief; a filled floor will conceal it. Try:
+
+`uv run cad design tactile-dice --size 20 --numbers leaves --impression detailed`
+
+`uv run cad export tactile-dice --size 20 --numbers shells --impression stepped --handoff`
 
 A neutral print handoff looks like:
 
 ```text
-build/tactile-dice/handoffs/mochi-soft--paws--bold--16mm/
+build/tactile-dice/handoffs/mochi-soft--paws--flat--bold--16mm/
   manifest.json
   step/die.step
   stl/die.stl

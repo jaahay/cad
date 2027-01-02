@@ -22,7 +22,9 @@ To extend the book, add a page with three titled recipes and captions in [book.t
 
 [Book](book.toml) includes **The window seat**, where Rain on the Pane, The Tailor’s Cushion and Catnap tell a rainy afternoon story. **A Sunday outing** takes Sunday Best through Enchanted Forest to Mountain Explorer. Japanese Garden now uses Sandstone, Bamboo and Shells at 20 mm. **The tailor’s table** pairs The Little Tailor, Teddy's Favourite and The Velvet Cushion. **Hidden treasures** brings together The Upholsterer, Honeybee and Treasure Island. The simpler honeycomb border with flowers is still available as Wildflower. **A bedtime story** begins with Grandma’s Quilt and ends with The Sleeping Dragon. **Under the night sky** follows The Cartographer from The Astronomer’s Pocket to Moonlit Sea. Other portraits can explore an idea before its full concept is buildable.
 
-The pictures use the die’s actual surfaces. Look for copper on the edges, plum on the corners, blue around the faces, gold in the texture and teal on the numbers. The colours stay on paper and in the viewer. The number sheets enlarge each symbol independently. Mahjong characters use one numeral per face.
+The pictures use the die’s actual surfaces. Look for copper on the edges, plum on the corners, blue around the faces, gold in the texture and teal on the numbers. The colours stay on paper and in the viewer. The number sheets enlarge each symbol independently. The Impression shape sheet shows close-ups of the real CAD dot profiles; the lighter teal identifies sculpted floors. Mahjong characters use one numeral per face.
+
+Winter Sweater and Little Dragon use 20 mm and Detailed snowflake or claw markings. The knitted and scaled interpretations are separate recessed repeats, not continuous interlocking fabric or overlapping relief.
 
 For a closer look, choose **Pick and choose → Texture**. Three pages show the 39 patterns and a smooth comparison, each on one 16 mm Classic face without numbers. The designer leaves space for your numbers when you apply the pattern.
 

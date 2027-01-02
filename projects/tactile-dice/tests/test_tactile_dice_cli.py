@@ -40,6 +40,8 @@ def test_cli_lists_friendly_choices_and_script_ids() -> None:
     assert "[id: recessed-hearts]" not in result.stdout
     assert "[id: bubbles]" not in result.stdout
     assert "[id: buttons]" not in result.stdout.split("Numbers:", 1)[1]
+    assert "Impression shape:" in result.stdout
+    assert "[id: detailed]" in result.stdout
     assert "Number depth:" in result.stdout
     assert "Shallow" in result.stdout
     assert "[id: bold]" in result.stdout
@@ -87,6 +89,7 @@ def test_cli_help_uses_trait_language_and_output_modes() -> None:
     assert "--face" in result.stdout
     assert "--numbers" in result.stdout
     assert "--marks" not in result.stdout
+    assert "--impression" in result.stdout
     assert "--intensity" in result.stdout
     assert "--texture" in result.stdout
     assert "--size" in result.stdout
@@ -106,11 +109,11 @@ def test_scripted_traits_and_explorer_use_blueprint_defaults(monkeypatch):
     monkeypatch.setattr(cli, "run_explorer", explorer)
     assert main(["export", "tactile-dice", "--size", "20", "--handoff"]) == 0
     handoff.assert_called_once_with(project, "custom--mochi--plain--plain--plain",
-                                    "pips", "standard", size="20")
+                                    "pips", "standard", size="20", impression="rounded")
     assert main(["design", "tactile-dice", "--base", "balanced", "--texture", "woven", "--numbers", "paws",
-                     "--intensity", "bold", "--size", "24"]) == 0
+                     "--intensity", "bold", "--size", "24", "--impression", "detailed"]) == 0
     assert explorer.call_args.kwargs["initial"] == project.DesignSpec(
-        project.make_custom_body_slug("balanced", texture="woven"), "paws", "bold", "24")
+        project.make_custom_body_slug("balanced", texture="woven"), "paws", "bold", "24", "detailed")
     assert main(["design", "tactile-dice"]) == 0
     assert explorer.call_args.kwargs["initial"] is None
 

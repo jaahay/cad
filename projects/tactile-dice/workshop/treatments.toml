@@ -53,6 +53,8 @@
 "Sunbursts" = "Radiating groups of short strokes."
 
 ["impressions"]
-"profiles" = ["smooth bowl", "flat well", "beveled well", "concentric steps", "rimmed crater", "central island", "textured floor", "radiating surround"]
-"details" = ["veined leaf", "padded paw", "rounded heart"]
+"profiles" = ["rounded", "flat", "beveled", "stepped", "island", "detailed"]
+"future" = ["radiating surround as face ornament", "continuous surface relief"]
+"consolidated" = ["single broad terrace instead of fine concentric steps", "rimmed crater and central island share an annular floor study"]
+"details" = ["veined leaf", "padded paw", "rounded heart", "ribbed shell", "petalled flower", "crystalline snowflake", "curved claw"]
 "principle" = "Keep count shape and depth separately selectable if profile choices prove useful. Test each as a single recognizable mark."

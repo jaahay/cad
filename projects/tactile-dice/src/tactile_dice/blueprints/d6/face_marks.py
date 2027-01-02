@@ -1,5 +1,6 @@
 """Font-independent face markings, in the shared 24 mm construction frame."""
 
+from functools import lru_cache
 from math import hypot
 import cadquery as cq
 
@@ -43,19 +44,28 @@ def merged_strokes(plane, paths, width, depth):
     return pieces[0].fuse(*pieces[1:]).clean()
 
 
-def cutters(style, value, face, surface_at, pitch, depth, scale, *, framed_texture=False):
+@lru_cache(maxsize=128)
+def _local_strokes(paths, width, depth, impression):
+    from .impressions import stroke_profile
+    plane = cq.Plane((0, 0, -depth))
+    flat = merged_strokes(plane, paths, width, depth+1)
+    return stroke_profile(flat, cq.Plane((0, 0, 0)), paths, width, depth, impression)
+
+
+@lru_cache(maxsize=64)
+def _local_ring(depth, impression):
+    from .impressions import ring_profile
+    outer, inner = 1.65, .55
+    flat = cq.Workplane("XY", origin=(0, 0, -depth)).circle(outer).circle(inner).extrude(depth+1).val()
+    return ring_profile(flat, cq.Plane((0, 0, 0)), outer, inner, depth, impression)
+
+
+def cutters(style, value, face, surface_at, pitch, depth, scale, *, framed_texture=False, impression="natural"):
     """Yield special marking tools; None means use the ordinary pip layout."""
     from .geometry import face_point, motif_cutter
     from .parameters import PIPS
-
-    def floor(u, v):
-        surface = surface_at(face, u, v)
-        return cq.Plane(surface.origin - surface.zDir.multiply(depth),
-                        xDir=surface.xDir, normal=surface.zDir)
-
-    span = depth + 1
     if style == "mahjong-characters" or (style == "ace" and value == 1):
-        plane = floor(0, 0)
+        plane = surface_at(face, 0, 0)
         # Enlarge the whole glyph within the 13.5 mm count field; keep
         # stroke thickness independent so the interior lands stay open.
         factor = 1.04 if framed_texture and scale < 1 else 1.2
@@ -63,27 +73,28 @@ def cutters(style, value, face, surface_at, pitch, depth, scale, *, framed_textu
                       for path in GLYPHS[value if style == "mahjong-characters" else "A"])
         if plane.yDir.dot(cq.Vector(*face_point(face, 0, 1, 0))) < 0:
             paths = tuple(tuple((x, -y) for x, y in path) for path in paths)
-        return (merged_strokes(plane, paths, max(0.9, 0.65 / scale), span),)
+        width = max(0.9, 0.65 / scale)
+        return (_local_strokes(paths, width, depth, impression).moved(plane.location),)
     if style == "mahjong-bamboo":
         if value == 1:
             return (motif_cutter(face, surface_at(face, 0, 0), "duckling", depth,
-                                 enlargement=1.6),)
+                                 enlargement=1.6, impression=impression, scale=scale),)
         def bamboo():
             # Keep the tip at least 0.4 mm from the nested count field
             # at full size; compact decorated dice already use 4.3.
             stalk_pitch = min(pitch, 4.5)
             for x, y in PIPS[value]:
-                plane = floor(x * stalk_pitch, y * stalk_pitch)
+                plane = surface_at(face, x * stalk_pitch, y * stalk_pitch)
                 # Compact stalks omit the fine joint at 16 mm.
                 paths = (((0, -1.25), (0, 1.25)),)
                 if scale > 2/3:
                     paths += (((-0.65, 0), (0.65, 0)),)
-                yield merged_strokes(plane, paths, 1.15, span)
+                yield _local_strokes(paths, 1.15, depth, impression).moved(plane.location)
         return bamboo()
     if style == "mahjong-circles":
         def circles():
             for x, y in PIPS[value]:
-                plane = floor(x*pitch, y*pitch)
-                yield cq.Workplane(plane).circle(1.65).circle(0.55).extrude(span).val()
+                plane = surface_at(face, x*pitch, y*pitch)
+                yield _local_ring(depth, impression).moved(plane.location)
         return circles()
     return None

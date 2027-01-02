@@ -350,38 +350,35 @@ def _fitted_outline(motif, limit):
     if limit is None:
         return points
     # Periodic splines can extend past their control points (notably Book).
-    bounds = cq.Workplane("XY").spline(list(points), periodic=True).val().BoundingBox()
+    if motif == "snowflake":
+        bounds = cq.Workplane("XY").polyline(list(points)).close().wire().val().BoundingBox()
+    else:
+        bounds = cq.Workplane("XY").spline(list(points), periodic=True).val().BoundingBox()
     radius = max(abs(bounds.xmin), bounds.xmax, abs(bounds.ymin), bounds.ymax)
     factor = min(1.0, limit / radius)
     return tuple((x * factor, y * factor) for x, y in points)
 
 
+@lru_cache(maxsize=256)
+def _local_motif(motif, relief, limit, enlargement, impression, scale, mirror):
+    from .impressions import profile_tool
+
+    points = [(x*enlargement, y*enlargement*mirror) for x, y in _fitted_outline(motif, limit)]
+    work = cq.Workplane("XY", origin=(0, 0, -relief))
+    outline = work.polyline(points) if motif == "snowflake" else work.spline(points, periodic=True)
+    flat = wp_solid(outline.close().extrude(relief+1))
+    return profile_tool(flat, cq.Plane((0, 0, 0)), relief, scale, impression,
+                        motif=motif, mirror=mirror)
+
+
 def motif_cutter(
-    face: str, surface: cq.Plane, motif: str, relief: float, *, limit=None, enlargement=1.0,
+    face: str, surface: cq.Plane, motif: str, relief: float, *, limit=None,
+    enlargement=1.0, impression="natural", scale=1.,
 ) -> cq.Shape:
-    """Extrude a recessed outline outward from its local tangent floor."""
-    points = [(x * enlargement, y * enlargement) for x, y in _fitted_outline(motif, limit)]
-
-    plane = cq.Plane(
-        origin=surface.origin - surface.zDir.multiply(relief),
-        xDir=surface.xDir,
-        normal=surface.zDir,
-    )
-
-    # Preserve the established face-local orientation.
-    vertical = cq.Vector(
-        *face_point(face, 0.0, 1.0, 0.0)
-    )
-
-    if plane.yDir.dot(vertical) < 0:
-        points = [(x, -y) for x, y in points]
-
-    return wp_solid(
-        cq.Workplane(plane)
-        .spline(points, periodic=True)
-        .close()
-        .extrude(relief + 1.0)
-    )
+    """Reuse the local sculpted cutter, placing it on the count tangent."""
+    vertical = cq.Vector(*face_point(face, 0., 1., 0.))
+    mirror = -1 if surface.yDir.dot(vertical) < 0 else 1
+    return _local_motif(motif, relief, limit, enlargement, impression, scale, mirror).moved(surface.location)
 
 
 def apply_corner_buttons(body, scale, radius, *, folds=True):

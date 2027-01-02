@@ -60,7 +60,7 @@ def test_explicit_comparison_and_non_destructive_history(monkeypatch, tmp_path):
     assert show.call_args.kwargs["modes"] == [Render.FACES]
     assert show.call_args.kwargs["reset_camera"] == Camera.RESET
     handoff.assert_called_once_with(project, history.designs[2].body, "paws",
-                                    "standard", size="20", prepared=ANY)
+                                    "standard", size="20", impression="rounded", prepared=ANY)
 
 
 def test_choose_saved_design_and_no_duplicate_designs(monkeypatch, tmp_path):
@@ -277,8 +277,8 @@ def test_style_numbers_stay_fixed_after_selection(monkeypatch, tmp_path):
 def test_guided_texture_settings_and_backtracking(monkeypatch, tmp_path):
     from tactile_dice.blueprints.d6.body import resolve_body_spec
     path = tmp_path / "history.json"
-    # Keep the first seven choices, try Satin, undo coverage, then choose a border.
-    session(monkeypatch, path, ["0"] * 7 + ["1", "0", "back", "1", "2", None], Mock())
+    # Keep the first eight choices, try Satin, undo coverage, then choose a border.
+    session(monkeypatch, path, ["0"] * 8 + ["1", "0", "back", "1", "2", None], Mock())
     saved, = History(project, path).designs
     body = resolve_body_spec(saved.body)
     assert (body.texture, body.coverage, body.strength) == ("satin", "border", "pronounced")
@@ -295,7 +295,7 @@ def test_texture_fit_retry_preserves_draft_and_requires_consent(monkeypatch, tmp
 
     path = tmp_path / "history.json"
     # Choose Paws, reject the border once, then accept it and finish.
-    actions = ["0"] * 5 + ["1", "0", "3", "back", "3", "border", "finish", None]
+    actions = ["0"] * 5 + ["1", "0", "0", "3", "back", "3", "border", "finish", None]
     session(monkeypatch, path, actions, Mock(), check_preview=check_preview)
     saved, = History(project, path).designs
     assert saved.number_style == "paws"
@@ -310,7 +310,7 @@ def test_redo_last_step_after_first_design(monkeypatch, tmp_path):
 
     path = tmp_path / "history.json"
     # Finish untextured, reopen Texture, try Satin, then redo Strength.
-    actions = ["0"] * 8 + ["back", "1", "0", "2", "back", "2", None]
+    actions = ["0"] * 9 + ["back", "1", "0", "2", "back", "2", None]
     show = Mock()
     session(monkeypatch, path, actions, show)
     assert show.call_args.kwargs["reset_camera"] == Camera.KEEP
@@ -384,7 +384,7 @@ def test_builder_keep_and_jump(monkeypatch, tmp_path):
                "goto:base", "0", "finish", "back", "finish", None]
     session(monkeypatch, path, actions, Mock())
     saved, = History(project, path).designs
-    assert saved.as_dict() == project.resolve_design("d6", {"base": "mochi", "size": "16", "number_style": "paws"})
+    assert saved.as_dict() == project.resolve_design("d6", {"base": "mochi", "size": "16", "number_style": "paws", "impression": "rounded"})
 
 
 def test_history_dimensions_line_up():

@@ -145,6 +145,11 @@ def design_notes(spec):
                                   body.texture in {"satin", "linen", "grain", "stippled"}):
             notes.append("Fine texture may soften at 16 mm. Check the sliced layers "
                          "near the 1–2 edge before printing multiple dice.")
+    if spec.impression not in {"natural", "rounded", "flat"}:
+        notes.append("Sculpted interiors retain a shallower part of the count opening. "
+                     "Check the floor relief and paint fill on a sample; filling the mark can hide the relief.")
+    if spec.impression == "detailed" and spec.size == "16":
+        notes.append("Compact interior details use fewer branches or pads. Try 20 or 24 mm for finer detail.")
     if spec.size != "16":
         return notes
     if spec.number_style == "mahjong-bamboo":

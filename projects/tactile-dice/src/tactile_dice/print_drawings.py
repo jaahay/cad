@@ -22,6 +22,21 @@ def drawing(trait, key):
         top = max(solid.Faces(), key=lambda f: f.Center().z)
         return [polyline(edge) for wire in top.innerWires() for edge in wire.Edges()]
     tracker = Illustration()
+    if trait == "impression":
+        # A close-up swatch uses the exact dot cutter on a patch of the
+        # Classic face at construction scale, not an idealized drawing.
+        from .blueprints.d6.die import mark_layout, pip_mark
+        from .blueprints.d6.geometry import box_shape, face_plane, pip_radius
+        from .blueprints.d6.parameters import HALF
+        profile = p.PROFILES["16"]
+        _, opening, _ = mark_layout(BodySpec("balanced"), "pips", profile)
+        depth = profile.standard_depth / profile.scale
+        patch = box_shape(5.5, 5.5, 2., (0, 0, HALF-1))
+        tracker.record("Body", patch)
+        cutter = pip_mark(face_plane("+Z", 0, 0, HALF), depth,
+                          pip_radius(depth, opening), profile.scale, key)
+        tracker.record("Markings", patch.cut(cutter))
+        return tracker.groups(profile.scale, sculpted=True)
     profile = p.PROFILES["16"]
     if trait == "texture":
         # An unmarked, face-on sample exposes the whole repeat. Build only
@@ -52,4 +67,5 @@ def groups():
         ("Faces", "face", p.FACE_OPTIONS, "Choose Classic or Beveled for an inset panel. For texture, use smooth faces or Nested Steps."),
         ("Texture", "texture", p.TEXTURE_OPTIONS, "Whole face on Classic, shown without numbers. The pattern leaves a gap around your numbers."),
         ("Numbers", "numbers", p.MARK_OPTIONS, "Enlarged symbols from the one face. Sizes vary to show detail. Which little symbol would you like to count?"),
+        ("Impression shape", "impression", {k: v for k, v in p.IMPRESSION_OPTIONS.items() if k != "natural"}, "Compare the interiors of count marks."),
     ]

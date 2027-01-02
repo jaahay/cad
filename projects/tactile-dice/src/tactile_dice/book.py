@@ -89,7 +89,7 @@ def browse(module, choose, handoff, back, folder):
                         print(f"  {note}")
                 elif action == "export":
                     handoff(module, spec.body, spec.number_style, spec.intensity,
-                            size=spec.size, prepared=(die, screen), name=item["name"])
+                            size=spec.size, impression=spec.impression, prepared=(die, screen), name=item["name"])
                 elif action == "portrait":
                     printing.print_portrait(folder, title, item, spec, groups)
             except explorer.ViewerError as error:
