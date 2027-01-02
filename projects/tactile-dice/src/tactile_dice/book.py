@@ -49,7 +49,7 @@ def browse(module, choose, handoff, back, folder):
             focus = str(index)
             print(f'\n{item["name"]} · {title} · {index + 1} of {len(entries)}')
             print(item["caption"])
-            labels = descriptions[index]
+            labels = explorer.describe(module, spec)
             width = max(len(TRAIT_LABELS[k]) for k in labels)
             for trait, value in labels.items():
                 print(f"  {TRAIT_LABELS[trait]:<{width}}  {value}")
