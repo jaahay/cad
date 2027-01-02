@@ -15,7 +15,7 @@ Choose a project and then an activity. You can make print files without opening 
 
 ## Projects
 
-- [Tactile Dice](projects/tactile-dice/) — configure a six-sided die, compare designs, print a collection from History and the Inspiration Book.
+- [Tactile Dice](projects/tactile-dice/) — configure a six-sided die, compare designs, and explore the Inspiration Book.
 - [Weekly Pill Organizer](projects/weekly-pill-organizer/) — preview or export the four parts of the Rotary Vault prototype.
 
 ## Interactive designer
@@ -35,8 +35,7 @@ To try a curated design, open **Tactile Dice → Inspiration Book**. Search with
 | Designer | Colored dice, comparison and saved design history. Printing requires an explicit export. |
 | Preview in 3D or `cad preview` | Canonical geometry in the viewer with no manufacturing supports or file export. |
 | `cad export PROJECT` | STEP and STL parts plus `design.json` under `build/<project>/<blueprint>/`. Parameterized designs have a design ID subdirectory. Dice also include `quality.json`. |
-| Dice **Export print files** or `--handoff` | Editable STEP, plain STL, `manifest.json` and a supported `print/showcase.stl` under `build/tactile-dice/handoffs/`. |
-| Dice **Print a collection** | Mix History and Inspiration Book designs. Import the supported STLs from the collection’s `print/` folder as separate objects. |
+| Dice **Export print files** or `--handoff` | Editable STEP, plain STL, `manifest.json` and a supported STL in `print/` under `build/tactile-dice/handoffs/`. |
 | Organizer **Make print files** | The same four-part export as `uv run cad export weekly-pill-organizer`. |
 
 For dice, see the [printing and finishing instructions](projects/tactile-dice/README.md#make-print-files) before slicing. Viewer colors and comparison positions stay out of the exported geometry.

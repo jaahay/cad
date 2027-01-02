@@ -92,7 +92,6 @@ def choose(
     steps: tuple[tuple[str, str, str], ...] = (),
     on_view=None,
     search_terms=None,
-    checked=None,
 ) -> str | None:
     # Small menus retain their ordinary numbered presentation. Large catalogues
     # offer search and paging with stable original choice numbers.
@@ -108,8 +107,6 @@ def choose(
     redraw = True
 
     commands = f"B to {back_label}, Q to quit" if allow_back else "Q to quit"
-    if checked is not None:
-        commands = f"Enter to keep selection, {commands}"
     if on_view:
         commands = f"V for view, {commands}"
     if steps:
@@ -140,8 +137,7 @@ def choose(
                 formatted.append((index, key, label, description))
             digits = len(str(len(options)))
             for index, key, label, description in formatted:
-                mark = ("[x] " if key in checked else "[ ] ") if checked is not None else ""
-                print(f"  {index:>{digits}}) {mark}{label:<{width}}  {description}".rstrip())
+                print(f"  {index:>{digits}}) {label:<{width}}  {description}".rstrip())
             if not matching:
                 print("  No matching choices. Use / to clear the search.")
             redraw = False
@@ -150,12 +146,7 @@ def choose(
             f"Choose any number 1-{len(options)} (/search, N/P for pages, {commands}): "
             if paged else f"Choose 1-{len(options)} or a displayed shortcut ({commands}): "
         )
-        if checked is not None:
-            nav = "/search, N/P for pages, " if paged else ""
-            prompt = f"Toggle numbers 1-{len(options)} (e.g. 1,3) · {len(checked)} checked ({nav}{commands}): "
         raw = input(prompt).strip().lower()
-        if checked is not None and not raw:
-            return "done"
         if not raw and default is not None:
             return default
         if on_view and raw == "v":
@@ -198,22 +189,6 @@ def choose(
                 redraw = True
             else:
                 print("No further page in that direction.")
-            continue
-        if checked is not None:
-            values = raw.replace(",", " ").split()
-            if not values or not all(v.isdecimal() and len(v) <= len(str(len(options)))
-                                     and 1 <= int(v) <= len(options) for v in values):
-                print("Enter one or more design numbers.")
-                continue
-            for index in dict.fromkeys(map(int, values)):
-                key, label, _ = options[index - 1]
-                if key in checked:
-                    checked.remove(key)
-                    print(f"Removed {label}")
-                else:
-                    checked.add(key)
-                    print(f"Selected {label}")
-            redraw = True
             continue
         if raw in shortcuts:
             return shortcuts[raw]
@@ -387,8 +362,7 @@ def design(module, blueprint, values):
 
 
 def activities(commands):
-    return [("design", "Designer"), ("book", "Inspiration Book"),
-            ("collection", "Print a collection")]
+    return [("design", "Designer"), ("book", "Inspiration Book")]
 
 
 def interact(action, module, blueprint):
@@ -398,9 +372,6 @@ def interact(action, module, blueprint):
         from .book import browse
         folder = repo_root() / "build" / PROJECT_SLUG / "workshop"
         return browse(module, choose, create_handoff, BACK, folder)
-    if action == "collection":
-        from .collection import collect
-        return collect(module, choose, BACK, repo_root() / "build" / PROJECT_SLUG / "collections")
     raise ValueError(f"Unknown activity: {action}")
 
 

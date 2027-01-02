@@ -13,7 +13,7 @@ uv run cad
 Choose Tactile Dice from the project menu. The command is identical on Windows,
 macOS and Linux.
 
-Choose **Designer** to create or revisit a personal die, or **Inspiration Book** to explore curated designs. Choose **Print a collection** to combine saved and curated designs.
+Choose **Designer** to create or revisit a personal die, or **Inspiration Book** to explore curated designs.
 Use B to return to project selection or Q to quit.
 
 ### Designer
@@ -145,12 +145,6 @@ Painting is optional and should stay similarly low-friction. For the next produc
 - **Recessed paint fill** — dab acrylic paint into recessed pips/grooves and wipe the surrounding face clean.
 
 No primer/full-body sanding pipeline is assumed. Future CAD should prefer clean support removal, printable surfaces, and features that can accept selective paint without depending on hand finishing.
-
-### Print a collection
-
-Select **Tactile Dice → Print a collection**. Choose **History** or **Inspiration Book**. Enter numbers such as `1,3,7` to check several designs. Enter a number again to uncheck it. **Enter** keeps your picks and **B** cancels changes in that list. Switch sources to add more. The same recipe appears checked in both lists and prints once. You can remove individual dice from the review screen.
-
-Press **E** to create a new timestamped folder under `build/tactile-dice/collections/`. Import all the STLs in its **print** folder as separate objects. Use the slicer’s auto-arrange at 100% scale, keeping the rails on the bed. Split large sets across plates as needed. The **step** and **stl** folders contain the unsupported designs. **collection.json** records each source, recipe, file and CAD check. Failed exports leave your selection ready to edit or retry. Existing collections and personal history stay intact.
 
 ## What the files mean
 
@@ -313,13 +307,13 @@ build/tactile-dice/d6/<design-id>/
 
 ## Size trial
 
-Save the same Mochi design with Dots at 16, 20 and 24 mm in Designer. Choose the three sizes from History in **Print a collection**.
+In Designer, choose Mochi with Dots and press **E** to export at each size (16, 20 and 24 mm).
 
 All use Mochi with recessed pips. The smaller bodies have their own corner radii,
 pip spacing, cutter radii and depths. The bed foot and rail length follow the
 body size while the breakaway contact width and penetration stay fixed.
 
-Import the three separate STLs from the collection’s `print/` folder.
+Import `print/showcase.stl` from each of the three size-specific handoff folders as separate objects in your slicer.
 Arrange them separately at 100% scale and keep the edge-down orientation.
 Use the same filament and slicer settings. Record estimated time and filament
 per die in the slicer. The volume in each CAD check describes the solid design,

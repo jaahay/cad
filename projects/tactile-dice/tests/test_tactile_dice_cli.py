@@ -58,8 +58,7 @@ def test_book_returns_to_the_activity_menu():
     assert result.returncode == 0, result.stderr
     assert result.stdout.count("1) Designer") == 2
     assert result.stdout.count("2) Inspiration Book") == 2
-    assert result.stdout.count("3) Print a collection") == 2
-    for removed in ("Make print files", "Create prototype batch", "Review physical roll results"):
+    for removed in ("Print a collection", "Make print files", "Create prototype batch", "Review physical roll results"):
         assert removed not in result.stdout
 
 
